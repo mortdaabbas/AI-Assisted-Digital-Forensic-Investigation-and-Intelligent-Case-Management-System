@@ -1,0 +1,326 @@
+[
+  {
+    "Args": null,
+    "PID": 4,
+    "Process": "System",
+    "__children": []
+  },
+  {
+    "Args": "\\SystemRoot\\System32\\smss.exe",
+    "PID": 248,
+    "Process": "smss.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,20480,768 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=winsrv:ConServerDllInitialization,2 ServerDll=sxssrv,4 ProfileControl=Off MaxRequestThreads=16",
+    "PID": 320,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,20480,768 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=winsrv:ConServerDllInitialization,2 ServerDll=sxssrv,4 ProfileControl=Off MaxRequestThreads=16",
+    "PID": 368,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\psxss.exe",
+    "PID": 376,
+    "Process": "psxss.exe",
+    "__children": []
+  },
+  {
+    "Args": "winlogon.exe",
+    "PID": 416,
+    "Process": "winlogon.exe",
+    "__children": []
+  },
+  {
+    "Args": "wininit.exe",
+    "PID": 424,
+    "Process": "wininit.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\services.exe",
+    "PID": 484,
+    "Process": "services.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\lsass.exe",
+    "PID": 492,
+    "Process": "lsass.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\lsm.exe",
+    "PID": 500,
+    "Process": "lsm.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k DcomLaunch",
+    "PID": 588,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\VBoxService.exe",
+    "PID": 652,
+    "Process": "VBoxService.ex",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k RPCSS",
+    "PID": 720,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted",
+    "PID": 812,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k LocalSystemNetworkRestricted",
+    "PID": 852,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k netsvcs",
+    "PID": 876,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\AUDIODG.EXE 0x2a4",
+    "PID": 268,
+    "Process": "audiodg.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k LocalService",
+    "PID": 472,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k NetworkService",
+    "PID": 1044,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\spoolsv.exe",
+    "PID": 1208,
+    "Process": "spoolsv.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNoNetwork",
+    "PID": 1248,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k LocalServiceAndNoImpersonation",
+    "PID": 1368,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\tcpsvcs.exe",
+    "PID": 1412,
+    "Process": "TCPSVCS.EXE",
+    "__children": []
+  },
+  {
+    "Args": "\"taskhost.exe\"",
+    "PID": 1928,
+    "Process": "taskhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "taskeng.exe {5C750F66-3822-47A6-A873-1EB5DDC99795}",
+    "PID": 1996,
+    "Process": "taskeng.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\Dwm.exe\"",
+    "PID": 2012,
+    "Process": "dwm.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\Explorer.EXE",
+    "PID": 1064,
+    "Process": "explorer.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\SearchIndexer.exe /Embedding",
+    "PID": 1836,
+    "Process": "SearchIndexer.",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\System32\\VBoxTray.exe\" ",
+    "PID": 1896,
+    "Process": "VBoxTray.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,20480,768 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=winsrv:ConServerDllInitialization,2 ServerDll=sxssrv,4 ProfileControl=Off MaxRequestThreads=16",
+    "PID": 2308,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "winlogon.exe",
+    "PID": 2336,
+    "Process": "winlogon.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"taskhost.exe\"",
+    "PID": 2604,
+    "Process": "taskhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\Dwm.exe\"",
+    "PID": 2652,
+    "Process": "dwm.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\Explorer.EXE",
+    "PID": 2664,
+    "Process": "explorer.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\System32\\VBoxTray.exe\" ",
+    "PID": 2792,
+    "Process": "VBoxTray.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\cmd.exe\" ",
+    "PID": 2096,
+    "Process": "cmd.exe",
+    "__children": []
+  },
+  {
+    "Args": "\\??\\C:\\Windows\\system32\\conhost.exe",
+    "PID": 2068,
+    "Process": "conhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" ",
+    "PID": 2296,
+    "Process": "chrome.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" --type=crashpad-handler \"--user-data-dir=C:\\Users\\SmartNet\\AppData\\Local\\Google\\Chrome\\User Data\" /prefetch:7 --monitor-self-annotation=ptype=crashpad-handler \"--database=C:\\Users\\SmartNet\\AppData\\Local\\Google\\Chrome\\User Data\\Crashpad\" \"--metrics-dir=C:\\Users\\SmartNet\\AppData\\Local\\Google\\Chrome\\User Data\" --url=https://clients2.google.com/cr/report --annotation=channel= --annotation=plat=Win64 --annotation=prod=Chrome --annotation=ver=79.0.3945.79 --initial-client-data=0x38,0x3c,0x40,0x34,0x44,0x7fef5ccdd08,0x7fef5ccdd18,0x7fef5ccdd28",
+    "PID": 2304,
+    "Process": "chrome.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" --type=watcher --main-thread-id=2312 --on-initialized-event-handle=12 --parent-handle=164 /prefetch:6",
+    "PID": 2476,
+    "Process": "chrome.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" --type=utility --field-trial-handle=920,18321715965689748971,11882971420757355211,131072 --lang=en-US --service-sandbox-type=network --enable-audio-service-sandbox --service-request-channel-token=7874901870054399126 --mojo-platform-channel-handle=1036 /prefetch:8",
+    "PID": 2964,
+    "Process": "chrome.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" --type=gpu-process --field-trial-handle=920,18321715965689748971,11882971420757355211,131072 --gpu-preferences=KAAAAAAAAADgAAAwAAAAAAAAYAAAAAAAEAAAAAAAAAAAAAAAAAAAACgAAAAEAAAAIAAAAAAAAAAoAAAAAAAAADAAAAAAAAAAOAAAAAAAAAAQAAAAAAAAAAAAAAAFAAAAEAAAAAAAAAAAAAAABgAAABAAAAAAAAAAAQAAAAUAAAAQAAAAAAAAAAEAAAAGAAAA --use-gl=swiftshader-webgl --service-request-channel-token=3463762022186156476 --mojo-platform-channel-handle=1200 --ignored=\" --type=renderer \" /prefetch:2",
+    "PID": 2572,
+    "Process": "chrome.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\wbem\\wmiprvse.exe",
+    "PID": 2636,
+    "Process": "WmiPrvSE.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\wbem\\WmiApSrv.exe",
+    "PID": 2004,
+    "Process": "WmiApSrv.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" --type=renderer --field-trial-handle=920,18321715965689748971,11882971420757355211,131072 --disable-gpu-compositing --lang=en-US --disable-oor-cors --enable-auto-reload --device-scale-factor=1 --num-raster-threads=1 --service-request-channel-token=14321750869504108513 --renderer-client-id=11 --no-v8-untrusted-code-mitigations --mojo-platform-channel-handle=2096 /prefetch:1",
+    "PID": 1632,
+    "Process": "chrome.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\DllHost.exe /Processid:{76D0CB12-7604-4048-B83C-1005C7DDC503}",
+    "PID": 2376,
+    "Process": "dllhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files (x86)\\KeePass Password Safe 2\\KeePass.exe\" \"C:\\Users\\SmartNet\\Secrets\\Hidden.kdbx\"",
+    "PID": 3008,
+    "Process": "KeePass.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\sppsvc.exe",
+    "PID": 2764,
+    "Process": "sppsvc.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k secsvcs",
+    "PID": 1076,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Program Files\\Windows Media Player\\wmpnetwk.exe\"",
+    "PID": 928,
+    "Process": "wmpnetwk.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\NOTEPAD.EXE\" C:\\Users\\SmartNet\\Secrets\\Hidden.kdbx",
+    "PID": 3260,
+    "Process": "notepad.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Users\\SmartNet\\Downloads\\DumpIt\\DumpIt.exe\" ",
+    "PID": 3844,
+    "Process": "DumpIt.exe",
+    "__children": []
+  },
+  {
+    "Args": "\\??\\C:\\Windows\\system32\\conhost.exe",
+    "PID": 3852,
+    "Process": "conhost.exe",
+    "__children": []
+  },
+  {
+    "Args": null,
+    "PID": 4004,
+    "Process": "WmiPrvSE.exe",
+    "__children": []
+  }
+]

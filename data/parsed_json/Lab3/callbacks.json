@@ -1,0 +1,802 @@
+[
+  {
+    "Callback": 2189887477,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "EtwpTraceLoadImage",
+    "Type": "PspLoadImageNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2190682735,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "CitmpLoadImageCallback",
+    "Type": "PspLoadImageNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2188207632,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "ViCreateProcessCallback",
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2260273624,
+    "Detail": null,
+    "Module": "ksecdd",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2260319668,
+    "Detail": null,
+    "Module": "cng",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2263539667,
+    "Detail": null,
+    "Module": "tcpip",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2255642108,
+    "Detail": null,
+    "Module": "CI",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2517959129,
+    "Detail": null,
+    "Module": "peauth",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 2261318130,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2261318130,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2261318130,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2191788438,
+    "Detail": null,
+    "Module": "hal",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "PEAUTH",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "monitor",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2419959054,
+    "Detail": "mouhid",
+    "Module": "mouhid",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2419866300,
+    "Detail": "HidUsb",
+    "Module": "HIDCLASS",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2419800158,
+    "Detail": "HidUsb",
+    "Module": "hidusb",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2419581374,
+    "Detail": "CRASHDUMP",
+    "Module": "crashdmp",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2418674138,
+    "Detail": "USBHUB",
+    "Module": "usbhub",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2418674053,
+    "Detail": "USBHUB",
+    "Module": "usbhub",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "umbus",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "CompositeBus",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "intelppm",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2411204159,
+    "Detail": "USBPORT",
+    "Module": "USBPORT",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2411204342,
+    "Detail": "USBPORT",
+    "Module": "USBPORT",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2411204252,
+    "Detail": "USBPORT",
+    "Module": "USBPORT",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "HDAudBus",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2409855689,
+    "Detail": "\\Device\\DxgKrnl",
+    "Module": "dxgkrnl",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2408789493,
+    "Detail": "mouclass",
+    "Module": "mouclass",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2408560737,
+    "Detail": "kbdclass",
+    "Module": "kbdclass",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2408483029,
+    "Detail": "i8042prt",
+    "Module": "i8042prt",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2407665388,
+    "Detail": "SMBiosData",
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2407665316,
+    "Detail": "SMBiosRegistry",
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2407665236,
+    "Detail": "SMBiosRegisters",
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2407665164,
+    "Detail": "SMBiosDataACPI",
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2405507986,
+    "Detail": "Videoprt",
+    "Module": "VIDEOPRT",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "cdrom",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2254551177,
+    "Detail": "cdrom",
+    "Module": "cdrom",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2262713599,
+    "Detail": "CLASSPNP",
+    "Module": "CLASSPNP",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "storflt",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "vdrvroot",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034050,
+    "Detail": "msisadrv",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2257034325,
+    "Detail": "Wdf01000",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2258424486,
+    "Detail": "IDEP",
+    "Module": "ataport",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 2449595340,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2451040700,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 4172929512,
+    "Detail": null,
+    "Module": null,
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2260319668,
+    "Detail": null,
+    "Module": "cng",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2517959129,
+    "Detail": null,
+    "Module": "peauth",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2451040700,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2451040700,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2449595340,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2449541030,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2449595340,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2451040700,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2451040700,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2450492017,
+    "Detail": "Win32k",
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2411497816,
+    "Detail": "CompositeBus",
+    "Module": "CompositeBus",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2408517804,
+    "Detail": "i8042prt",
+    "Module": "i8042prt",
+    "Symbol": null,
+    "Type": "EventCategoryHardwareProfileChange",
+    "__children": []
+  },
+  {
+    "Callback": 2264636382,
+    "Detail": "volsnap",
+    "Module": "volsnap",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2257949768,
+    "Detail": "volmgr",
+    "Module": "volmgr",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2257949768,
+    "Detail": "volmgr",
+    "Module": "volmgr",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2188416792,
+    "Detail": "mouclass",
+    "Module": "ntoskrnl",
+    "Symbol": "PopSystemButtonNotifyHandler",
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2264636382,
+    "Detail": "volsnap",
+    "Module": "volsnap",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2264813460,
+    "Detail": "volsnap",
+    "Module": "volsnap",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2258354362,
+    "Detail": "mountmgr",
+    "Module": "mountmgr",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2410908016,
+    "Detail": "HDAudBus",
+    "Module": "HDAudBus",
+    "Symbol": null,
+    "Type": "EventCategoryHardwareProfileChange",
+    "__children": []
+  },
+  {
+    "Callback": 2451061777,
+    "Detail": null,
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2411497816,
+    "Detail": "CompositeBus",
+    "Module": "CompositeBus",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2410182395,
+    "Detail": "DXGKrnl",
+    "Module": "dxgkrnl",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2257805186,
+    "Detail": "partmgr",
+    "Module": "partmgr",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2258358490,
+    "Detail": "mountmgr",
+    "Module": "mountmgr",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2257843812,
+    "Detail": "Compbatt",
+    "Module": "compbatt",
+    "Symbol": null,
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2258354362,
+    "Detail": "mountmgr",
+    "Module": "mountmgr",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2258354362,
+    "Detail": "mountmgr",
+    "Module": "mountmgr",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2260273624,
+    "Detail": null,
+    "Module": "ksecdd",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2189061254,
+    "Detail": "PnpManager",
+    "Module": "ntoskrnl",
+    "Symbol": "PopNotifyPolicyDevice",
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2189061254,
+    "Detail": "PnpManager",
+    "Module": "ntoskrnl",
+    "Symbol": "PopNotifyPolicyDevice",
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2189061254,
+    "Detail": "PnpManager",
+    "Module": "ntoskrnl",
+    "Symbol": "PopNotifyPolicyDevice",
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2189061254,
+    "Detail": "PnpManager",
+    "Module": "ntoskrnl",
+    "Symbol": "PopNotifyPolicyDevice",
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2189061254,
+    "Detail": "PnpManager",
+    "Module": "ntoskrnl",
+    "Symbol": "PopNotifyPolicyDevice",
+    "Type": "EventCategoryDeviceInterfaceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2189887477,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "EtwpTraceLoadImage",
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2188416792,
+    "Detail": "ACPI",
+    "Module": "ntoskrnl",
+    "Symbol": "PopSystemButtonNotifyHandler",
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2263539667,
+    "Detail": null,
+    "Module": "tcpip",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2190682735,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "CitmpLoadImageCallback",
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2255642108,
+    "Detail": null,
+    "Module": "CI",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2256423898,
+    "Detail": null,
+    "Module": "fltmgr",
+    "Symbol": null,
+    "Type": "IoRegisterFsRegistrationChange",
+    "__children": []
+  },
+  {
+    "Callback": 2410482692,
+    "Detail": "DXGKrnl",
+    "Module": "dxgkrnl",
+    "Symbol": null,
+    "Type": "EventCategoryTargetDeviceChange",
+    "__children": []
+  },
+  {
+    "Callback": 2188207632,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "ViCreateProcessCallback",
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 2405527815,
+    "Detail": "\\Driver\\VgaSave",
+    "Module": "VIDEOPRT",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2407926036,
+    "Detail": "\\Driver\\CSC",
+    "Module": "csc",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2418673971,
+    "Detail": "\\Driver\\usbhub",
+    "Module": "usbhub",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2405527815,
+    "Detail": "\\Driver\\RDPCDD",
+    "Module": "VIDEOPRT",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2405527815,
+    "Detail": "\\Driver\\RDPENCDD",
+    "Module": "VIDEOPRT",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2405527815,
+    "Detail": "\\Driver\\RDPREFMP",
+    "Module": "VIDEOPRT",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2260273684,
+    "Detail": "\\Driver\\KSecDD",
+    "Module": "ksecdd",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2190463653,
+    "Detail": "\\FileSystem\\RAW",
+    "Module": "ntoskrnl",
+    "Symbol": "RawShutdown",
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2188169005,
+    "Detail": "\\Driver\\WMIxWDM",
+    "Module": "ntoskrnl",
+    "Symbol": "IopInvalidDeviceRequest",
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2257924888,
+    "Detail": "\\Driver\\volmgr",
+    "Module": "volmgr",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 2258325400,
+    "Detail": "\\Driver\\mountmgr",
+    "Module": "mountmgr",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  }
+]

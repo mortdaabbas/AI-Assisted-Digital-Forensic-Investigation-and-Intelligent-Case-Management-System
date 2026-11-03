@@ -1,0 +1,86 @@
+{
+  "feature_names": [
+    "pslist.nproc",
+    "pslist.nppid",
+    "pslist.avg_threads",
+    "pslist.avg_handlers",
+    "handles.nhandles",
+    "handles.avg_handles_per_proc",
+    "malfind.ninjections",
+    "malfind.commitCharge",
+    "malfind.protection",
+    "malfind.uniqueInjections"
+  ],
+  "stats": {
+    "pslist.nproc": {
+      "p01": 27.0,
+      "median": 41.0,
+      "p99": 63.0,
+      "min": 21.0,
+      "max": 240.0
+    },
+    "pslist.nppid": {
+      "p01": 9.0,
+      "median": 15.0,
+      "p99": 21.0,
+      "min": 8.0,
+      "max": 72.0
+    },
+    "pslist.avg_threads": {
+      "p01": 9.069766998291016,
+      "median": 11.022727012634277,
+      "p99": 14.136238412857056,
+      "min": 1.649999976158142,
+      "max": 16.81818199157715
+    },
+    "pslist.avg_handlers": {
+      "p01": 176.81773376464844,
+      "median": 244.778076171875,
+      "p99": 312.19394653320313,
+      "min": 34.962501525878906,
+      "max": 24845.951171875
+    },
+    "handles.nhandles": {
+      "p01": 5882.0,
+      "median": 9437.0,
+      "p99": 15456.0,
+      "min": 3514.0,
+      "max": 1047310.0
+    },
+    "handles.avg_handles_per_proc": {
+      "p01": 181.66257751464843,
+      "median": 248.3043670654297,
+      "p99": 312.43427001953125,
+      "min": 71.13924407958984,
+      "max": 33784.1953125
+    },
+    "malfind.ninjections": {
+      "p01": 1.0,
+      "median": 4.0,
+      "p99": 63.0,
+      "min": 1.0,
+      "max": 627.0
+    },
+    "malfind.commitCharge": {
+      "p01": 1.0,
+      "median": 4.0,
+      "p99": 18559.0,
+      "min": 1.0,
+      "max": 220850.0
+    },
+    "malfind.protection": {
+      "p01": 8.0,
+      "median": 24.0,
+      "p99": 378.0,
+      "min": 6.0,
+      "max": 3762.0
+    },
+    "malfind.uniqueInjections": {
+      "p01": 1.0,
+      "median": 1.25,
+      "p99": 12.399999618530273,
+      "min": 1.0,
+      "max": 90.66666412353516
+    }
+  }
+}
