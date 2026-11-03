@@ -1,0 +1,62 @@
+{
+  "feature_names": [
+    "auth",
+    "process",
+    "account",
+    "persistence",
+    "scripting",
+    "lateral",
+    "antiforensics"
+  ],
+  "stats": {
+    "auth": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 2.0
+    },
+    "process": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 1.0,
+      "min": 0.0,
+      "max": 3.0
+    },
+    "account": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "persistence": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 1.0,
+      "min": 0.0,
+      "max": 2.0
+    },
+    "scripting": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "lateral": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 2.0,
+      "min": 0.0,
+      "max": 5.0
+    },
+    "antiforensics": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 1.0,
+      "min": 0.0,
+      "max": 12.0
+    }
+  }
+}

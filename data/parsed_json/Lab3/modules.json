@@ -1,0 +1,1253 @@
+[
+  {
+    "Base": 2187423744,
+    "File output": "Disabled",
+    "Name": "ntoskrnl.exe",
+    "Offset": 2211406312,
+    "Path": "\\SystemRoot\\system32\\ntkrnlpa.exe",
+    "Size": 4300800,
+    "__children": []
+  },
+  {
+    "Base": 2191724544,
+    "File output": "Disabled",
+    "Name": "hal.dll",
+    "Offset": 2211406192,
+    "Path": "\\SystemRoot\\system32\\halmacpi.dll",
+    "Size": 225280,
+    "__children": []
+  },
+  {
+    "Base": 2159767552,
+    "File output": "Disabled",
+    "Name": "kdcom.dll",
+    "Offset": 2211406064,
+    "Path": "\\SystemRoot\\system32\\kdcom.dll",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2254663680,
+    "File output": "Disabled",
+    "Name": "mcupdate.dll",
+    "Offset": 2211405936,
+    "Path": "\\SystemRoot\\system32\\mcupdate_GenuineIntel.dll",
+    "Size": 544768,
+    "__children": []
+  },
+  {
+    "Base": 2255208448,
+    "File output": "Disabled",
+    "Name": "PSHED.dll",
+    "Offset": 2211474584,
+    "Path": "\\SystemRoot\\system32\\PSHED.dll",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2255278080,
+    "File output": "Disabled",
+    "Name": "BOOTVID.dll",
+    "Offset": 2211474456,
+    "Path": "\\SystemRoot\\system32\\BOOTVID.dll",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2255310848,
+    "File output": "Disabled",
+    "Name": "CLFS.SYS",
+    "Offset": 2211474336,
+    "Path": "\\SystemRoot\\system32\\CLFS.SYS",
+    "Size": 270336,
+    "__children": []
+  },
+  {
+    "Base": 2255581184,
+    "File output": "Disabled",
+    "Name": "CI.dll",
+    "Offset": 2211474216,
+    "Path": "\\SystemRoot\\system32\\CI.dll",
+    "Size": 700416,
+    "__children": []
+  },
+  {
+    "Base": 2256601088,
+    "File output": "Disabled",
+    "Name": "Wdf01000.sys",
+    "Offset": 2211474088,
+    "Path": "\\SystemRoot\\system32\\drivers\\Wdf01000.sys",
+    "Size": 528384,
+    "__children": []
+  },
+  {
+    "Base": 2257129472,
+    "File output": "Disabled",
+    "Name": "WDFLDR.SYS",
+    "Offset": 2211473960,
+    "Path": "\\SystemRoot\\system32\\drivers\\WDFLDR.SYS",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2257186816,
+    "File output": "Disabled",
+    "Name": "ACPI.sys",
+    "Offset": 2211473840,
+    "Path": "\\SystemRoot\\system32\\drivers\\ACPI.sys",
+    "Size": 294912,
+    "__children": []
+  },
+  {
+    "Base": 2257481728,
+    "File output": "Disabled",
+    "Name": "WMILIB.SYS",
+    "Offset": 2211473712,
+    "Path": "\\SystemRoot\\system32\\drivers\\WMILIB.SYS",
+    "Size": 36864,
+    "__children": []
+  },
+  {
+    "Base": 2257518592,
+    "File output": "Disabled",
+    "Name": "msisadrv.sys",
+    "Offset": 2211473584,
+    "Path": "\\SystemRoot\\system32\\drivers\\msisadrv.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2257551360,
+    "File output": "Disabled",
+    "Name": "pci.sys",
+    "Offset": 2211473464,
+    "Path": "\\SystemRoot\\system32\\drivers\\pci.sys",
+    "Size": 172032,
+    "__children": []
+  },
+  {
+    "Base": 2257723392,
+    "File output": "Disabled",
+    "Name": "vdrvroot.sys",
+    "Offset": 2211473336,
+    "Path": "\\SystemRoot\\system32\\drivers\\vdrvroot.sys",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2257768448,
+    "File output": "Disabled",
+    "Name": "partmgr.sys",
+    "Offset": 2211473208,
+    "Path": "\\SystemRoot\\System32\\drivers\\partmgr.sys",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2257838080,
+    "File output": "Disabled",
+    "Name": "compbatt.sys",
+    "Offset": 2211473080,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\compbatt.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2257870848,
+    "File output": "Disabled",
+    "Name": "BATTC.SYS",
+    "Offset": 2211475464,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\BATTC.SYS",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2257915904,
+    "File output": "Disabled",
+    "Name": "volmgr.sys",
+    "Offset": 2211479432,
+    "Path": "\\SystemRoot\\system32\\drivers\\volmgr.sys",
+    "Size": 65536,
+    "__children": []
+  },
+  {
+    "Base": 2257981440,
+    "File output": "Disabled",
+    "Name": "volmgrx.sys",
+    "Offset": 2211479304,
+    "Path": "\\SystemRoot\\System32\\drivers\\volmgrx.sys",
+    "Size": 307200,
+    "__children": []
+  },
+  {
+    "Base": 2258288640,
+    "File output": "Disabled",
+    "Name": "mountmgr.sys",
+    "Offset": 2211479176,
+    "Path": "\\SystemRoot\\System32\\drivers\\mountmgr.sys",
+    "Size": 90112,
+    "__children": []
+  },
+  {
+    "Base": 2258378752,
+    "File output": "Disabled",
+    "Name": "atapi.sys",
+    "Offset": 2211479048,
+    "Path": "\\SystemRoot\\system32\\drivers\\atapi.sys",
+    "Size": 36864,
+    "__children": []
+  },
+  {
+    "Base": 2258415616,
+    "File output": "Disabled",
+    "Name": "ataport.SYS",
+    "Offset": 2211478920,
+    "Path": "\\SystemRoot\\system32\\drivers\\ataport.SYS",
+    "Size": 143360,
+    "__children": []
+  },
+  {
+    "Base": 2258558976,
+    "File output": "Disabled",
+    "Name": "msahci.sys",
+    "Offset": 2211478792,
+    "Path": "\\SystemRoot\\system32\\drivers\\msahci.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2256535552,
+    "File output": "Disabled",
+    "Name": "PCIIDEX.SYS",
+    "Offset": 2211478664,
+    "Path": "\\SystemRoot\\system32\\drivers\\PCIIDEX.SYS",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2256281600,
+    "File output": "Disabled",
+    "Name": "amdxata.sys",
+    "Offset": 2211478536,
+    "Path": "\\SystemRoot\\system32\\drivers\\amdxata.sys",
+    "Size": 36864,
+    "__children": []
+  },
+  {
+    "Base": 2256318464,
+    "File output": "Disabled",
+    "Name": "fltmgr.sys",
+    "Offset": 2211478408,
+    "Path": "\\SystemRoot\\system32\\drivers\\fltmgr.sys",
+    "Size": 212992,
+    "__children": []
+  },
+  {
+    "Base": 2254438400,
+    "File output": "Disabled",
+    "Name": "fileinfo.sys",
+    "Offset": 2211478280,
+    "Path": "\\SystemRoot\\system32\\drivers\\fileinfo.sys",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2258804736,
+    "File output": "Disabled",
+    "Name": "Ntfs.sys",
+    "Offset": 2211478160,
+    "Path": "\\SystemRoot\\System32\\Drivers\\Ntfs.sys",
+    "Size": 1241088,
+    "__children": []
+  },
+  {
+    "Base": 2260045824,
+    "File output": "Disabled",
+    "Name": "msrpc.sys",
+    "Offset": 2211478032,
+    "Path": "\\SystemRoot\\System32\\Drivers\\msrpc.sys",
+    "Size": 176128,
+    "__children": []
+  },
+  {
+    "Base": 2260221952,
+    "File output": "Disabled",
+    "Name": "ksecdd.sys",
+    "Offset": 2211477904,
+    "Path": "\\SystemRoot\\System32\\Drivers\\ksecdd.sys",
+    "Size": 77824,
+    "__children": []
+  },
+  {
+    "Base": 2260299776,
+    "File output": "Disabled",
+    "Name": "cng.sys",
+    "Offset": 2211477784,
+    "Path": "\\SystemRoot\\System32\\Drivers\\cng.sys",
+    "Size": 380928,
+    "__children": []
+  },
+  {
+    "Base": 2260807680,
+    "File output": "Disabled",
+    "Name": "VBoxGuest.sys",
+    "Offset": 2211477648,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\VBoxGuest.sys",
+    "Size": 188416,
+    "__children": []
+  },
+  {
+    "Base": 2260996096,
+    "File output": "Disabled",
+    "Name": "pcw.sys",
+    "Offset": 2211477528,
+    "Path": "\\SystemRoot\\System32\\drivers\\pcw.sys",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2261053440,
+    "File output": "Disabled",
+    "Name": "Fs_Rec.sys",
+    "Offset": 2211477400,
+    "Path": "\\SystemRoot\\System32\\Drivers\\Fs_Rec.sys",
+    "Size": 36864,
+    "__children": []
+  },
+  {
+    "Base": 2261090304,
+    "File output": "Disabled",
+    "Name": "ndis.sys",
+    "Offset": 2211477280,
+    "Path": "\\SystemRoot\\system32\\drivers\\ndis.sys",
+    "Size": 749568,
+    "__children": []
+  },
+  {
+    "Base": 2261839872,
+    "File output": "Disabled",
+    "Name": "NETIO.SYS",
+    "Offset": 2211477152,
+    "Path": "\\SystemRoot\\system32\\drivers\\NETIO.SYS",
+    "Size": 258048,
+    "__children": []
+  },
+  {
+    "Base": 2262097920,
+    "File output": "Disabled",
+    "Name": "ksecpkg.sys",
+    "Offset": 2211477024,
+    "Path": "\\SystemRoot\\System32\\Drivers\\ksecpkg.sys",
+    "Size": 155648,
+    "__children": []
+  },
+  {
+    "Base": 2263003136,
+    "File output": "Disabled",
+    "Name": "tcpip.sys",
+    "Offset": 2211476896,
+    "Path": "\\SystemRoot\\System32\\drivers\\tcpip.sys",
+    "Size": 1376256,
+    "__children": []
+  },
+  {
+    "Base": 2264379392,
+    "File output": "Disabled",
+    "Name": "fwpkclnt.sys",
+    "Offset": 2211476768,
+    "Path": "\\SystemRoot\\System32\\drivers\\fwpkclnt.sys",
+    "Size": 200704,
+    "__children": []
+  },
+  {
+    "Base": 2264580096,
+    "File output": "Disabled",
+    "Name": "vmstorfl.sys",
+    "Offset": 2211476640,
+    "Path": "\\SystemRoot\\system32\\drivers\\vmstorfl.sys",
+    "Size": 36864,
+    "__children": []
+  },
+  {
+    "Base": 2264616960,
+    "File output": "Disabled",
+    "Name": "volsnap.sys",
+    "Offset": 2211476512,
+    "Path": "\\SystemRoot\\system32\\drivers\\volsnap.sys",
+    "Size": 258048,
+    "__children": []
+  },
+  {
+    "Base": 2264875008,
+    "File output": "Disabled",
+    "Name": "spldr.sys",
+    "Offset": 2211476384,
+    "Path": "\\SystemRoot\\System32\\Drivers\\spldr.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2262253568,
+    "File output": "Disabled",
+    "Name": "rdyboost.sys",
+    "Offset": 2211476256,
+    "Path": "\\SystemRoot\\System32\\drivers\\rdyboost.sys",
+    "Size": 184320,
+    "__children": []
+  },
+  {
+    "Base": 2262827008,
+    "File output": "Disabled",
+    "Name": "mup.sys",
+    "Offset": 2211476136,
+    "Path": "\\SystemRoot\\System32\\Drivers\\mup.sys",
+    "Size": 65536,
+    "__children": []
+  },
+  {
+    "Base": 2262892544,
+    "File output": "Disabled",
+    "Name": "hwpolicy.sys",
+    "Offset": 2211476008,
+    "Path": "\\SystemRoot\\System32\\drivers\\hwpolicy.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2262437888,
+    "File output": "Disabled",
+    "Name": "fvevol.sys",
+    "Offset": 2211475880,
+    "Path": "\\SystemRoot\\System32\\DRIVERS\\fvevol.sys",
+    "Size": 204800,
+    "__children": []
+  },
+  {
+    "Base": 2262925312,
+    "File output": "Disabled",
+    "Name": "disk.sys",
+    "Offset": 2211475760,
+    "Path": "\\SystemRoot\\system32\\drivers\\disk.sys",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2262642688,
+    "File output": "Disabled",
+    "Name": "CLASSPNP.SYS",
+    "Offset": 2211475632,
+    "Path": "\\SystemRoot\\system32\\drivers\\CLASSPNP.SYS",
+    "Size": 151552,
+    "__children": []
+  },
+  {
+    "Base": 2254508032,
+    "File output": "Disabled",
+    "Name": "cdrom.sys",
+    "Offset": 2219888328,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\cdrom.sys",
+    "Size": 126976,
+    "__children": []
+  },
+  {
+    "Base": 2262794240,
+    "File output": "Disabled",
+    "Name": "Null.SYS",
+    "Offset": 2219895312,
+    "Path": "\\SystemRoot\\System32\\Drivers\\Null.SYS",
+    "Size": 28672,
+    "__children": []
+  },
+  {
+    "Base": 2258743296,
+    "File output": "Disabled",
+    "Name": "Beep.SYS",
+    "Offset": 2219885464,
+    "Path": "\\SystemRoot\\System32\\Drivers\\Beep.SYS",
+    "Size": 28672,
+    "__children": []
+  },
+  {
+    "Base": 2405441536,
+    "File output": "Disabled",
+    "Name": "vga.sys",
+    "Offset": 2219891984,
+    "Path": "\\SystemRoot\\System32\\drivers\\vga.sys",
+    "Size": 49152,
+    "__children": []
+  },
+  {
+    "Base": 2405490688,
+    "File output": "Disabled",
+    "Name": "VIDEOPRT.SYS",
+    "Offset": 2219895784,
+    "Path": "\\SystemRoot\\System32\\drivers\\VIDEOPRT.SYS",
+    "Size": 135168,
+    "__children": []
+  },
+  {
+    "Base": 2405625856,
+    "File output": "Disabled",
+    "Name": "watchdog.sys",
+    "Offset": 2219890080,
+    "Path": "\\SystemRoot\\System32\\drivers\\watchdog.sys",
+    "Size": 53248,
+    "__children": []
+  },
+  {
+    "Base": 2405679104,
+    "File output": "Disabled",
+    "Name": "RDPCDD.sys",
+    "Offset": 2219890728,
+    "Path": "\\SystemRoot\\System32\\DRIVERS\\RDPCDD.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2405711872,
+    "File output": "Disabled",
+    "Name": "rdpencdd.sys",
+    "Offset": 2219917192,
+    "Path": "\\SystemRoot\\system32\\drivers\\rdpencdd.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2405744640,
+    "File output": "Disabled",
+    "Name": "rdprefmp.sys",
+    "Offset": 2219915592,
+    "Path": "\\SystemRoot\\system32\\drivers\\rdprefmp.sys",
+    "Size": 32768,
+    "__children": []
+  },
+  {
+    "Base": 2405777408,
+    "File output": "Disabled",
+    "Name": "Msfs.SYS",
+    "Offset": 2219914072,
+    "Path": "\\SystemRoot\\System32\\Drivers\\Msfs.SYS",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2405822464,
+    "File output": "Disabled",
+    "Name": "Npfs.SYS",
+    "Offset": 2219920328,
+    "Path": "\\SystemRoot\\System32\\Drivers\\Npfs.SYS",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2405879808,
+    "File output": "Disabled",
+    "Name": "tdx.sys",
+    "Offset": 2219917752,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\tdx.sys",
+    "Size": 94208,
+    "__children": []
+  },
+  {
+    "Base": 2405974016,
+    "File output": "Disabled",
+    "Name": "TDI.SYS",
+    "Offset": 2219912360,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\TDI.SYS",
+    "Size": 49152,
+    "__children": []
+  },
+  {
+    "Base": 2406023168,
+    "File output": "Disabled",
+    "Name": "afd.sys",
+    "Offset": 2219912904,
+    "Path": "\\SystemRoot\\system32\\drivers\\afd.sys",
+    "Size": 368640,
+    "__children": []
+  },
+  {
+    "Base": 2406391808,
+    "File output": "Disabled",
+    "Name": "netbt.sys",
+    "Offset": 2219918288,
+    "Path": "\\SystemRoot\\System32\\DRIVERS\\netbt.sys",
+    "Size": 208896,
+    "__children": []
+  },
+  {
+    "Base": 2406600704,
+    "File output": "Disabled",
+    "Name": "wfplwf.sys",
+    "Offset": 2219989096,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\wfplwf.sys",
+    "Size": 28672,
+    "__children": []
+  },
+  {
+    "Base": 2406629376,
+    "File output": "Disabled",
+    "Name": "pacer.sys",
+    "Offset": 2219985496,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\pacer.sys",
+    "Size": 126976,
+    "__children": []
+  },
+  {
+    "Base": 2406756352,
+    "File output": "Disabled",
+    "Name": "netbios.sys",
+    "Offset": 2219980008,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\netbios.sys",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2406813696,
+    "File output": "Disabled",
+    "Name": "VBoxSF.sys",
+    "Offset": 2219985664,
+    "Path": "\\SystemRoot\\System32\\drivers\\VBoxSF.sys",
+    "Size": 303104,
+    "__children": []
+  },
+  {
+    "Base": 2407116800,
+    "File output": "Disabled",
+    "Name": "wanarp.sys",
+    "Offset": 2220073792,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\wanarp.sys",
+    "Size": 77824,
+    "__children": []
+  },
+  {
+    "Base": 2407194624,
+    "File output": "Disabled",
+    "Name": "termdd.sys",
+    "Offset": 2220080088,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\termdd.sys",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2407264256,
+    "File output": "Disabled",
+    "Name": "rdbss.sys",
+    "Offset": 2220001592,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\rdbss.sys",
+    "Size": 266240,
+    "__children": []
+  },
+  {
+    "Base": 2407616512,
+    "File output": "Disabled",
+    "Name": "nsiproxy.sys",
+    "Offset": 2220095288,
+    "Path": "\\SystemRoot\\system32\\drivers\\nsiproxy.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2407657472,
+    "File output": "Disabled",
+    "Name": "mssmbios.sys",
+    "Offset": 2220101024,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\mssmbios.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2407698432,
+    "File output": "Disabled",
+    "Name": "discache.sys",
+    "Offset": 2220099968,
+    "Path": "\\SystemRoot\\System32\\drivers\\discache.sys",
+    "Size": 49152,
+    "__children": []
+  },
+  {
+    "Base": 2407747584,
+    "File output": "Disabled",
+    "Name": "csc.sys",
+    "Offset": 2220125248,
+    "Path": "\\SystemRoot\\system32\\drivers\\csc.sys",
+    "Size": 409600,
+    "__children": []
+  },
+  {
+    "Base": 2408157184,
+    "File output": "Disabled",
+    "Name": "dfsc.sys",
+    "Offset": 2220123240,
+    "Path": "\\SystemRoot\\System32\\Drivers\\dfsc.sys",
+    "Size": 98304,
+    "__children": []
+  },
+  {
+    "Base": 2408255488,
+    "File output": "Disabled",
+    "Name": "blbdrive.sys",
+    "Offset": 2220122568,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\blbdrive.sys",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2408312832,
+    "File output": "Disabled",
+    "Name": "tunnel.sys",
+    "Offset": 2218394688,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\tunnel.sys",
+    "Size": 135168,
+    "__children": []
+  },
+  {
+    "Base": 2408448000,
+    "File output": "Disabled",
+    "Name": "i8042prt.sys",
+    "Offset": 2220176880,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\i8042prt.sys",
+    "Size": 98304,
+    "__children": []
+  },
+  {
+    "Base": 2408546304,
+    "File output": "Disabled",
+    "Name": "kbdclass.sys",
+    "Offset": 2220189728,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\kbdclass.sys",
+    "Size": 53248,
+    "__children": []
+  },
+  {
+    "Base": 2408599552,
+    "File output": "Disabled",
+    "Name": "VBoxMouse.sys",
+    "Offset": 2220211944,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\VBoxMouse.sys",
+    "Size": 176128,
+    "__children": []
+  },
+  {
+    "Base": 2408775680,
+    "File output": "Disabled",
+    "Name": "mouclass.sys",
+    "Offset": 2220191624,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\mouclass.sys",
+    "Size": 53248,
+    "__children": []
+  },
+  {
+    "Base": 2408828928,
+    "File output": "Disabled",
+    "Name": "VBoxVideoWddm.sys",
+    "Offset": 2220344448,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\VBoxVideoWddm.sys",
+    "Size": 315392,
+    "__children": []
+  },
+  {
+    "Base": 2409795584,
+    "File output": "Disabled",
+    "Name": "dxgkrnl.sys",
+    "Offset": 2220501880,
+    "Path": "\\SystemRoot\\System32\\drivers\\dxgkrnl.sys",
+    "Size": 749568,
+    "__children": []
+  },
+  {
+    "Base": 2410545152,
+    "File output": "Disabled",
+    "Name": "dxgmms1.sys",
+    "Offset": 2220430664,
+    "Path": "\\SystemRoot\\System32\\drivers\\dxgmms1.sys",
+    "Size": 233472,
+    "__children": []
+  },
+  {
+    "Base": 2410778624,
+    "File output": "Disabled",
+    "Name": "E1G60I32.sys",
+    "Offset": 2220350272,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\E1G60I32.sys",
+    "Size": 118784,
+    "__children": []
+  },
+  {
+    "Base": 2410897408,
+    "File output": "Disabled",
+    "Name": "HDAudBus.sys",
+    "Offset": 2222149792,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\HDAudBus.sys",
+    "Size": 126976,
+    "__children": []
+  },
+  {
+    "Base": 2411024384,
+    "File output": "Disabled",
+    "Name": "usbohci.sys",
+    "Offset": 2222072000,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\usbohci.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2411065344,
+    "File output": "Disabled",
+    "Name": "USBPORT.SYS",
+    "Offset": 2222116872,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\USBPORT.SYS",
+    "Size": 307200,
+    "__children": []
+  },
+  {
+    "Base": 2411372544,
+    "File output": "Disabled",
+    "Name": "CmBatt.sys",
+    "Offset": 2217713544,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\CmBatt.sys",
+    "Size": 16384,
+    "__children": []
+  },
+  {
+    "Base": 2411388928,
+    "File output": "Disabled",
+    "Name": "intelppm.sys",
+    "Offset": 2220342232,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\intelppm.sys",
+    "Size": 73728,
+    "__children": []
+  },
+  {
+    "Base": 2411462656,
+    "File output": "Disabled",
+    "Name": "CompositeBus.sys",
+    "Offset": 2222126896,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\CompositeBus.sys",
+    "Size": 53248,
+    "__children": []
+  },
+  {
+    "Base": 2411515904,
+    "File output": "Disabled",
+    "Name": "AgileVpn.sys",
+    "Offset": 2217865872,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\AgileVpn.sys",
+    "Size": 73728,
+    "__children": []
+  },
+  {
+    "Base": 2411589632,
+    "File output": "Disabled",
+    "Name": "rasl2tp.sys",
+    "Offset": 2221844992,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\rasl2tp.sys",
+    "Size": 98304,
+    "__children": []
+  },
+  {
+    "Base": 2409627648,
+    "File output": "Disabled",
+    "Name": "ndistapi.sys",
+    "Offset": 2218256704,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\ndistapi.sys",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2409144320,
+    "File output": "Disabled",
+    "Name": "ndiswan.sys",
+    "Offset": 2217128168,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\ndiswan.sys",
+    "Size": 139264,
+    "__children": []
+  },
+  {
+    "Base": 2409672704,
+    "File output": "Disabled",
+    "Name": "raspppoe.sys",
+    "Offset": 2217132264,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\raspppoe.sys",
+    "Size": 98304,
+    "__children": []
+  },
+  {
+    "Base": 2409283584,
+    "File output": "Disabled",
+    "Name": "raspptp.sys",
+    "Offset": 2220447056,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\raspptp.sys",
+    "Size": 94208,
+    "__children": []
+  },
+  {
+    "Base": 2409377792,
+    "File output": "Disabled",
+    "Name": "rassstp.sys",
+    "Offset": 2220449016,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\rassstp.sys",
+    "Size": 94208,
+    "__children": []
+  },
+  {
+    "Base": 2409472000,
+    "File output": "Disabled",
+    "Name": "rdpbus.sys",
+    "Offset": 2222087280,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\rdpbus.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2409771008,
+    "File output": "Disabled",
+    "Name": "swenum.sys",
+    "Offset": 2222060704,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\swenum.sys",
+    "Size": 8192,
+    "__children": []
+  },
+  {
+    "Base": 2418245632,
+    "File output": "Disabled",
+    "Name": "ks.sys",
+    "Offset": 2220462240,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\ks.sys",
+    "Size": 212992,
+    "__children": []
+  },
+  {
+    "Base": 2418458624,
+    "File output": "Disabled",
+    "Name": "umbus.sys",
+    "Offset": 2220470280,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\umbus.sys",
+    "Size": 57344,
+    "__children": []
+  },
+  {
+    "Base": 2418515968,
+    "File output": "Disabled",
+    "Name": "usbhub.sys",
+    "Offset": 2221846904,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\usbhub.sys",
+    "Size": 278528,
+    "__children": []
+  },
+  {
+    "Base": 2418794496,
+    "File output": "Disabled",
+    "Name": "NDProxy.SYS",
+    "Offset": 2228126744,
+    "Path": "\\SystemRoot\\System32\\Drivers\\NDProxy.SYS",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2418864128,
+    "File output": "Disabled",
+    "Name": "HdAudio.sys",
+    "Offset": 2228197024,
+    "Path": "\\SystemRoot\\system32\\drivers\\HdAudio.sys",
+    "Size": 327680,
+    "__children": []
+  },
+  {
+    "Base": 2419191808,
+    "File output": "Disabled",
+    "Name": "portcls.sys",
+    "Offset": 2228222880,
+    "Path": "\\SystemRoot\\system32\\drivers\\portcls.sys",
+    "Size": 192512,
+    "__children": []
+  },
+  {
+    "Base": 2419384320,
+    "File output": "Disabled",
+    "Name": "drmk.sys",
+    "Offset": 2228212152,
+    "Path": "\\SystemRoot\\system32\\drivers\\drmk.sys",
+    "Size": 102400,
+    "__children": []
+  },
+  {
+    "Base": 2419486720,
+    "File output": "Disabled",
+    "Name": "cdfs.sys",
+    "Offset": 2228295152,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\cdfs.sys",
+    "Size": 90112,
+    "__children": []
+  },
+  {
+    "Base": 2419576832,
+    "File output": "Disabled",
+    "Name": "crashdmp.sys",
+    "Offset": 2218307192,
+    "Path": "\\SystemRoot\\System32\\Drivers\\crashdmp.sys",
+    "Size": 53248,
+    "__children": []
+  },
+  {
+    "Base": 2419630080,
+    "File output": "Disabled",
+    "Name": "dump_pciidex.sys",
+    "Offset": 2218360296,
+    "Path": "\\SystemRoot\\System32\\Drivers\\dump_dumpata.sys",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2419675136,
+    "File output": "Disabled",
+    "Name": "dump_msahci.sys",
+    "Offset": 2218292536,
+    "Path": "\\SystemRoot\\System32\\Drivers\\dump_msahci.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2419716096,
+    "File output": "Disabled",
+    "Name": "dump_dumpfve.sys",
+    "Offset": 2218295168,
+    "Path": "\\SystemRoot\\System32\\Drivers\\dump_dumpfve.sys",
+    "Size": 69632,
+    "__children": []
+  },
+  {
+    "Base": 2419785728,
+    "File output": "Disabled",
+    "Name": "hidusb.sys",
+    "Offset": 2228277432,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\hidusb.sys",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2419830784,
+    "File output": "Disabled",
+    "Name": "HIDCLASS.SYS",
+    "Offset": 2218384416,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\HIDCLASS.SYS",
+    "Size": 77824,
+    "__children": []
+  },
+  {
+    "Base": 2419908608,
+    "File output": "Disabled",
+    "Name": "HIDPARSE.SYS",
+    "Offset": 2228005760,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\HIDPARSE.SYS",
+    "Size": 28672,
+    "__children": []
+  },
+  {
+    "Base": 2419937280,
+    "File output": "Disabled",
+    "Name": "USBD.SYS",
+    "Offset": 2228006056,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\USBD.SYS",
+    "Size": 8192,
+    "__children": []
+  },
+  {
+    "Base": 2419945472,
+    "File output": "Disabled",
+    "Name": "mouhid.sys",
+    "Offset": 2218379392,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\mouhid.sys",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2449473536,
+    "File output": "Disabled",
+    "Name": "win32k.sys",
+    "Offset": 2218581248,
+    "Path": "\\SystemRoot\\System32\\win32k.sys",
+    "Size": 2433024,
+    "__children": []
+  },
+  {
+    "Base": 2419990528,
+    "File output": "Disabled",
+    "Name": "Dxapi.sys",
+    "Offset": 2218591208,
+    "Path": "\\SystemRoot\\System32\\drivers\\Dxapi.sys",
+    "Size": 40960,
+    "__children": []
+  },
+  {
+    "Base": 2420031488,
+    "File output": "Disabled",
+    "Name": "monitor.sys",
+    "Offset": 2211989320,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\monitor.sys",
+    "Size": 45056,
+    "__children": []
+  },
+  {
+    "Base": 2452029440,
+    "File output": "Disabled",
+    "Name": "TSDDD.dll",
+    "Offset": 2228666752,
+    "Path": "\\SystemRoot\\System32\\TSDDD.dll",
+    "Size": 36864,
+    "__children": []
+  },
+  {
+    "Base": 2452226048,
+    "File output": "Disabled",
+    "Name": "cdd.dll",
+    "Offset": 2218382560,
+    "Path": "\\SystemRoot\\System32\\cdd.dll",
+    "Size": 122880,
+    "__children": []
+  },
+  {
+    "Base": 2418016256,
+    "File output": "Disabled",
+    "Name": "luafv.sys",
+    "Offset": 2229338120,
+    "Path": "\\SystemRoot\\system32\\drivers\\luafv.sys",
+    "Size": 110592,
+    "__children": []
+  },
+  {
+    "Base": 2418126848,
+    "File output": "Disabled",
+    "Name": "lltdio.sys",
+    "Offset": 2221901736,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\lltdio.sys",
+    "Size": 65536,
+    "__children": []
+  },
+  {
+    "Base": 2409512960,
+    "File output": "Disabled",
+    "Name": "rspndr.sys",
+    "Offset": 2230205280,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\rspndr.sys",
+    "Size": 77824,
+    "__children": []
+  },
+  {
+    "Base": 2516586496,
+    "File output": "Disabled",
+    "Name": "HTTP.sys",
+    "Offset": 2223285216,
+    "Path": "\\SystemRoot\\system32\\drivers\\HTTP.sys",
+    "Size": 544768,
+    "__children": []
+  },
+  {
+    "Base": 2517131264,
+    "File output": "Disabled",
+    "Name": "bowser.sys",
+    "Offset": 2223414088,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\bowser.sys",
+    "Size": 102400,
+    "__children": []
+  },
+  {
+    "Base": 2517233664,
+    "File output": "Disabled",
+    "Name": "mpsdrv.sys",
+    "Offset": 2223393544,
+    "Path": "\\SystemRoot\\System32\\drivers\\mpsdrv.sys",
+    "Size": 73728,
+    "__children": []
+  },
+  {
+    "Base": 2517307392,
+    "File output": "Disabled",
+    "Name": "mrxsmb.sys",
+    "Offset": 2223408128,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb.sys",
+    "Size": 143360,
+    "__children": []
+  },
+  {
+    "Base": 2517450752,
+    "File output": "Disabled",
+    "Name": "mrxsmb10.sys",
+    "Offset": 2223478680,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb10.sys",
+    "Size": 245760,
+    "__children": []
+  },
+  {
+    "Base": 2517696512,
+    "File output": "Disabled",
+    "Name": "mrxsmb20.sys",
+    "Offset": 2223526632,
+    "Path": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb20.sys",
+    "Size": 114688,
+    "__children": []
+  },
+  {
+    "Base": 2517909504,
+    "File output": "Disabled",
+    "Name": "peauth.sys",
+    "Offset": 2223610360,
+    "Path": "\\SystemRoot\\system32\\drivers\\peauth.sys",
+    "Size": 618496,
+    "__children": []
+  },
+  {
+    "Base": 2518528000,
+    "File output": "Disabled",
+    "Name": "srvnet.sys",
+    "Offset": 2223625416,
+    "Path": "\\SystemRoot\\System32\\DRIVERS\\srvnet.sys",
+    "Size": 135168,
+    "__children": []
+  },
+  {
+    "Base": 2517811200,
+    "File output": "Disabled",
+    "Name": "tcpipreg.sys",
+    "Offset": 2223615736,
+    "Path": "\\SystemRoot\\System32\\drivers\\tcpipreg.sys",
+    "Size": 53248,
+    "__children": []
+  },
+  {
+    "Base": 2535690240,
+    "File output": "Disabled",
+    "Name": "srv2.sys",
+    "Offset": 2223404344,
+    "Path": "\\SystemRoot\\System32\\DRIVERS\\srv2.sys",
+    "Size": 331776,
+    "__children": []
+  },
+  {
+    "Base": 2536022016,
+    "File output": "Disabled",
+    "Name": "srv.sys",
+    "Offset": 2223719328,
+    "Path": "\\SystemRoot\\System32\\DRIVERS\\srv.sys",
+    "Size": 335872,
+    "__children": []
+  },
+  {
+    "Base": 2536357888,
+    "File output": "Disabled",
+    "Name": "spsys.sys",
+    "Offset": 2230281624,
+    "Path": "\\SystemRoot\\system32\\drivers\\spsys.sys",
+    "Size": 434176,
+    "__children": []
+  },
+  {
+    "Base": 2536792064,
+    "File output": "Disabled",
+    "Name": "DumpIt.sys",
+    "Offset": 2223081512,
+    "Path": "\\??\\C:\\Windows\\system32\\Drivers\\DumpIt.sys",
+    "Size": 49152,
+    "__children": []
+  }
+]

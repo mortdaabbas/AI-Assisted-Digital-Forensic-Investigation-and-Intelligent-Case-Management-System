@@ -1,0 +1,248 @@
+[
+  {
+    "Args": null,
+    "PID": 4,
+    "Process": "System",
+    "__children": []
+  },
+  {
+    "Args": "\\SystemRoot\\System32\\smss.exe",
+    "PID": 260,
+    "Process": "smss.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,12288,512 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=winsrv:ConServerDllInitialization,2 ServerDll=sxssrv,4 ProfileControl=Off MaxRequestThreads=16",
+    "PID": 340,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "%SystemRoot%\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,12288,512 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=winsrv:ConServerDllInitialization,2 ServerDll=sxssrv,4 ProfileControl=Off MaxRequestThreads=16",
+    "PID": 380,
+    "Process": "csrss.exe",
+    "__children": []
+  },
+  {
+    "Args": "wininit.exe",
+    "PID": 388,
+    "Process": "wininit.exe",
+    "__children": []
+  },
+  {
+    "Args": "winlogon.exe",
+    "PID": 424,
+    "Process": "winlogon.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\services.exe",
+    "PID": 484,
+    "Process": "services.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\lsass.exe",
+    "PID": 492,
+    "Process": "lsass.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\lsm.exe",
+    "PID": 500,
+    "Process": "lsm.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k DcomLaunch",
+    "PID": 588,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\VBoxService.exe",
+    "PID": 648,
+    "Process": "VBoxService.ex",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k RPCSS",
+    "PID": 712,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted",
+    "PID": 800,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k LocalSystemNetworkRestricted",
+    "PID": 852,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k LocalService",
+    "PID": 880,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k netsvcs",
+    "PID": 904,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k NetworkService",
+    "PID": 1236,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\spoolsv.exe",
+    "PID": 1340,
+    "Process": "spoolsv.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k LocalServiceNoNetwork",
+    "PID": 1368,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k utcsvc",
+    "PID": 1488,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\svchost.exe -k LocalServiceAndNoImpersonation",
+    "PID": 1516,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"LogonUI.exe\" /flags:0x1",
+    "PID": 876,
+    "Process": "LogonUI.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\sppsvc.exe",
+    "PID": 292,
+    "Process": "sppsvc.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\System32\\svchost.exe -k secsvcs",
+    "PID": 440,
+    "Process": "svchost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\SearchIndexer.exe /Embedding",
+    "PID": 1184,
+    "Process": "SearchIndexer.",
+    "__children": []
+  },
+  {
+    "Args": "\"taskhost.exe\"",
+    "PID": 4816,
+    "Process": "taskhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\Dwm.exe\"",
+    "PID": 3028,
+    "Process": "dwm.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\Explorer.EXE",
+    "PID": 5300,
+    "Process": "explorer.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\System32\\VBoxTray.exe\" ",
+    "PID": 3064,
+    "Process": "VBoxTray.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\wuauclt.exe\"",
+    "PID": 5644,
+    "Process": "wuauclt.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\msiexec.exe /V",
+    "PID": 1016,
+    "Process": "msiexec.exe",
+    "__children": []
+  },
+  {
+    "Args": null,
+    "PID": 5652,
+    "Process": "msiexec.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\servicing\\TrustedInstaller.exe",
+    "PID": 4724,
+    "Process": "TrustedInstall",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\AUDIODG.EXE 0x830",
+    "PID": 5996,
+    "Process": "audiodg.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\SearchProtocolHost.exe\" Global\\UsGthrFltPipeMssGthrPipe7_ Global\\UsGthrCtrlFltPipeMssGthrPipe7 1 -2147483646 \"Software\\Microsoft\\Windows Search\" \"Mozilla/4.0 (compatible; MSIE 6.0; Windows NT; MS Search 4.0 Robot)\" \"C:\\ProgramData\\Microsoft\\Search\\Data\\Temp\\usgthrsvc\" \"DownLevelDaemon\" ",
+    "PID": 5748,
+    "Process": "SearchProtocol",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Users\\hello\\Desktop\\DumpIt\\DumpIt.exe\" ",
+    "PID": 4116,
+    "Process": "DumpIt.exe",
+    "__children": []
+  },
+  {
+    "Args": "\\??\\C:\\Windows\\system32\\conhost.exe \"-578845771-1540166818332419906-659764396-174055078882731463-1164958248-211768531",
+    "PID": 3176,
+    "Process": "conhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "C:\\Windows\\system32\\DllHost.exe /Processid:{76D0CB12-7604-4048-B83C-1005C7DDC503}",
+    "PID": 1008,
+    "Process": "dllhost.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\SearchFilterHost.exe\" 0 512 516 524 65536 520 ",
+    "PID": 4036,
+    "Process": "SearchFilterHo",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\NOTEPAD.EXE\" C:\\Users\\hello\\Desktop\\evilscript.py",
+    "PID": 3736,
+    "Process": "notepad.exe",
+    "__children": []
+  },
+  {
+    "Args": "\"C:\\Windows\\system32\\NOTEPAD.EXE\" C:\\Users\\hello\\Desktop\\vip.txt",
+    "PID": 3432,
+    "Process": "notepad.exe",
+    "__children": []
+  }
+]

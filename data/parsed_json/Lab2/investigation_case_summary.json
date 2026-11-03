@@ -1,0 +1,378 @@
+[
+  {
+    "PID": 3008,
+    "Process": "KeePass.exe",
+    "PPID": 1064,
+    "ParentProcess": "explorer.exe",
+    "ThreatScore": "62.6/100",
+    "Verdict": "SUSPICIOUS",
+    "Severity": "MEDIUM",
+    "CommandAnalysis": {
+      "verdict": "BENIGN",
+      "threat_level": "LOW",
+      "malicious_probability": 0.0,
+      "confidence_score": 0.0,
+      "matched_tokens": [],
+      "metrics": {
+        "length": 100.0,
+        "entropy": 4.6462,
+        "special_ratio": 0.02,
+        "token_hits": 0.0,
+        "upper_ratio": 0.15,
+        "has_b64": 0.0,
+        "is_system32_binary": 0.0,
+        "references_user_writable_dir": 1.0,
+        "has_script_extension_arg": 0.0,
+        "arg_count": 2.0
+      }
+    },
+    "MemoryAnalysis": {
+      "pid": 3008,
+      "process_name": "KeePass.exe",
+      "ppid": 1064,
+      "verdict": "SUSPICIOUS",
+      "threat_level": "MEDIUM",
+      "risk_score": 62.56,
+      "xgb_confidence": 5.35,
+      "isolation_outlier_score": 69.59,
+      "lineage_analysis": {
+        "is_lineage_compromised": false,
+        "lineage_observed": false,
+        "expected_parents": [],
+        "parent_name": "explorer.exe"
+      },
+      "rwx_injection": {
+        "has_rwx_injection": true,
+        "rwx_regions_count": 3,
+        "executable_regions_count": 3,
+        "shellcode_like_regions": 0,
+        "artifact_score": 0.45,
+        "strongest_region": {
+          "protection": "PAGE_EXECUTE_READWRITE",
+          "executable": true,
+          "rwx": true,
+          "pe_header": false,
+          "shellcode_prologue": false,
+          "entropy": 1.95,
+          "signature": "0000000000000000fc6952df6f3a0001",
+          "shared_by_pids": [
+            3008
+          ],
+          "score": 0.45
+        },
+        "sample_addresses": [
+          "5505024",
+          "8796092039168",
+          "8796091973632"
+        ],
+        "regions": [
+          {
+            "protection": "PAGE_EXECUTE_READWRITE",
+            "executable": true,
+            "rwx": true,
+            "pe_header": false,
+            "shellcode_prologue": false,
+            "entropy": 1.95,
+            "signature": "0000000000000000fc6952df6f3a0001",
+            "shared_by_pids": [
+              3008
+            ],
+            "score": 0.45
+          },
+          {
+            "protection": "PAGE_EXECUTE_READWRITE",
+            "executable": true,
+            "rwx": true,
+            "pe_header": false,
+            "shellcode_prologue": false,
+            "entropy": 2.98,
+            "signature": "d8ffffffffffffff0800000000000000",
+            "shared_by_pids": [
+              3008
+            ],
+            "score": 0.45
+          },
+          {
+            "protection": "PAGE_EXECUTE_READWRITE",
+            "executable": true,
+            "rwx": true,
+            "pe_header": false,
+            "shellcode_prologue": false,
+            "entropy": 3.1,
+            "signature": "0000000000000000780d000000000000",
+            "shared_by_pids": [
+              3008
+            ],
+            "score": 0.45
+          }
+        ]
+      },
+      "evidence_contributions": {
+        "malfind": 45.0,
+        "dump_model": 2.71,
+        "outlier": 30.03,
+        "lineage": 0.0
+      }
+    },
+    "CommandLine": "\"C:\\Program Files (x86)\\KeePass Password Safe 2\\KeePass.exe\" \"C:\\Users\\SmartNet\\Secrets\\Hidden.kdbx\"",
+    "EvidenceModel": {
+      "formula": "1 - (1 - memory_risk) * (1 - command_probability)",
+      "dump_xgboost_probability": 0.0535,
+      "dump_diagnostics": {
+        "dump_probability": 0.0535,
+        "model_used": "full (49 features, xgboost_memory_full_model.json)",
+        "feature_coverage": "57/63",
+        "missing_features": [
+          "psxview.not_in_pspcid_list",
+          "psxview.not_in_session",
+          "psxview.not_in_deskthrd",
+          "psxview.not_in_pspcid_list_false_avg",
+          "psxview.not_in_session_false_avg",
+          "psxview.not_in_deskthrd_false_avg"
+        ],
+        "clamped_features": [
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "handles.nport",
+          "handles.ndesktop",
+          "handles.ndirectory",
+          "handles.ntimer",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "out_of_distribution_features": [
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "handles.nport",
+          "handles.ndesktop",
+          "handles.ndirectory",
+          "handles.ntimer",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "in_distribution": false
+      },
+      "memory_contributions": {
+        "malfind": 45.0,
+        "dump_model": 2.71,
+        "outlier": 30.03,
+        "lineage": 0.0
+      }
+    }
+  },
+  {
+    "PID": 1076,
+    "Process": "svchost.exe",
+    "PPID": 484,
+    "ParentProcess": "services.exe",
+    "ThreatScore": "63.1/100",
+    "Verdict": "SUSPICIOUS",
+    "Severity": "MEDIUM",
+    "CommandAnalysis": {
+      "verdict": "BENIGN",
+      "threat_level": "LOW",
+      "malicious_probability": 0.0001,
+      "confidence_score": 0.01,
+      "matched_tokens": [],
+      "metrics": {
+        "length": 42.0,
+        "entropy": 4.317,
+        "special_ratio": 0.0,
+        "token_hits": 0.0,
+        "upper_ratio": 0.0714,
+        "has_b64": 0.0,
+        "is_system32_binary": 1.0,
+        "references_user_writable_dir": 0.0,
+        "has_script_extension_arg": 0.0,
+        "arg_count": 3.0
+      }
+    },
+    "MemoryAnalysis": {
+      "pid": 1076,
+      "process_name": "svchost.exe",
+      "ppid": 484,
+      "verdict": "SUSPICIOUS",
+      "threat_level": "MEDIUM",
+      "risk_score": 63.12,
+      "xgb_confidence": 5.35,
+      "isolation_outlier_score": 71.08,
+      "lineage_analysis": {
+        "is_lineage_compromised": false,
+        "lineage_observed": true,
+        "expected_parents": [
+          "services.exe"
+        ],
+        "parent_name": "services.exe"
+      },
+      "rwx_injection": {
+        "has_rwx_injection": true,
+        "rwx_regions_count": 3,
+        "executable_regions_count": 3,
+        "shellcode_like_regions": 0,
+        "artifact_score": 0.45,
+        "strongest_region": {
+          "protection": "PAGE_EXECUTE_READWRITE",
+          "executable": true,
+          "rwx": true,
+          "pe_header": false,
+          "shellcode_prologue": false,
+          "entropy": 1.37,
+          "signature": "20000000e0ff07000c00000001000500",
+          "shared_by_pids": [
+            1076
+          ],
+          "score": 0.45
+        },
+        "sample_addresses": [
+          "38666240",
+          "81264640",
+          "88866816"
+        ],
+        "regions": [
+          {
+            "protection": "PAGE_EXECUTE_READWRITE",
+            "executable": true,
+            "rwx": true,
+            "pe_header": false,
+            "shellcode_prologue": false,
+            "entropy": 1.37,
+            "signature": "20000000e0ff07000c00000001000500",
+            "shared_by_pids": [
+              1076
+            ],
+            "score": 0.45
+          },
+          {
+            "protection": "PAGE_EXECUTE_READWRITE",
+            "executable": true,
+            "rwx": true,
+            "pe_header": false,
+            "shellcode_prologue": false,
+            "entropy": 1.37,
+            "signature": "20000000e0ff0f000c00000001000500",
+            "shared_by_pids": [
+              1076
+            ],
+            "score": 0.45
+          },
+          {
+            "protection": "PAGE_EXECUTE_READWRITE",
+            "executable": true,
+            "rwx": true,
+            "pe_header": false,
+            "shellcode_prologue": false,
+            "entropy": 0.0,
+            "signature": "00000000000000000000000000000000",
+            "shared_by_pids": [
+              1064,
+              1076,
+              2296,
+              2376,
+              2664
+            ],
+            "score": 0.0
+          }
+        ]
+      },
+      "evidence_contributions": {
+        "malfind": 45.0,
+        "dump_model": 2.71,
+        "outlier": 31.08,
+        "lineage": 0.0
+      }
+    },
+    "CommandLine": "C:\\Windows\\System32\\svchost.exe -k secsvcs",
+    "EvidenceModel": {
+      "formula": "1 - (1 - memory_risk) * (1 - command_probability)",
+      "dump_xgboost_probability": 0.0535,
+      "dump_diagnostics": {
+        "dump_probability": 0.0535,
+        "model_used": "full (49 features, xgboost_memory_full_model.json)",
+        "feature_coverage": "57/63",
+        "missing_features": [
+          "psxview.not_in_pspcid_list",
+          "psxview.not_in_session",
+          "psxview.not_in_deskthrd",
+          "psxview.not_in_pspcid_list_false_avg",
+          "psxview.not_in_session_false_avg",
+          "psxview.not_in_deskthrd_false_avg"
+        ],
+        "clamped_features": [
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "handles.nport",
+          "handles.ndesktop",
+          "handles.ndirectory",
+          "handles.ntimer",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "out_of_distribution_features": [
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "handles.nport",
+          "handles.ndesktop",
+          "handles.ndirectory",
+          "handles.ntimer",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "in_distribution": false
+      },
+      "memory_contributions": {
+        "malfind": 45.0,
+        "dump_model": 2.71,
+        "outlier": 31.08,
+        "lineage": 0.0
+      }
+    }
+  }
+]
