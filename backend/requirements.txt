@@ -1,0 +1,19 @@
+# Core ML (shared with memory & eventlog engines)
+xgboost
+scikit-learn
+pandas
+numpy
+
+# Event Log engine
+python-evtx
+
+# Host & Web engine (new)
+python-registry      # Windows registry hive reading (NTUSER.DAT, SYSTEM, SOFTWARE)
+LnkParse3            # .lnk shortcut parsing
+pefile               # PE headers, entropy, unsigned binary hints
+python-prefetch      # Prefetch .pf parsing (fallback: built-in struct parser)
+
+# Optional / phase-later
+# pyesedb            # SRUM ESE database (deferred)
+# pytsk3             # Raw disk image / $MFT carving (deferred)
+# hachoir            # Generic metadata (deferred)

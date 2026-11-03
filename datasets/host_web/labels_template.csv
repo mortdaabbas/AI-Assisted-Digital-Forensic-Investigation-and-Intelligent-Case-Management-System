@@ -1,0 +1,4 @@
+case_id,label,source_dataset,families_present,notes
+cfreds_data_leakage_pc,1,CFReDS Data Leakage Case,"execution,file_activity,filesystem,browser",Malicious IP theft / data leakage scenario from NIST CFReDS PC image
+benign_win_vm_001,0,Local Windows VM,"execution,file_activity,filesystem,browser",Clean Windows 10/11 VM used for normal daily tasks
+mendeley_csv_001,?,Mendeley Windows Forensics Artefacts 2024,"execution,file_activity,filesystem,browser",Verify label from Mendeley paper / case narrative before training
