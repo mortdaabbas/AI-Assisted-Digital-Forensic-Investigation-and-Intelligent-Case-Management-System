@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "project": "AI-Assisted Digital Forensics",
+  "updated": "2026-11-05",
+  "mode": "standby",
+  "current_stage": "G0",
+  "current_state": "blocked",
+  "next_action": "Acquire a benign Windows 10/11 image (or Win7 to match CFReDS), combine the CFReDS 7z parts, then record SHA-256 and OS build in datasets/host_web/MANIFEST.csv.",
+  "blockers": [
+    "Benign Windows image not acquired",
+    "CFReDS pc.7z.001/.002/.003 downloaded but not combined/extracted",
+    "ML dependencies not installed (xgboost, scikit-learn, pandas, numpy)",
+    "host_web model artifact does not exist yet"
+  ],
+  "stages": [
+    {
+      "id": "G0",
+      "name": "Case intake & evidence registry",
+      "diagram": "Evidence Inputs",
+      "state": "blocked",
+      "estimate": "1-2 h per image",
+      "gate": "SHA-256 recorded, image mounts read-only, OS build recorded in MANIFEST.csv",
+      "command": null,
+      "blocked_by": [
+        "benign image not acquired",
+        "CFReDS parts not combined"
+      ]
+    },
+    {
+      "id": "G1",
+      "name": "Artifact extraction",
+      "diagram": "Phases 1-3 inputs",
+      "state": "waiting",
+      "estimate": "2-4 h per image",
+      "gate": "data/parsed_json/<case>/host_web/ tree complete or every missing artifact explained",
+      "command": null,
+      "blocked_by": ["G0"]
+    },
+    {
+      "id": "G2",
+      "name": "Feature build",
+      "diagram": "ML feature layer",
+      "state": "waiting",
+      "estimate": "30-60 min",
+      "gate": "host_web_features.json written with completeness report",
+      "command": "python scripts/build_host_web_features.py --case <case>",
+      "blocked_by": ["G1"]
+    },
+    {
+      "id": "G3",
+      "name": "Dataset assembly & labeling",
+      "diagram": "Datasets - Training & Testing",
+      "state": "waiting",
+      "estimate": "1-2 h",
+      "gate": ">=1 malicious and >=3 benign cases, case-level split, no case leakage",
+      "command": null,
+      "blocked_by": ["G2"]
+    },
+    {
+      "id": "G4",
+      "name": "Train & validate",
+      "diagram": "Machine Learning Layer",
+      "state": "waiting",
+      "estimate": "2-4 h",
+      "gate": "held-out ROC-AUC/PR-AUC reported, ablation done, model artifact saved",
+      "command": "python scripts/train_host_web_xgb.py && python scripts/validate_host_web_detection.py",
+      "blocked_by": ["G3", "ML dependencies not installed"]
+    },
+    {
+      "id": "G5",
+      "name": "Case scoring & verdict",
+      "diagram": "Fusion & Verdict",
+      "state": "waiting",
+      "estimate": "1 h",
+      "gate": "risk 0-100 + verdict + reasons, deterministic across two runs",
+      "command": "python scripts/run_host_web_pipeline.py --case <case>",
+      "blocked_by": ["G4"]
+    },
+    {
+      "id": "G6",
+      "name": "SQLite case store + API",
+      "diagram": "Database - SQLite",
+      "state": "not_started",
+      "estimate": "2-3 days",
+      "gate": "run -> store -> read survives restart, 5 API tests pass",
+      "command": null,
+      "blocked_by": ["G5"]
+    },
+    {
+      "id": "G7",
+      "name": "Frontend",
+      "diagram": "Phase 4 - Frontend",
+      "state": "not_started",
+      "estimate": "1-2 weeks",
+      "gate": "one real case runs end-to-end from the UI, 60 fps background, no console errors",
+      "command": null,
+      "blocked_by": ["G6"]
+    },
+    {
+      "id": "G8",
+      "name": "Chatbot agent (variant)",
+      "diagram": "Phase 5 - Chatbot Agent",
+      "state": "not_started",
+      "estimate": "3-5 days",
+      "gate": "answers what/why/evidence with citations; refuses when no case loaded",
+      "command": null,
+      "blocked_by": ["G6"]
+    },
+    {
+      "id": "G9",
+      "name": "Packaging & deployment",
+      "diagram": "Phase 6 - Packaging",
+      "state": "not_started",
+      "estimate": "2-3 days",
+      "gate": "clean Win10/11 VM install, offline, no Python required, <150 MB",
+      "command": "cargo tauri build",
+      "blocked_by": ["G7"]
+    }
+  ],
+  "decisions": [
+    "SQLite for the case store (single-user, portable, offline)",
+    "Tauri v2 + React + Tailwind + Framer Motion + Three.js for the frontend",
+    "Verdict thresholds 80/65/55 shared with memory/eventlog engines",
+    "Case-level train/val/test split, never row-level",
+    "Raw forensic images are never committed",
+    "Chatbot is a variant of the frontend phase, not a separate product"
+  ],
+  "assets": {
+    "engines": {
+      "memory": "done",
+      "eventlog": "done",
+      "host_web_code": "done",
+      "host_web_model": "missing"
+    },
+    "datasets": {
+      "cfreds_data_leakage_pc": "downloaded, not extracted",
+      "benign_win_vm_001": "missing",
+      "mendeley_csv_001": "unverified"
+    },
+    "ui": {
+      "project_model_html": "done",
+      "project_model_png": "done",
+      "api": "not_started",
+      "frontend": "not_started"
+    }
+  }
+}
