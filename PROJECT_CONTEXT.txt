@@ -1,0 +1,426 @@
+================================================================================
+AI-ASSISTED DIGITAL FORENSICS — FULL PROJECT CONTEXT FOR CONTINUATION
+================================================================================
+
+Purpose: This file gives any new AI/agent everything needed to continue this
+project exactly where the previous work stopped. No re-planning needed.
+
+Project name : AI-Assisted Digital Forensics
+GitHub repo  : https://github.com/mortdaabbas/AI.git
+Branch       : main
+Git user     : llFreemanll (llFreemanll@users.noreply.github.com)
+Last update  : Fri Nov 06 2026
+Root folder  : C:\Users\SSD\Desktop\AI-main
+
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+
+An offline Windows desktop application that ingests digital forensic evidence
+(memory images, Windows Event Logs, mounted disk images), runs three
+forensic ML engines (Memory, Event Log, Host & Web), scores each case,
+produces an explainable verdict (BENIGN / SUSPICIOUS / MALICIOUS), stores
+everything in SQLite, visualizes results in a modern UI, and ships as a
+single .exe installer.
+
+The design follows six phases:
+
+  Phase 1 — Memory        (BUILT)   Volatility parser, 55 features,
+                                    XGBoost + Isolation Forest + rule fusion
+  Phase 2 — Event Log     (BUILT)   EVTX parser, 7 forensic families,
+                                    supervised XGBoost scoring
+  Phase 3 — Host & Web    (CODE BUILT, MODEL MISSING)
+                                    4 families: Execution, File Activity,
+                                    Filesystem, Browser
+                                    SQLite3 + Registry parsers
+  Phase 4 — Frontend      (PLANNED) Tauri v2 + React + Tailwind +
+                                    Framer Motion + Three.js
+  Phase 5 — Chatbot Agent (PLANNED, variant) NLP assistant over same API
+  Phase 6 — Packaging     (PLANNED) cargo tauri build -> .exe + MSI
+
+Key rule: raw forensic disk images (.E01, .raw, .dd, .vmdk, etc.) are NEVER
+committed to Git. Only extracted features, labels, hashes, and code.
+
+Core verdict thresholds (shared across all engines):
+  >= 80  MALICIOUS
+  65-79  SUSPICIOUS
+  <  65  BENIGN
+
+
+================================================================================
+2. REPOSITORY FILE STRUCTURE
+================================================================================
+
+AI-main/                              <-- project root
+├── .gitignore                        (ignores *.E01 *.raw *.dd *.vmdk etc.)
+├── PROJECT_MODEL.png                 (visual project model diagram)
+├── backend/                          (Python forensic engines & parsers)
+│   ├── main.py
+│   ├── requirements.txt
+│   └── app/
+│       ├── engines/
+│       │   ├── memory_engine.py          (Phase 1)
+│       │   ├── eventlog_engine.py        (Phase 2)
+│       │   ├── host_web_engine.py        (Phase 3)
+│       │   └── cmdline_engine.py
+│       ├── parsers/
+│       │   ├── memory_parser.py
+│       │   ├── eventlog_parser.py
+│       │   ├── host_web_parser.py        (orchestrator: HostWebParser)
+│       │   └── artifacts/                (14 parser plugins)
+│       │       ├── base.py
+│       │       ├── sqlite_parser.py
+│       │       ├── registry_parser.py
+│       │       ├── prefetch_parser.py
+│       │       ├── userassist_parser.py
+│       │       ├── browser_parser.py
+│       │       ├── lnk_parser.py
+│       │       ├── shellbags_parser.py
+│       │       ├── mft_parser.py
+│       │       ├── usn_parser.py
+│       │       ├── shimcache_parser.py
+│       │       ├── amcache_parser.py
+│       │       ├── bam_dam_parser.py
+│       │       ├── jumplist_parser.py
+│       │       ├── recentdocs_parser.py
+│       │       └── activities_cache_parser.py
+│       ├── schemas/
+│       │   ├── alert.py
+│       │   └── host_web_alert.py
+│       └── models/                     (trained XGBoost JSON, stats, CSVs)
+│           ├── xgboost_memory_model.json
+│           ├── xgboost_memory_full_model.json
+│           ├── xgboost_eventlog_model.json
+│           ├── xgboost_cmdline_model.json
+│           ├── memory_feature_stats.json
+│           ├── memory_feature_stats_full.json
+│           ├── eventlog_feature_stats.json
+│           ├── eventlog_training_data.csv
+│           └── ...                     (host_web model NOT yet present)
+├── scripts/                          (pipeline & training entry points)
+│   ├── build_memory_features.py
+│   ├── build_eventlog_features.py
+│   ├── build_host_web_features.py
+│   ├── run_memory_pipeline.py
+│   ├── run_eventlog_pipeline.py
+│   ├── run_host_web_pipeline.py
+│   ├── train_memory_xgb.py
+│   ├── train_eventlog_xgb.py
+│   ├── train_host_web_xgb.py
+│   ├── validate_detection.py
+│   ├── validate_host_web_detection.py
+│   ├── run_volatility.py
+│   ├── process_eventlog_dataset.py
+│   └── convert_pdb.py
+├── datasets/                         (case-level feature datasets; raw images gitignored)
+│   └── host_web/
+│       ├── README.md
+│       ├── MANIFEST.csv              (case_id,sha256,size_mb,source_url,label,families_present,file_path)
+│       ├── labels_template.csv       (case_id,label,source_dataset,families_present,notes)
+│       ├── host_web_training_data.csv (generated; features + label + case_id)
+│       ├── features/                 (<case_id>.json per case)
+│       └── raw/                      (gitignored raw disk images)
+├── data/
+│   └── parsed_json/                  (extracted artifacts per case)
+│       └── <case>/host_web/          (Prefetch, NTUSER.DAT, $MFT, browser profiles, etc.)
+└── .idea/
+
+
+================================================================================
+3. BACKEND DETAILS
+================================================================================
+
+backend/main.py          : Entry point (currently empty/placeholder).
+backend/requirements.txt : Python deps. Added for Phase 3:
+                           python-registry, LnkParse3, pefile, python-prefetch.
+                           Missing runtime deps to install:
+                           xgboost, scikit-learn, pandas, numpy.
+
+Engines (in backend/app/engines/):
+  memory_engine.py       : Volatility-based memory analyzer. 55 features.
+                           XGBoost + Isolation Forest + bounded noisy-OR fusion.
+  eventlog_engine.py     : EVTX parser. 7 forensic families. Supervised XGBoost.
+  host_web_engine.py     : Phase 3 orchestrator. XGBoost + Isolation Forest +
+                           rule-based scoring + bounded noisy-OR + p01/p99
+                           winsorization + full/partial schema fallback.
+  cmdline_engine.py      : Legacy/simple engine.
+
+Parsers (in backend/app/parsers/):
+  host_web_parser.py     : HostWebParser class. Orchestrates 14 artifact plugins.
+                           Reads from data/parsed_json/<case>/host_web/
+                           Expects directory tree:
+                             Prefetch/
+                             Users/*/NTUSER.DAT
+                             Users/*/UsrClass.dat
+                             Windows/System32/config/SYSTEM
+                             Windows/System32/config/SOFTWARE
+                             ProgramData/Amcache.hve
+                             AutomaticDestinations/
+                             Recent/
+                             $MFT
+                             $UsnJrnl:$J
+                             browser profiles (History, Cookies, Downloads, places.sqlite)
+  artifacts/*.py         : 14 plugins (base, sqlite, registry, prefetch,
+                           userassist, browser, lnk, shellbags, mft, usn,
+                           shimcache, amcache, bam_dam, jumplist, recentdocs,
+                           activities_cache).
+
+Schemas:
+  alert.py               : General alert Pydantic schema.
+  host_web_alert.py      : Host & Web specific alert schema.
+
+
+================================================================================
+4. SCRIPTS DETAILS
+================================================================================
+
+build_*_features.py      : Extract case-level feature JSON from parsed artifacts.
+run_*_pipeline.py        : Score one case end-to-end; write investigation summary JSON.
+train_*_xgb.py           : Train XGBoost model from aggregated CSV.
+validate_*_detection.py  : Held-out metrics (ROC-AUC / PR-AUC) + family ablation.
+run_volatility.py        : Volatility runner helper.
+process_eventlog_dataset.py : Event log dataset processor.
+convert_pdb.py           : PDB converter helper.
+
+Usage example (Phase 3):
+  python scripts/build_host_web_features.py --case <case_id>
+  python scripts/run_host_web_pipeline.py --case <case_id>
+  python scripts/train_host_web_xgb.py
+  python scripts/validate_host_web_detection.py
+
+
+================================================================================
+5. DATASETS & LABELING
+================================================================================
+
+Dataset root: datasets/host_web/
+
+MANIFEST.csv columns:
+  case_id, sha256, size_mb, source_url, label, families_present, file_path
+
+labels_template.csv columns:
+  case_id, label, source_dataset, families_present, notes
+
+Current cases:
+  cfreds_data_leakage_pc   | label=1 | CFReDS Data Leakage Case
+                             | Malicious IP theft / data leakage (NIST CFReDS PC image)
+                             | pc.7z.001/.002/.003 downloaded but NOT combined/extracted yet
+  benign_win_vm_001        | label=0 | Local Windows VM
+                             | Clean Windows 10/11 VM used for normal tasks
+                             | NOT YET ACQUIRED
+  mendeley_csv_001         | label=? | Mendeley Windows Forensics Artefacts 2024
+                             | https://data.mendeley.com/datasets/8dfh724hvc/1
+                             | Label unverified — do not use for supervised training yet
+
+Label rules:
+  - Label by CASE, not by row. All rows from same image share case_id + label.
+  - Never split the same case_id across train/val/test (no data leakage).
+  - Need minimum: 1 malicious + 3 benign cases to start training.
+
+Source options (benign):
+  - Build clean Windows 10/11 VM, use normally, export disk.
+  - Digital Corpora NPS test images (nps-2009-ntfs1).
+  - Digital Corpora 2018 Lone Wolf scenario (Win10 malicious alternative).
+
+OS warning: Do not mix Win7 malicious (CFReDS) with Win10/11 benign without
+at least one benign Win7 case, or the model may learn OS version instead of
+attack behavior. Ideally swap CFReDS for a Win10 malicious scenario.
+
+
+================================================================================
+6. MACHINE LEARNING PIPELINE
+================================================================================
+
+Algorithms:
+  - XGBoost (supervised) — case-level classification.
+  - Isolation Forest — optional unsupervised anomaly detection.
+  - Rule-based scoring — explainable heuristics per family.
+  - Bounded noisy-OR fusion — combines model + rule scores into risk 0-100.
+  - p01/p99 winsorization — bounds feature values before fusion.
+
+Dataset split:
+  - Group by case_id. Never split rows from same case across train/test.
+  - scale_pos_weight for class imbalance.
+
+Training command:
+  python scripts/train_host_web_xgb.py
+  python scripts/validate_host_web_detection.py
+
+Model output location:
+  backend/app/models/xgboost_host_web_model.json   (NOT yet created)
+
+Validation outputs:
+  Held-out ROC-AUC / PR-AUC per split, family ablation table.
+
+
+================================================================================
+7. DATABASE CHOICE: SQLITE
+================================================================================
+
+Selected: SQLite (single portable .db file, zero server, no setup).
+Stored: case metadata, feature vectors, pipeline results, alert history.
+Why: matches forensic workstation paradigm (offline, portable, single-user);
+browser evidence (Chrome/Firefox/Edge) already lives in SQLite natively.
+PostgreSQL considered and rejected for now (overkill, needs daemon).
+
+
+================================================================================
+8. FRONTEND PLAN (PHASE 4)
+================================================================================
+
+Stack (chosen for "stunning dynamic visuals"):
+  Tauri v2          — lightweight native .exe shell, system webview (~5-15 MB)
+  React 18          — component UI
+  Tailwind CSS      — styling, glassmorphism, gradients
+  Framer Motion     — animations, micro-interactions
+  Three.js / PixiJS — WebGL water / liquid animated backgrounds
+  Recharts / Plotly — real-time risk gauges, family donut charts
+
+Layout:
+  - Water/shader background behind glassmorphism case cards.
+  - Pulsing threat indicators (red MALICIOUS, green BENIGN).
+  - Real-time risk score needle gauge (0-100).
+  - Family contribution donut / bar charts.
+  - Dark / neon SOC theme.
+  - WebSocket progress from Python pipeline.
+
+Connection:
+  Frontend calls Python FastAPI backend over HTTP/localhost.
+  Python engines unchanged; exposed as API endpoints.
+
+Packaging:
+  cargo tauri build -> Windows .exe + MSI installer (~5-15 MB, no Electron bloat).
+
+
+================================================================================
+9. CHATBOT AGENT (PHASE 5, VARIANT)
+================================================================================
+
+Natural-language assistant embedded in the frontend app.
+Capabilities:
+  - "What happened on this host?"
+  - "Why is this case MALICIOUS?"
+  - "Show me the evidence and rule reasons."
+  - Tool-calling over case DB + engines via the same FastAPI API.
+  - Refuse to answer when no case is loaded.
+
+Implementation: LLM with tool use calling pipeline APIs; citations to case DB.
+
+
+================================================================================
+10. PACKAGING & DEPLOYMENT (PHASE 6)
+================================================================================
+
+Goal: one offline Windows forensic workstation EXE.
+Steps:
+  - Bundle Python backend (FastAPI + engines) via PyInstaller/Nuitka as sidecar.
+  - Build Tauri frontend: cargo tauri build.
+  - Output: .exe portable + .msi installer (~5-15 MB).
+  - Test install on clean Windows 10/11 VM with no Python installed.
+  - Must run fully offline; clean uninstall.
+
+
+================================================================================
+11. CURRENT WORK STATE (as of Fri Nov 06 2026)
+================================================================================
+
+COMPLETED:
+  - Git repo initialized; remote = https://github.com/mortdaabbas/AI.git ; branch main.
+  - Git config user = llFreemanll / llFreemanll@users.noreply.github.com.
+  - Historical commit authors rewritten to llFreemanll (force-pushed).
+  - Friend's commits (عبدالله فاضل كرجي) and repo owner's commits (mortdaabbas) preserved.
+  - Removed Screenshot_2026-11-03_103423.png and CONTRIBUTION.md from GitHub.
+  - Phase 1 Memory engine: built + trained.
+  - Phase 2 Event Log engine: built + trained.
+  - Phase 3 Host & Web code: built (14 parsers, orchestrator, engine, schema).
+  - PROJECT_MODEL.png: visual roadmap exported.
+  - Test commits made and pushed successfully.
+
+ACTIVE / IN PROGRESS:
+  - Investigating why GitHub shows only ~1 commit / user not listed as contributor.
+
+BLOCKED:
+  - Benign Windows image not acquired (need Win 10/11 VM or Digital Corpora image).
+  - CFReDS pc.7z.001/.002/.003 downloaded but not combined/extracted/mounted.
+  - ML dependencies NOT installed: xgboost, scikit-learn, pandas, numpy
+    (ModuleNotFoundError: No module named 'xgboost').
+  - host_web model artifact does not exist yet (xgboost_host_web_model.json missing).
+  - No FastAPI backend / API built yet.
+  - No frontend built yet.
+  - No chatbot built yet.
+
+NEXT ACTION (first gate):
+  Acquire benign image OR combine CFReDS parts:
+    7z x pc.7z.001 -o datasets/host_web/raw/cfreds_pc
+    Get-FileHash icture -Algorithm SHA256
+    Record in datasets/host_web/MANIFEST.csv
+  Then extract artifacts to data/parsed_json/<case>/host_web/
+  Then build features, train, validate.
+
+
+================================================================================
+12. ENVIRONMENT NOTES
+================================================================================
+
+OS: Windows 11 (win32).
+Shell: PowerShell (note: "&&" is not valid; run commands separately).
+Git: Git for Windows at C:\Program Files\Git\bin\bash.exe available.
+Browser: Microsoft Edge available for HTML preview if needed.
+Python: 3.14 (pyc caches show cpython-314/315).
+
+Important PowerShell quirk: do not chain shell commands with &&. Use separate
+shell calls or a .bat/.ps1 script.
+
+Temp work directory (approved for external access):
+  C:\Users\SSD\AppData\Local\Temp\opencode
+
+
+================================================================================
+13. GIT WORKFLOW & CONTRIBUTION NOTES
+================================================================================
+
+Remote: https://github.com/mortdaabbas/AI.git
+User: llFreemanll <llFreemanll@users.noreply.github.com>
+
+Commit history order (after rewrite):
+  a9b20f0 test
+  c3ec850 contribution
+  4ed4711 remote "Add initial test commit"
+  6018a24 Phase 3
+  40824db merge
+  ...plus latest cleanup commits
+
+Only commits matching a verified GitHub email count toward GitHub contributions.
+All historical authors were rewritten to llFreemanll; force-push was used.
+Do NOT rewrite again unless asked.
+
+.gitignore blocks:
+  *.E01 *.raw *.dd *.vmdk *.vhd *.vhdx
+  datasets/host_web/raw/
+  Cache/ cache/ __pycache__/ *.pyc
+
+
+================================================================================
+14. HOW TO CONTINUE IN A NEW AI SESSION
+================================================================================
+
+1. Read this file (full context).
+2. Open repo at C:\Users\SSD\Desktop\AI-main.
+3. Check git status and latest log.
+4. Decide next gate:
+   - G0: Intake (acquire benign image / combine CFReDS parts / hash / manifest)
+   - G1: Extraction (copy artifacts to data/parsed_json/<case>/host_web/)
+   - G2: Features (python scripts/build_host_web_features.py --case <case>)
+   - G3: Dataset (labels_template.csv + MANIFEST.csv + aggregate CSV)
+   - G4: Train (pip install xgboost scikit-learn pandas numpy; train_host_web_xgb.py)
+   - G5: Score (run_host_web_pipeline.py)
+   - G6: SQLite + FastAPI
+   - G7: Tauri + React frontend
+   - G8: Chatbot agent
+   - G9: cargo tauri build (.exe + MSI)
+
+5. Execute ONE gate at a time. Stop at its gate. Report result. Wait for next order.
+
+End of file.
+================================================================================
