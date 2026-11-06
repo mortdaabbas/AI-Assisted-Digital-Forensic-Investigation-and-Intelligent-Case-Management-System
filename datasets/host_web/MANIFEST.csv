@@ -1,4 +1,0 @@
-case_id,sha256,size_mb,source_url,label,families_present,file_path
-cfreds_data_leakage_pc,,5000,https://cfreds-archive.nist.gov/data_leakage_case/data-leakage-case.html,1,"execution,file_activity,filesystem,browser",datasets/host_web/raw/cfreds_pc.dd
-benign_win_vm_001,,30000,self-built Windows 10/11 VM,0,"execution,file_activity,filesystem,browser",datasets/host_web/raw/benign_vm.dd
-mendeley_csv_001,,15,https://data.mendeley.com/datasets/8dfh724hvc/1,?,"execution,file_activity,filesystem,browser",datasets/host_web/features/mendeley_file_001.csv
