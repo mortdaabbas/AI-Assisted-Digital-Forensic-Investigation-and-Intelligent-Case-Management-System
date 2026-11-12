@@ -1,0 +1,3 @@
+host,label,evtx_count,prefetch_count,registry_count,browser_count,ntfs_metadata_count,total_files,total_size_mb
+malicious,1,0,0,0,0,5,9,20075.64
+Bngin,0,186,427,55,36,6,1989,2315.11
