@@ -1,3 +1,9 @@
 host,label,evtx_count,prefetch_count,registry_count,browser_count,ntfs_metadata_count,total_files,total_size_mb
-malicious,1,0,0,0,0,5,9,20075.64
-Bngin,0,186,427,55,36,6,1989,2315.11
+F,1,0,0,0,0,5,5,5.63
+I,1,109,161,39,10,6,828,558.61
+C,0,186,427,55,36,6,1986,2314.23
+Magnet_CTF_2019_Windows_Desktop,1,5698,5990,18392,2046,5,1862397,90766.86
+Magnet_CTF_2020_Windows_Desktop,1,817,2798,5724,494,15,6655042,408995.52
+Magnet_CTF_2022_Windows_Laptop,1,6213,18477,36611,6409,20,10669920,693567.57
+Stolen_Szechuan_Sauce_DC,1,1709,0,8260,157,10,843863,39611.12
+NIST_Data_Leakage_Case,1,780,7273,14152,1237,15,1907945,116947.06

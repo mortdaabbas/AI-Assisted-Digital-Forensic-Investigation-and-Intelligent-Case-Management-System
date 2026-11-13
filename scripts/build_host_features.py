@@ -1,4 +1,4 @@
-"""Build host forensics features from disk image artifacts.
+r"""Build host forensics features from disk image artifacts.
 
 Scans a host image directory (malicious or benign) and extracts per-host
 features suitable for XGBoost training:

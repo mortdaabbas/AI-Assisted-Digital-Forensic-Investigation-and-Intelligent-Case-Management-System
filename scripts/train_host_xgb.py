@@ -53,24 +53,30 @@ def train():
     scale_pos_weight = neg / pos if pos else 1.0
     print(f"\n  scale_pos_weight = {scale_pos_weight:.1f}")
 
-    if len(df) < 5:
-        print("\n  WARNING: Few samples. Training on all data without hold-out.")
+    holdout = True
+    if len(df) < 5 or pos < 2 or neg < 2:
+        print("\n  WARNING: Too few samples per class. Training on all data without hold-out.")
         print("  Consider adding more host images before training.")
         X_train = X
         y_train = y
         X_test = X
         y_test = y
+        holdout = False
     else:
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=42, stratify=y if pos > 1 and neg > 1 else None
         )
 
+    small = len(df) < 50
     model = xgb.XGBClassifier(
-        n_estimators=100,
+        n_estimators=200 if small else 100,
         max_depth=4,
         learning_rate=0.1,
-        subsample=0.8,
-        colsample_bytree=0.8,
+        subsample=1.0 if small else 0.8,
+        colsample_bytree=1.0 if small else 0.8,
+        # Hessians are tiny with a handful of hosts; the default of 1 blocks
+        # every split. Relax it while the training set is still small.
+        min_child_weight=0.05 if small else 1.0,
         scale_pos_weight=scale_pos_weight,
         random_state=42,
         eval_metric="logloss",
@@ -84,9 +90,10 @@ def train():
 
     print(f"\n=== Host XGBoost ({len(FEATURE_COLUMNS)} features: {', '.join(FEATURE_COLUMNS)})")
     print(classification_report(y_test, preds, digits=4, zero_division=0))
+    scope = "Held-out" if holdout else "In-sample (no hold-out)"
     try:
-        print(f"Held-out ROC AUC : {roc_auc_score(y_test, probs):.4f}")
-        print(f"Held-out PR AUC  : {average_precision_score(y_test, probs):.4f}")
+        print(f"{scope} ROC AUC : {roc_auc_score(y_test, probs):.4f}")
+        print(f"{scope} PR AUC  : {average_precision_score(y_test, probs):.4f}")
     except ValueError:
         print("  (ROC/PR AUC not computable with single-class test set)")
 
