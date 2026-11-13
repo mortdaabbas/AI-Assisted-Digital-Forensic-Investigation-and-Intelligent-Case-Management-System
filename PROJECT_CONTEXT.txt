@@ -158,4 +158,34 @@ Design rules:
   load correctly.
 
 ================================================================================
+7. SMART RESULTS IMPORT (added 2026-11-13)
+================================================================================
+
+scripts/db_sync.py scans data/results/ (and --import paths), classifies each
+file, and upserts metadata into documents/sync_state. Supported: .json,
+.jsonl(.gz), .csv(.gz), .parquet, .tar.gz, plus any other file as a
+metadata-only document. Classification: model / features / summary /
+feature_stats / dataset / document.
+
+Known filenames map to <engine>_training_data. An imported export supersedes
+its registry placeholder, so each dataset keeps one row and changes from
+missing to present. Unchanged files are skipped via sync_state.
+
+Usage:
+  python scripts\db_sync.py --once
+  python scripts\db_sync.py --watch --interval 10
+  python scripts\db_sync.py --import path\to\file.csv.gz --engine memory
+  python scripts\db_sync.py --install-hook
+
+Exports in data/results/:
+  memory_training_data.csv.gz    58,058 rows (29,227 benign / 28,831 malicious)
+  cmdline_training_data.csv.gz   30,570 rows (15,171 / 15,399)
+  host_web_training_data.csv.gz   3 rows (1 / 2)
+manifest.json records columns, row/label counts, empty cells and SHA-256.
+
+Rules: the DB stores metadata and small JSON (<= 2 MB) only; exported row
+files are read for counts and never copied into SQLite. Pipelines still run
+if the DB is deleted, locked or corrupt.
+
+================================================================================
 END OF CONTEXT. No re-planning needed for continuation.
