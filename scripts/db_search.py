@@ -288,12 +288,13 @@ def main() -> None:
                         **item,
                         "labels": _labels_text(counts),
                         "status": _status_text(counts),
+                        "origin": counts.get("origin") or item.get("path"),
                     }
                 )
             print_table(
                 items,
                 [("id", "ID"), ("name", "Name"), ("rows", "Rows"),
-                 ("labels", "Labels"), ("status", "Status"), ("path", "Path")],
+                 ("labels", "Labels"), ("status", "Status"), ("origin", "Origin")],
             )
             print(f"\n{result['total']} dataset(s)")
             return

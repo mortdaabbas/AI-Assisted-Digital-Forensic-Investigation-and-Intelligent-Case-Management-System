@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 import tarfile
 from datetime import datetime
@@ -39,27 +40,36 @@ VERDICT_RANK = {"BENIGN": 0, "SUSPICIOUS": 1, "MALICIOUS": 2}
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
 
+# Original dataset location. Override with AI_DATASET_ROOT on other machines.
+DATASET_ORIGIN_ROOT = Path(os.environ.get("AI_DATASET_ROOT", "E:/AI-dataset"))
+
 # Every dataset the pipelines train on. Raw files are gitignored and may be
 # absent on a given machine; the row is still registered so the UI can show
 # what the model was trained on.
+#
+# ``path``   working copy inside the repo (used for counting first, if present)
+# ``origin`` original location relative to DATASET_ORIGIN_ROOT (shown in the UI)
 DATASET_REGISTRY: list[dict] = [
     {
         "name": "eventlog_training_data",
         "engine": "eventlog",
         "path": "backend/app/models/eventlog_training_data.csv",
         "kind": "csv",
+        "origin": "windows-apt-2025/Windows-APT 2025 A Dataset for APT-Inspired Attack/combined.csv",
     },
     {
         "name": "host_training_data",
         "engine": "host",
         "path": "backend/app/models/host_training_data.csv",
         "kind": "csv",
+        "origin": "host_artifacts",
     },
     {
         "name": "memory_training_data",
         "engine": "memory",
         "path": "archive/Obfuscated-MalMem2022.parquet",
         "kind": "parquet",
+        "origin": "archive/Obfuscated-MalMem2022.parquet",
         "estimated_rows": 57866,
         "note": (
             "Estimate derived from xgboost model stats; "
@@ -71,20 +81,39 @@ DATASET_REGISTRY: list[dict] = [
         "engine": "cmdline",
         "path": "ast_ps1_by_label.tar.gz",
         "kind": "tar.gz",
+        "origin": "ast_ps1_by_label.tar.gz",
         "estimated_rows": 60462,
-        "note": "Estimate derived from xgboost model stats; archive missing.",
+        "note": "Estimate derived from xgboost model stats.",
     },
     {
         "name": "host_web_training_data",
         "engine": "host_web",
         "path": "datasets/host_web/host_web_training_data.csv",
         "kind": "csv",
+        "origin": "host_artifacts",
         "note": (
             "Generate with scripts/build_host_features.py, then train with "
             "scripts/train_host_web_xgb.py."
         ),
     },
 ]
+
+
+def origin_path(entry: dict) -> Path | None:
+    """Absolute original location for a registry entry, if one is declared."""
+    origin = entry.get("origin")
+    if not origin:
+        return None
+    path = Path(origin)
+    return path if path.is_absolute() else DATASET_ORIGIN_ROOT / path
+
+
+def display_path(entry: dict) -> str:
+    """Path shown in the UI: the original dataset location when known."""
+    origin = origin_path(entry)
+    if origin is not None:
+        return str(origin).replace("\\", "/")
+    return entry["path"]
 
 
 
@@ -302,14 +331,25 @@ def summarize_dataset(entry: dict) -> tuple[int | None, dict]:
     """Return (rows, label_counts) for a registry entry.
 
     ``label_counts`` doubles as the status carrier: a ``status`` key is always
-    present, with ``estimated_rows``/``note`` where relevant.
+    present, along with the original ``origin`` path shown in the UI and the
+    repo-relative ``local_path``. Row counts are read from the repo working
+    copy when it exists, otherwise from the original file.
     """
-    path = PROJECT_ROOT / entry["path"]
+    local = PROJECT_ROOT / entry["path"]
+    origin = origin_path(entry)
     note = entry.get("note")
     estimated = entry.get("estimated_rows")
+    meta = {"origin": display_path(entry), "local_path": entry["path"]}
 
-    if not path.exists():
-        summary: dict = {"status": "missing"}
+    if local.is_file():
+        source: Path | None = local
+    elif origin is not None and origin.is_file():
+        source = origin
+    else:
+        source = None
+
+    if source is None:
+        summary: dict = {"status": "missing", **meta}
         if estimated is not None:
             summary["estimated_rows"] = estimated
         if note:
@@ -321,22 +361,21 @@ def summarize_dataset(entry: dict) -> tuple[int | None, dict]:
     labels: dict[str, int] | None = None
 
     if kind == "csv":
-        rows, labels = _count_csv(path)
+        rows, labels = _count_csv(source)
     elif kind == "tar.gz":
-        rows, labels = _count_tar_gz(path)
+        rows, labels = _count_tar_gz(source)
     elif kind == "parquet":
-        rows = _count_parquet(path)
+        rows = _count_parquet(source)
 
     if rows is None:
-        summary = {"status": "present_rows_unknown"}
+        summary = {"status": "present_rows_unknown", **meta}
         if note:
             summary["note"] = note
         return None, summary
 
     summary = dict(labels or {})
     summary["status"] = "present"
-    if note:
-        summary["note"] = note
+    summary.update(meta)
     return rows, summary
 
 

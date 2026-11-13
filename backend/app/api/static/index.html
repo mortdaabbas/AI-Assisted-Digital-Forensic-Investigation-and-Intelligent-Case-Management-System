@@ -389,7 +389,7 @@ const COLUMNS = {
   runs: ["ID", "Case", "Engine", "Risk", "Verdict", "Created"],
   alerts: ["ID", "Severity", "Rule", "Message", "Created"],
   models: ["ID", "Engine", "Version", "Path", "SHA-256", "Trained"],
-  datasets: ["ID", "Name", "Rows", "Labels", "Status", "Path", "Created"],
+  datasets: ["ID", "Name", "Rows", "Labels", "Status", "Origin", "Created"],
   documents: ["Name", "Case", "Kind", "Size", "Modified", "Path"]
 };
 
@@ -595,7 +595,7 @@ function rowHTML(tab, item) {
         <td class="mono">${rowsText}</td>
         <td class="mono">${esc(labelsSummary(counts))}</td>
         <td>${datasetStatusBadge(counts)}</td>
-        <td class="mono path">${esc(item.path || "—")}</td>
+        <td class="mono path">${esc(counts.origin || item.path || "—")}</td>
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
     }
@@ -789,6 +789,8 @@ async function openDetail(kind, id) {
       const status = String(counts.status || "unknown");
       const detail = {
         status,
+        origin: counts.origin || rest.path || null,
+        local_path: counts.local_path || null,
         rows: item.rows === null || item.rows === undefined ? "unknown" : item.rows,
         note: counts.note || null,
         label_counts: counts
