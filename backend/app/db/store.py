@@ -540,6 +540,53 @@ def search_alerts(
     )
 
 
+def search_models(
+    conn: sqlite3.Connection,
+    engine: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+    if engine:
+        where.append("engine = ?")
+        params.append(engine)
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    return _paged(
+        conn,
+        "SELECT * FROM models" + where_sql + " ORDER BY id DESC",
+        "SELECT COUNT(*) FROM models" + where_sql,
+        params,
+        limit,
+        offset,
+    )
+
+
+def get_model(conn: sqlite3.Connection, model_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM models WHERE id = ?", (model_id,)).fetchone()
+    return _row_to_dict(row) if row else None
+
+
+def search_datasets(
+    conn: sqlite3.Connection,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    return _paged(
+        conn,
+        "SELECT * FROM datasets ORDER BY id DESC",
+        "SELECT COUNT(*) FROM datasets",
+        [],
+        limit,
+        offset,
+    )
+
+
+def get_dataset(conn: sqlite3.Connection, dataset_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM datasets WHERE id = ?", (dataset_id,)).fetchone()
+    return _row_to_dict(row) if row else None
+
+
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------

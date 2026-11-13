@@ -228,6 +228,8 @@
     <button data-tab="features">Features</button>
     <button data-tab="runs">Runs</button>
     <button data-tab="alerts">Alerts</button>
+    <button data-tab="models">Models</button>
+    <button data-tab="datasets">Datasets</button>
   </nav>
 
   <section class="panel">
@@ -261,7 +263,7 @@
 <script>
 const state = { tab: "cases", offset: 0, limit: 50, total: 0, busy: false };
 
-const ENGINES = ["host_web", "memory", "eventlog", "cmdline"];
+const ENGINES = ["host_web", "host", "memory", "eventlog", "cmdline"];
 const VERDICTS = ["MALICIOUS", "SUSPICIOUS", "BENIGN"];
 const SEVERITIES = ["HIGH", "MEDIUM", "LOW", "INFO"];
 
@@ -308,7 +310,13 @@ const FILTERS = {
       <option value="">all severities</option>
       ${SEVERITIES.map(s => `<option value="${s}">${s}</option>`).join("")}
     </select>
-    <input name="rule" placeholder="rule name">`
+    <input name="rule" placeholder="rule name">`,
+  models: `
+    <select name="engine">
+      <option value="">all engines</option>
+      ${ENGINES.map(e => `<option value="${e}">${e}</option>`).join("")}
+    </select>`,
+  datasets: `<span></span>`
 };
 
 const COLUMNS = {
@@ -316,7 +324,9 @@ const COLUMNS = {
   artifacts: ["Name", "Family", "Ext", "Size", "Case", "Path"],
   features: ["ID", "Case", "Engine", "Completeness", "Created"],
   runs: ["ID", "Case", "Engine", "Risk", "Verdict", "Created"],
-  alerts: ["ID", "Severity", "Rule", "Message", "Created"]
+  alerts: ["ID", "Severity", "Rule", "Message", "Created"],
+  models: ["ID", "Engine", "Version", "Path", "SHA-256", "Trained"],
+  datasets: ["ID", "Name", "Rows", "Labels", "Path", "Created"]
 };
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -464,6 +474,24 @@ function rowHTML(tab, item) {
         <td>${esc(item.message || "—")}</td>
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
+    case "models":
+      return `<tr class="clickable" data-model="${item.id}">
+        <td class="mono">${item.id}</td>
+        <td><span class="badge info">${esc(item.engine || "—")}</span></td>
+        <td class="mono">${esc(item.version || "—")}</td>
+        <td class="mono path">${esc(item.path || "—")}</td>
+        <td class="mono">${item.sha256 ? esc(item.sha256.slice(0, 12)) + "…" : "—"}</td>
+        <td class="mono">${esc(item.trained_at || "—")}</td>
+      </tr>`;
+    case "datasets":
+      return `<tr class="clickable" data-dataset="${item.id}">
+        <td class="mono">${item.id}</td>
+        <td><span class="name">${esc(item.name)}</span></td>
+        <td class="mono">${num(item.rows || 0)}</td>
+        <td class="mono">${esc(item.label_counts_json || "—")}</td>
+        <td class="mono path">${esc(item.path || "—")}</td>
+        <td class="mono">${esc(item.created_at)}</td>
+      </tr>`;
     default:
       return "";
   }
@@ -527,8 +555,13 @@ function switchTab(tab) {
 async function openDetail(kind, id) {
   try {
     const item = await getJSON(`/api/${kind}/${id}`);
-    document.getElementById("modal-title").textContent =
-      kind === "artifacts" ? item.name : `Feature set #${item.id} · ${item.engine}`;
+    const titles = {
+      artifacts: item.name,
+      features: `Feature set #${item.id} · ${item.engine}`,
+      models: `Model #${item.id} · ${item.engine} · ${item.version || "unknown"}`,
+      datasets: `Dataset #${item.id} · ${item.name}`
+    };
+    document.getElementById("modal-title").textContent = titles[kind] || `Detail #${item.id}`;
     document.getElementById("modal-body").textContent = JSON.stringify(item, null, 2);
     document.getElementById("modal").classList.remove("hidden");
   } catch (err) {
@@ -560,6 +593,10 @@ document.getElementById("tbody").addEventListener("click", (event) => {
   if (artifact) return openDetail("artifacts", artifact.dataset.artifact);
   const feature = event.target.closest("[data-feature]");
   if (feature) return openDetail("features", feature.dataset.feature);
+  const model = event.target.closest("[data-model]");
+  if (model) return openDetail("models", model.dataset.model);
+  const dataset = event.target.closest("[data-dataset]");
+  if (dataset) return openDetail("datasets", dataset.dataset.dataset);
 });
 
 document.getElementById("prev").addEventListener("click", () => {

@@ -201,6 +201,23 @@ class Handler(BaseHTTPRequestHandler):
                 200,
             )
 
+        if path == "/api/models":
+            return (
+                store.search_models(
+                    conn,
+                    engine=_one(query, "engine"),
+                    limit=limit,
+                    offset=offset,
+                ),
+                200,
+            )
+
+        if path == "/api/datasets":
+            return (
+                store.search_datasets(conn, limit=limit, offset=offset),
+                200,
+            )
+
         match = re.fullmatch(r"/api/cases/(\d+)", path)
         if match:
             item = store.get_case(conn, int(match.group(1)))
@@ -215,6 +232,16 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             item = store.get_feature(conn, int(match.group(1)))
             return (item, 200) if item else ({"error": "feature not found"}, 404)
+
+        match = re.fullmatch(r"/api/models/(\d+)", path)
+        if match:
+            item = store.get_model(conn, int(match.group(1)))
+            return (item, 200) if item else ({"error": "model not found"}, 404)
+
+        match = re.fullmatch(r"/api/datasets/(\d+)", path)
+        if match:
+            item = store.get_dataset(conn, int(match.group(1)))
+            return (item, 200) if item else ({"error": "dataset not found"}, 404)
 
         return {"error": "unknown endpoint"}, 404
 

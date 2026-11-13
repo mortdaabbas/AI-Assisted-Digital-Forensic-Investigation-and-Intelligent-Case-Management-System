@@ -99,6 +99,13 @@ def main() -> None:
     p_alerts.add_argument("--rule")
     add_common(p_alerts)
 
+    p_models = sub.add_parser("models", help="list trained models")
+    p_models.add_argument("--engine")
+    add_common(p_models)
+
+    p_datasets = sub.add_parser("datasets", help="list tracked datasets")
+    add_common(p_datasets)
+
     args = parser.parse_args()
     db_path = resolve_db_path(args.db)
     if not db_path.exists():
@@ -220,6 +227,36 @@ def main() -> None:
                  ("message", "Message"), ("created_at", "Created")],
             )
             print(f"\n{result['total']} alert(s)")
+            return
+
+        if args.command == "models":
+            result = store.search_models(
+                conn, engine=args.engine, limit=args.limit, offset=args.offset
+            )
+            if args.json:
+                dump(result)
+                return
+            print_table(
+                result["items"],
+                [("id", "ID"), ("engine", "Engine"), ("version", "Version"),
+                 ("path", "Path"), ("trained_at", "Trained")],
+            )
+            print(f"\n{result['total']} model(s)")
+            return
+
+        if args.command == "datasets":
+            result = store.search_datasets(
+                conn, limit=args.limit, offset=args.offset
+            )
+            if args.json:
+                dump(result)
+                return
+            print_table(
+                result["items"],
+                [("id", "ID"), ("name", "Name"), ("rows", "Rows"),
+                 ("label_counts_json", "Labels"), ("path", "Path")],
+            )
+            print(f"\n{result['total']} dataset(s)")
             return
     finally:
         conn.close()
