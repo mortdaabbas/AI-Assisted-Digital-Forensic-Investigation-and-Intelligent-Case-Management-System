@@ -3,7 +3,7 @@ AI-ASSISTED DIGITAL FORENSICS — PROJECT CONTEXT FOR CONTINUATION
 ================================================================================
 
 Project name : AI-Assisted Digital Forensics
-GitHub repo  : https://github.com/mortdaabbas/AI.git
+GitHub repo  : https://github.com/mortdaabbas/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System.git
 Branch       : main
 Git user     : llFreemanll (llFreemanll@users.noreply.github.com)
 Last update  : Mon Nov 12 2026
