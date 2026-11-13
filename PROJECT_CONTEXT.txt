@@ -109,4 +109,44 @@ The three pipelines (memory, event log, host) are completely separate and
 can be run independently. Results are fused at the UI layer.
 
 ================================================================================
+6. CASE DATABASE + LOCAL UI (added 2026-11-13)
+================================================================================
+
+New package: backend/app/db/
+  schema.sql      -> tables + FTS5 index + triggers
+  db.py           -> connection, WAL, migrations/init
+  store.py        -> record_* and search_* helpers
+  ingest.py       -> artifact indexing + feature JSON ingestion
+
+New API/UI: backend/app/api/
+  server.py       -> stdlib read-only HTTP API
+  static/index.html -> dark search UI (Cases, Artifacts, Features, Runs, Alerts)
+
+New scripts:
+  db_init.py      -> create/migrate data/cases.db
+  db_ingest.py    -> index a case (artifact metadata + feature JSON)
+  db_search.py    -> CLI search (stats/cases/artifacts/features/runs/alerts)
+  run_db_ui.py    -> launch http://127.0.0.1:8765
+
+Schema: cases, artifacts, features, feature_values, models, runs, alerts,
+datasets, artifact_fts (FTS5), schema_migrations.
+
+Usage:
+  python scripts\db_init.py
+  python scripts\db_ingest.py --case <case> --label 0|1 [--artifacts <dir>] [--features <json>] [--hash]
+  python scripts\db_search.py stats
+  python scripts\db_search.py artifacts --q chrome
+  python scripts\db_search.py features --name <feature> --min 1
+  python scripts\db_search.py runs --verdict MALICIOUS --min-risk 80
+  python scripts\run_db_ui.py
+
+Design rules:
+- Artifact rows store metadata only (path, size, SHA-256), never file contents.
+- The DB is an append-only ledger; JSON/CSV outputs remain primary and the
+  forensic pipelines must still work if the DB is deleted or locked.
+- data/cases.db and its -wal/-shm files are gitignored; schema is committed.
+- Full-text search uses SQLite FTS5; numeric feature filtering uses the
+  flattened feature_values table.
+
+================================================================================
 END OF CONTEXT. No re-planning needed for continuation.

@@ -14,6 +14,11 @@
 # Dataset raw folders
 datasets/host_web/raw/
 
+# Local case database (derived data, never commit)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
 # Python
 __pycache__/
 *.py[cod]

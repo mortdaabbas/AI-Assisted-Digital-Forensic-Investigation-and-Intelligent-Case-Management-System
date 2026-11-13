@@ -1,0 +1,152 @@
+PRAGMA foreign_keys = ON;
+
+-- ---------------------------------------------------------------------------
+-- Core case registry
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version     INTEGER PRIMARY KEY,
+    applied_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS cases (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    label       INTEGER CHECK (label IN (0, 1)),
+    os_version  TEXT,
+    source      TEXT,
+    notes       TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ---------------------------------------------------------------------------
+-- Artifact index (metadata only, never file contents)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS artifacts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id       INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    family        TEXT,
+    type          TEXT,
+    name          TEXT NOT NULL,
+    path          TEXT NOT NULL,
+    ext           TEXT,
+    sha256        TEXT,
+    size_bytes    INTEGER,
+    modified_at   TEXT,
+    metadata_json TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_artifacts_case   ON artifacts(case_id);
+CREATE INDEX IF NOT EXISTS idx_artifacts_family ON artifacts(family);
+CREATE INDEX IF NOT EXISTS idx_artifacts_name   ON artifacts(name);
+CREATE INDEX IF NOT EXISTS idx_artifacts_ext    ON artifacts(ext);
+CREATE INDEX IF NOT EXISTS idx_artifacts_sha    ON artifacts(sha256);
+
+-- ---------------------------------------------------------------------------
+-- Feature sets (one row per engine run per case, full JSON payload kept)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS features (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id        INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    engine         TEXT NOT NULL,
+    schema_version TEXT,
+    payload_json   TEXT NOT NULL,
+    completeness   REAL,
+    missing_json   TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_features_case   ON features(case_id);
+CREATE INDEX IF NOT EXISTS idx_features_engine ON features(engine);
+
+-- Flattened feature values, so any feature is searchable/filterable.
+CREATE TABLE IF NOT EXISTS feature_values (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    feature_id INTEGER NOT NULL REFERENCES features(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    value_num  REAL,
+    value_text TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_fv_feature  ON feature_values(feature_id);
+CREATE INDEX IF NOT EXISTS idx_fv_name     ON feature_values(name);
+CREATE INDEX IF NOT EXISTS idx_fv_name_num ON feature_values(name, value_num);
+
+-- ---------------------------------------------------------------------------
+-- Models and training runs
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS models (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    engine       TEXT NOT NULL,
+    version      TEXT,
+    path         TEXT,
+    sha256       TEXT,
+    params_json  TEXT,
+    metrics_json TEXT,
+    trained_at   TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_models_engine ON models(engine);
+
+CREATE TABLE IF NOT EXISTS datasets (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT NOT NULL,
+    path             TEXT,
+    rows             INTEGER,
+    label_counts_json TEXT,
+    created_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ---------------------------------------------------------------------------
+-- Scoring runs, verdicts and rule flags
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS runs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id      INTEGER REFERENCES cases(id) ON DELETE SET NULL,
+    engine       TEXT,
+    model_id     INTEGER REFERENCES models(id) ON DELETE SET NULL,
+    config_json  TEXT,
+    risk         REAL,
+    verdict      TEXT,
+    reasons_json TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_runs_case    ON runs(case_id);
+CREATE INDEX IF NOT EXISTS idx_runs_verdict ON runs(verdict);
+
+CREATE TABLE IF NOT EXISTS alerts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id        INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+    severity      TEXT,
+    rule          TEXT,
+    message       TEXT,
+    evidence_json TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_alerts_run      ON alerts(run_id);
+CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity);
+
+-- ---------------------------------------------------------------------------
+-- Full-text search over artifact name + path
+-- ---------------------------------------------------------------------------
+CREATE VIRTUAL TABLE IF NOT EXISTS artifact_fts USING fts5(
+    name,
+    path,
+    content='artifacts',
+    content_rowid='id',
+    tokenize='unicode61'
+);
+
+CREATE TRIGGER IF NOT EXISTS artifacts_ai AFTER INSERT ON artifacts BEGIN
+    INSERT INTO artifact_fts(rowid, name, path) VALUES (new.id, new.name, new.path);
+END;
+
+CREATE TRIGGER IF NOT EXISTS artifacts_ad AFTER DELETE ON artifacts BEGIN
+    INSERT INTO artifact_fts(artifact_fts, rowid, name, path)
+    VALUES ('delete', old.id, old.name, old.path);
+END;
+
+CREATE TRIGGER IF NOT EXISTS artifacts_au AFTER UPDATE ON artifacts BEGIN
+    INSERT INTO artifact_fts(artifact_fts, rowid, name, path)
+    VALUES ('delete', old.id, old.name, old.path);
+    INSERT INTO artifact_fts(rowid, name, path) VALUES (new.id, new.name, new.path);
+END;
+
+INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);

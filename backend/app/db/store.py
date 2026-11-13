@@ -1,0 +1,580 @@
+"""Storage and search helpers for the case database.
+
+The DB is an append-only evidence ledger: features, models, runs, alerts and
+artifact metadata are recorded here, while the original JSON/CSV files remain
+the primary outputs. Nothing in the forensic pipeline depends on this module.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from typing import Any, Iterable
+
+ARTIFACT_FIELDS = (
+    "family",
+    "type",
+    "name",
+    "path",
+    "ext",
+    "sha256",
+    "size_bytes",
+    "modified_at",
+    "metadata_json",
+)
+
+
+def _json_dumps(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+    return {key: row[key] for key in row.keys()}
+
+
+# ---------------------------------------------------------------------------
+# Writes
+# ---------------------------------------------------------------------------
+def upsert_case(
+    conn: sqlite3.Connection,
+    name: str,
+    label: int | None = None,
+    os_version: str | None = None,
+    source: str | None = None,
+    notes: str | None = None,
+) -> int:
+    conn.execute(
+        """
+        INSERT INTO cases(name, label, os_version, source, notes)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(name) DO UPDATE SET
+            label      = COALESCE(excluded.label, cases.label),
+            os_version = COALESCE(excluded.os_version, cases.os_version),
+            source     = COALESCE(excluded.source, cases.source),
+            notes      = COALESCE(excluded.notes, cases.notes)
+        """,
+        (name, label, os_version, source, notes),
+    )
+    conn.commit()
+    row = conn.execute("SELECT id FROM cases WHERE name = ?", (name,)).fetchone()
+    return int(row["id"])
+
+
+def add_artifacts(
+    conn: sqlite3.Connection, case_id: int, rows: Iterable[dict[str, Any]]
+) -> int:
+    payload = [
+        (
+            case_id,
+            row.get("family"),
+            row.get("type"),
+            row.get("name"),
+            row.get("path"),
+            row.get("ext"),
+            row.get("sha256"),
+            row.get("size_bytes"),
+            row.get("modified_at"),
+            row.get("metadata_json"),
+        )
+        for row in rows
+    ]
+    if not payload:
+        return 0
+    conn.executemany(
+        """
+        INSERT INTO artifacts(
+            case_id, family, type, name, path, ext, sha256,
+            size_bytes, modified_at, metadata_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        payload,
+    )
+    conn.commit()
+    return len(payload)
+
+
+def record_features(
+    conn: sqlite3.Connection,
+    case_id: int,
+    engine: str,
+    payload: dict[str, Any],
+    schema_version: str | None = None,
+) -> int:
+    """Store a feature payload and a flattened row per feature value."""
+    if not isinstance(payload, dict):
+        raise TypeError("feature payload must be a dict")
+
+    features = payload.get("features")
+    if not isinstance(features, dict):
+        features = payload
+
+    completeness = payload.get("feature_completeness")
+    missing = payload.get("missing_features")
+    if schema_version is None:
+        schema_version = payload.get("schema_version")
+
+    cursor = conn.execute(
+        """
+        INSERT INTO features(case_id, engine, schema_version, payload_json,
+                             completeness, missing_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            case_id,
+            engine,
+            schema_version,
+            _json_dumps(payload),
+            completeness,
+            _json_dumps(missing) if missing is not None else None,
+        ),
+    )
+    feature_id = int(cursor.lastrowid)
+
+    values: list[tuple[int, str, float | None, str | None]] = []
+    for name, value in features.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            values.append((feature_id, name, float(value), str(value).lower()))
+        elif isinstance(value, (int, float)):
+            values.append((feature_id, name, float(value), None))
+        elif isinstance(value, str):
+            values.append((feature_id, name, None, value))
+        else:
+            values.append((feature_id, name, None, _json_dumps(value)))
+
+    if values:
+        conn.executemany(
+            "INSERT INTO feature_values(feature_id, name, value_num, value_text) "
+            "VALUES (?, ?, ?, ?)",
+            values,
+        )
+    conn.commit()
+    return feature_id
+
+
+def record_model(
+    conn: sqlite3.Connection,
+    engine: str,
+    version: str | None = None,
+    path: str | None = None,
+    sha256: str | None = None,
+    params: dict[str, Any] | None = None,
+    metrics: dict[str, Any] | None = None,
+    trained_at: str | None = None,
+) -> int:
+    cursor = conn.execute(
+        """
+        INSERT INTO models(engine, version, path, sha256, params_json,
+                           metrics_json, trained_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            engine,
+            version,
+            path,
+            sha256,
+            _json_dumps(params) if params is not None else None,
+            _json_dumps(metrics) if metrics is not None else None,
+            trained_at,
+        ),
+    )
+    conn.commit()
+    return int(cursor.lastrowid)
+
+
+def record_run(
+    conn: sqlite3.Connection,
+    case_id: int | None,
+    engine: str,
+    model_id: int | None = None,
+    config: dict[str, Any] | None = None,
+    risk: float | None = None,
+    verdict: str | None = None,
+    reasons: Any = None,
+) -> int:
+    cursor = conn.execute(
+        """
+        INSERT INTO runs(case_id, engine, model_id, config_json, risk, verdict,
+                         reasons_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            case_id,
+            engine,
+            model_id,
+            _json_dumps(config) if config is not None else None,
+            risk,
+            verdict,
+            _json_dumps(reasons) if reasons is not None else None,
+        ),
+    )
+    conn.commit()
+    return int(cursor.lastrowid)
+
+
+def record_alert(
+    conn: sqlite3.Connection,
+    run_id: int,
+    severity: str | None = None,
+    rule: str | None = None,
+    message: str | None = None,
+    evidence: Any = None,
+) -> int:
+    cursor = conn.execute(
+        """
+        INSERT INTO alerts(run_id, severity, rule, message, evidence_json)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (
+            run_id,
+            severity,
+            rule,
+            message,
+            _json_dumps(evidence) if evidence is not None else None,
+        ),
+    )
+    conn.commit()
+    return int(cursor.lastrowid)
+
+
+def record_dataset(
+    conn: sqlite3.Connection,
+    name: str,
+    path: str | None = None,
+    rows: int | None = None,
+    label_counts: dict[str, Any] | None = None,
+) -> int:
+    cursor = conn.execute(
+        "INSERT INTO datasets(name, path, rows, label_counts_json) "
+        "VALUES (?, ?, ?, ?)",
+        (
+            name,
+            path,
+            rows,
+            _json_dumps(label_counts) if label_counts is not None else None,
+        ),
+    )
+    conn.commit()
+    return int(cursor.lastrowid)
+
+
+# ---------------------------------------------------------------------------
+# Search
+# ---------------------------------------------------------------------------
+def _fts_query(query: str) -> str | None:
+    tokens = re.findall(r"\w+", query, flags=re.UNICODE)
+    if not tokens:
+        return None
+    return " AND ".join(f'"{token}"*' for token in tokens)
+
+
+def _paged(
+    conn: sqlite3.Connection,
+    select_sql: str,
+    count_sql: str,
+    params: list[Any],
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    total = conn.execute(count_sql, params).fetchone()[0]
+    rows = conn.execute(
+        select_sql + " LIMIT ? OFFSET ?", params + [limit, offset]
+    ).fetchall()
+    return {
+        "items": [_row_to_dict(row) for row in rows],
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def search_cases(
+    conn: sqlite3.Connection,
+    q: str | None = None,
+    label: int | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+    if q:
+        where.append("(name LIKE ? OR source LIKE ? OR notes LIKE ?)")
+        like = f"%{q}%"
+        params.extend([like, like, like])
+    if label is not None:
+        where.append("label = ?")
+        params.append(label)
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    return _paged(
+        conn,
+        "SELECT * FROM cases" + where_sql + " ORDER BY id DESC",
+        "SELECT COUNT(*) FROM cases" + where_sql,
+        params,
+        limit,
+        offset,
+    )
+
+
+def get_case(conn: sqlite3.Connection, case_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+    return _row_to_dict(row) if row else None
+
+
+def search_artifacts(
+    conn: sqlite3.Connection,
+    q: str | None = None,
+    family: str | None = None,
+    ext: str | None = None,
+    case: str | None = None,
+    label: int | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+
+    if q:
+        fts = _fts_query(q)
+        if fts:
+            where.append(
+                "a.id IN (SELECT rowid FROM artifact_fts "
+                "WHERE artifact_fts MATCH ?)"
+            )
+            params.append(fts)
+        else:
+            where.append("(a.name LIKE ? OR a.path LIKE ?)")
+            like = f"%{q}%"
+            params.extend([like, like])
+    if family:
+        where.append("a.family = ?")
+        params.append(family)
+    if ext:
+        where.append("LOWER(a.ext) = LOWER(?)")
+        params.append(ext.lstrip("."))
+    if case:
+        where.append("c.name = ?")
+        params.append(case)
+    if label is not None:
+        where.append("c.label = ?")
+        params.append(label)
+
+    base = " FROM artifacts a JOIN cases c ON c.id = a.case_id"
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    return _paged(
+        conn,
+        "SELECT a.*, c.name AS case_name, c.label AS case_label"
+        + base
+        + where_sql
+        + " ORDER BY a.id DESC",
+        "SELECT COUNT(*)" + base + where_sql,
+        params,
+        limit,
+        offset,
+    )
+
+
+def get_artifact(conn: sqlite3.Connection, artifact_id: int) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT a.*, c.name AS case_name, c.label AS case_label
+        FROM artifacts a JOIN cases c ON c.id = a.case_id
+        WHERE a.id = ?
+        """,
+        (artifact_id,),
+    ).fetchone()
+    return _row_to_dict(row) if row else None
+
+
+def search_features(
+    conn: sqlite3.Connection,
+    case: str | None = None,
+    engine: str | None = None,
+    name: str | None = None,
+    min_value: float | None = None,
+    max_value: float | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+
+    if case:
+        where.append("c.name = ?")
+        params.append(case)
+    if engine:
+        where.append("f.engine = ?")
+        params.append(engine)
+    if name:
+        sub = ["fv.feature_id = f.id", "fv.name = ?"]
+        sub_params: list[Any] = [name]
+        if min_value is not None:
+            sub.append("fv.value_num >= ?")
+            sub_params.append(min_value)
+        if max_value is not None:
+            sub.append("fv.value_num <= ?")
+            sub_params.append(max_value)
+        where.append("EXISTS (SELECT 1 FROM feature_values fv WHERE "
+                     + " AND ".join(sub) + ")")
+        params.extend(sub_params)
+
+    base = " FROM features f JOIN cases c ON c.id = f.case_id"
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    result = _paged(
+        conn,
+        "SELECT f.*, c.name AS case_name, c.label AS case_label"
+        + base
+        + where_sql
+        + " ORDER BY f.id DESC",
+        "SELECT COUNT(*)" + base + where_sql,
+        params,
+        limit,
+        offset,
+    )
+    for item in result["items"]:
+        try:
+            item["payload"] = json.loads(item.pop("payload_json"))
+        except (TypeError, ValueError):
+            item["payload"] = None
+    return result
+
+
+def get_feature(conn: sqlite3.Connection, feature_id: int) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT f.*, c.name AS case_name, c.label AS case_label
+        FROM features f JOIN cases c ON c.id = f.case_id
+        WHERE f.id = ?
+        """,
+        (feature_id,),
+    ).fetchone()
+    if not row:
+        return None
+    item = _row_to_dict(row)
+    try:
+        item["payload"] = json.loads(item.pop("payload_json"))
+    except (TypeError, ValueError):
+        item["payload"] = None
+    values = conn.execute(
+        "SELECT name, value_num, value_text FROM feature_values "
+        "WHERE feature_id = ? ORDER BY name",
+        (feature_id,),
+    ).fetchall()
+    item["values"] = [_row_to_dict(value) for value in values]
+    return item
+
+
+def search_runs(
+    conn: sqlite3.Connection,
+    case: str | None = None,
+    engine: str | None = None,
+    verdict: str | None = None,
+    min_risk: float | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+    if case:
+        where.append("c.name = ?")
+        params.append(case)
+    if engine:
+        where.append("r.engine = ?")
+        params.append(engine)
+    if verdict:
+        where.append("UPPER(r.verdict) = UPPER(?)")
+        params.append(verdict)
+    if min_risk is not None:
+        where.append("r.risk >= ?")
+        params.append(min_risk)
+
+    base = " FROM runs r LEFT JOIN cases c ON c.id = r.case_id"
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    return _paged(
+        conn,
+        "SELECT r.*, c.name AS case_name"
+        + base
+        + where_sql
+        + " ORDER BY r.id DESC",
+        "SELECT COUNT(*)" + base + where_sql,
+        params,
+        limit,
+        offset,
+    )
+
+
+def search_alerts(
+    conn: sqlite3.Connection,
+    severity: str | None = None,
+    rule: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+    if severity:
+        where.append("UPPER(a.severity) = UPPER(?)")
+        params.append(severity)
+    if rule:
+        where.append("a.rule = ?")
+        params.append(rule)
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    return _paged(
+        conn,
+        "SELECT a.*, r.case_id, r.engine, r.risk, r.verdict "
+        "FROM alerts a LEFT JOIN runs r ON r.id = a.run_id"
+        + where_sql
+        + " ORDER BY a.id DESC",
+        "SELECT COUNT(*) FROM alerts a" + where_sql,
+        params,
+        limit,
+        offset,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any]:
+    def count(table: str) -> int:
+        return int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+
+    labels = {"malicious": 0, "benign": 0, "unlabeled": 0}
+    for row in conn.execute(
+        "SELECT label, COUNT(*) AS n FROM cases GROUP BY label"
+    ):
+        if row["label"] == 1:
+            labels["malicious"] = int(row["n"])
+        elif row["label"] == 0:
+            labels["benign"] = int(row["n"])
+        else:
+            labels["unlabeled"] = int(row["n"])
+
+    verdicts: dict[str, int] = {}
+    for row in conn.execute(
+        "SELECT COALESCE(verdict, 'UNKNOWN') AS v, COUNT(*) AS n "
+        "FROM runs GROUP BY v ORDER BY n DESC"
+    ):
+        verdicts[row["v"]] = int(row["n"])
+
+    families = [
+        {"family": row["family"] or "unknown", "count": int(row["n"])}
+        for row in conn.execute(
+            "SELECT family, COUNT(*) AS n FROM artifacts "
+            "GROUP BY family ORDER BY n DESC LIMIT 12"
+        )
+    ]
+
+    return {
+        "db_path": db_path,
+        "cases": count("cases"),
+        "artifacts": count("artifacts"),
+        "features": count("features"),
+        "runs": count("runs"),
+        "alerts": count("alerts"),
+        "models": count("models"),
+        "datasets": count("datasets"),
+        "labels": labels,
+        "verdicts": verdicts,
+        "families": families,
+    }

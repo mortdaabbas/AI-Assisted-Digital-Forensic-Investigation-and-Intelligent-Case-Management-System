@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Case Database — Forensic Explorer</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(15, 23, 38, 0.78);
+    --panel-2: rgba(255, 255, 255, 0.035);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(56, 189, 248, 0.35);
+    --text: #e6edf7;
+    --muted: #8b9ab3;
+    --accent: #38bdf8;
+    --violet: #a78bfa;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --radius: 16px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 28px 22px 60px;
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% 0%, rgba(56, 189, 248, 0.10), transparent),
+      radial-gradient(ellipse 70% 45% at 85% 100%, rgba(168, 85, 247, 0.10), transparent);
+  }
+  .app { max-width: 1280px; margin: 0 auto; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 18px; flex-wrap: wrap; margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 13px;
+    display: grid; place-items: center; font-size: 20px;
+    background: linear-gradient(135deg, rgba(56,189,248,0.25), rgba(168,85,247,0.25));
+    border: 1px solid rgba(56,189,248,0.4);
+    box-shadow: 0 0 30px rgba(56,189,248,0.15);
+    color: #7dd3fc;
+  }
+  h1 {
+    font-size: 21px; font-weight: 700; letter-spacing: -0.3px;
+    background: linear-gradient(90deg, #7dd3fc, #c4b5fd);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .brand p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .actions { display: flex; align-items: center; gap: 10px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; color: var(--muted);
+    padding: 7px 12px; border-radius: 20px;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+  }
+  .status i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--amber); box-shadow: 0 0 8px var(--amber);
+  }
+  .status.ok i { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .status.err i { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  .btn {
+    font: inherit; font-size: 13px; color: var(--text);
+    padding: 8px 14px; border-radius: 10px; cursor: pointer;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    transition: border-color .2s, background .2s, transform .1s;
+  }
+  .btn:hover { border-color: var(--border-strong); background: rgba(56,189,248,0.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(168,85,247,0.22));
+    border-color: rgba(56,189,248,0.4);
+  }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .stat {
+    padding: 15px 16px; border-radius: 14px;
+    background: linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.012));
+    border: 1px solid var(--border);
+  }
+  .stat .k { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .stat .v { font-size: 25px; font-weight: 700; margin-top: 5px; letter-spacing: -0.5px; }
+  .stat .s { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button {
+    font: inherit; font-size: 13px; color: var(--muted); cursor: pointer;
+    padding: 8px 15px; border-radius: 20px;
+    background: transparent; border: 1px solid transparent;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active {
+    color: #7dd3fc; background: rgba(56,189,248,0.10);
+    border-color: rgba(56,189,248,0.35);
+  }
+
+  .panel {
+    border-radius: var(--radius); padding: 18px;
+    background: var(--panel); backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.03);
+  }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 14px; }
+  .filters input, .filters select {
+    font: inherit; font-size: 13px; color: var(--text);
+    padding: 9px 12px; border-radius: 9px; min-width: 140px;
+    background: rgba(7, 11, 20, 0.75);
+    border: 1px solid var(--border); outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .filters input::placeholder { color: #5f6d84; }
+  .filters input:focus, .filters select:focus {
+    border-color: var(--border-strong);
+    box-shadow: 0 0 0 3px rgba(56,189,248,0.10);
+  }
+
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left; font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; padding: 12px 14px;
+    background: rgba(255,255,255,0.03); white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td {
+    padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle; white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(56,189,248,0.045); }
+  tbody tr.clickable { cursor: pointer; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; }
+  .path { max-width: 420px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .name { color: #7dd3fc; }
+
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 20px;
+    background: rgba(255,255,255,0.07); color: var(--muted);
+  }
+  .badge.good { background: rgba(52,211,153,0.14); color: var(--green); }
+  .badge.bad { background: rgba(248,113,113,0.14); color: var(--red); }
+  .badge.warn { background: rgba(251,191,36,0.14); color: var(--amber); }
+  .badge.info { background: rgba(56,189,248,0.14); color: var(--accent); }
+
+  .empty { text-align: center; padding: 46px 20px; color: var(--muted); }
+  .empty b { color: var(--text); display: block; margin-bottom: 6px; }
+  .empty code {
+    display: inline-block; margin-top: 10px; padding: 8px 12px; border-radius: 8px;
+    background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+    font-family: Consolas, monospace; font-size: 12px; color: #9fb3cc;
+  }
+
+  .pager {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-top: 13px; font-size: 12px; color: var(--muted);
+  }
+  .pager div { display: flex; gap: 8px; }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(3, 6, 12, 0.72); backdrop-filter: blur(6px);
+    display: grid; place-items: center; padding: 24px;
+  }
+  .modal.hidden { display: none; }
+  .modal-card {
+    width: min(860px, 100%); max-height: 82vh; display: flex; flex-direction: column;
+    background: #0c1422; border: 1px solid var(--border-strong);
+    border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,0.6);
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+  }
+  .modal-head h2 { font-size: 15px; font-weight: 600; color: #7dd3fc; }
+  .modal-head button {
+    background: transparent; border: none; color: var(--muted);
+    font-size: 24px; line-height: 1; cursor: pointer;
+  }
+  .modal-head button:hover { color: var(--text); }
+  .modal pre {
+    margin: 0; padding: 20px; overflow: auto; font-size: 12px;
+    font-family: Consolas, "Cascadia Mono", monospace; line-height: 1.55;
+    color: #a9c1dc; white-space: pre-wrap; word-break: break-word;
+  }
+
+  @media (max-width: 700px) {
+    body { padding: 18px 12px 40px; }
+    .stat .v { font-size: 20px; }
+    .filters input, .filters select { flex: 1 1 130px; min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>Case Database</h1>
+        <p id="dbpath">local forensic ledger</p>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="status" id="status"><i></i><span id="status-text">connecting</span></span>
+      <button class="btn" id="refresh">Refresh</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="cases" class="active">Cases</button>
+    <button data-tab="artifacts">Artifacts</button>
+    <button data-tab="features">Features</button>
+    <button data-tab="runs">Runs</button>
+    <button data-tab="alerts">Alerts</button>
+  </nav>
+
+  <section class="panel">
+    <form class="filters" id="filters" autocomplete="off"></form>
+    <div class="table-wrap">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span id="range">—</span>
+      <div>
+        <button class="btn" id="prev" disabled>Prev</button>
+        <button class="btn" id="next" disabled>Next</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="modal-title">Detail</h2>
+      <button id="modal-close" aria-label="Close">×</button>
+    </div>
+    <pre id="modal-body"></pre>
+  </div>
+</div>
+
+<script>
+const state = { tab: "cases", offset: 0, limit: 50, total: 0, busy: false };
+
+const ENGINES = ["host_web", "memory", "eventlog", "cmdline"];
+const VERDICTS = ["MALICIOUS", "SUSPICIOUS", "BENIGN"];
+const SEVERITIES = ["HIGH", "MEDIUM", "LOW", "INFO"];
+
+const FILTERS = {
+  cases: `
+    <input name="q" placeholder="search name / source">
+    <select name="label">
+      <option value="">all labels</option>
+      <option value="0">benign</option>
+      <option value="1">malicious</option>
+    </select>`,
+  artifacts: `
+    <input name="q" placeholder="name or path (full-text)">
+    <input name="family" placeholder="family">
+    <input name="ext" placeholder="ext">
+    <input name="case" placeholder="case">
+    <select name="label">
+      <option value="">all labels</option>
+      <option value="0">benign</option>
+      <option value="1">malicious</option>
+    </select>`,
+  features: `
+    <input name="name" placeholder="feature name">
+    <input name="case" placeholder="case">
+    <select name="engine">
+      <option value="">all engines</option>
+      ${ENGINES.map(e => `<option value="${e}">${e}</option>`).join("")}
+    </select>
+    <input name="min" type="number" step="any" placeholder="min value">
+    <input name="max" type="number" step="any" placeholder="max value">`,
+  runs: `
+    <input name="case" placeholder="case">
+    <select name="engine">
+      <option value="">all engines</option>
+      ${ENGINES.map(e => `<option value="${e}">${e}</option>`).join("")}
+    </select>
+    <select name="verdict">
+      <option value="">all verdicts</option>
+      ${VERDICTS.map(v => `<option value="${v}">${v}</option>`).join("")}
+    </select>
+    <input name="min_risk" type="number" step="any" placeholder="min risk">`,
+  alerts: `
+    <select name="severity">
+      <option value="">all severities</option>
+      ${SEVERITIES.map(s => `<option value="${s}">${s}</option>`).join("")}
+    </select>
+    <input name="rule" placeholder="rule name">`
+};
+
+const COLUMNS = {
+  cases: ["ID", "Case", "Label", "OS", "Source", "Created"],
+  artifacts: ["Name", "Family", "Ext", "Size", "Case", "Path"],
+  features: ["ID", "Case", "Engine", "Completeness", "Created"],
+  runs: ["ID", "Case", "Engine", "Risk", "Verdict", "Created"],
+  alerts: ["ID", "Severity", "Rule", "Message", "Created"]
+};
+
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
+
+const num = (value) => Number(value || 0).toLocaleString();
+
+function fmtSize(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function fmtPct(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return n <= 1 ? `${(n * 100).toFixed(1)}%` : `${n.toFixed(1)}%`;
+}
+
+function labelBadge(value) {
+  if (value === 1) return '<span class="badge bad">malicious</span>';
+  if (value === 0) return '<span class="badge good">benign</span>';
+  return '<span class="badge">unlabeled</span>';
+}
+
+function verdictBadge(value) {
+  const v = String(value || "").toUpperCase();
+  if (v === "MALICIOUS") return '<span class="badge bad">malicious</span>';
+  if (v === "SUSPICIOUS") return '<span class="badge warn">suspicious</span>';
+  if (v === "BENIGN") return '<span class="badge good">benign</span>';
+  return '<span class="badge">—</span>';
+}
+
+function severityBadge(value) {
+  const v = String(value || "").toUpperCase();
+  if (v === "HIGH") return '<span class="badge bad">high</span>';
+  if (v === "MEDIUM") return '<span class="badge warn">medium</span>';
+  if (v === "LOW") return '<span class="badge info">low</span>';
+  return `<span class="badge">${esc(v || "—")}</span>`;
+}
+
+function setStatus(text, cls) {
+  document.getElementById("status-text").textContent = text;
+  const el = document.getElementById("status");
+  el.classList.remove("ok", "err");
+  if (cls) el.classList.add(cls);
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function loadStats() {
+  try {
+    const s = await getJSON("/api/stats");
+    document.getElementById("dbpath").textContent = s.db_path || "local forensic ledger";
+    const verdictText = Object.entries(s.verdicts || {})
+      .map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ") || "no verdicts yet";
+    const cards = [
+      ["Cases", s.cases, `${s.labels.malicious} malicious · ${s.labels.benign} benign · ${s.labels.unlabeled} unlabeled`],
+      ["Artifacts", s.artifacts, `${(s.families || []).length} families indexed`],
+      ["Features", s.features, "JSON payloads stored"],
+      ["Runs", s.runs, verdictText],
+      ["Alerts", s.alerts, "rule flags"],
+      ["Models", s.models, "versions tracked"]
+    ];
+    document.getElementById("stats").innerHTML = cards.map(([k, v, sub]) => `
+      <div class="stat">
+        <div class="k">${k}</div>
+        <div class="v">${num(v)}</div>
+        <div class="s">${esc(sub)}</div>
+      </div>`).join("");
+    setStatus("live", "ok");
+  } catch (err) {
+    setStatus("offline", "err");
+  }
+}
+
+function renderFilters() {
+  document.getElementById("filters").innerHTML =
+    FILTERS[state.tab] +
+    '<button class="btn primary" type="submit">Search</button>' +
+    '<button class="btn" type="reset">Reset</button>';
+}
+
+function collect() {
+  const form = document.getElementById("filters");
+  const params = new URLSearchParams();
+  new FormData(form).forEach((value, key) => {
+    if (String(value).trim() !== "") params.set(key, String(value).trim());
+  });
+  return params;
+}
+
+function rowHTML(tab, item) {
+  switch (tab) {
+    case "cases":
+      return `<tr>
+        <td class="mono">${item.id}</td>
+        <td><span class="name">${esc(item.name)}</span></td>
+        <td>${labelBadge(item.label)}</td>
+        <td>${esc(item.os_version || "—")}</td>
+        <td>${esc(item.source || "—")}</td>
+        <td class="mono">${esc(item.created_at)}</td>
+      </tr>`;
+    case "artifacts":
+      return `<tr class="clickable" data-artifact="${item.id}">
+        <td><span class="name">${esc(item.name)}</span></td>
+        <td>${esc(item.family || "—")}</td>
+        <td class="mono">${esc(item.ext || "—")}</td>
+        <td>${fmtSize(item.size_bytes)}</td>
+        <td>${esc(item.case_name || "—")}</td>
+        <td class="mono path">${esc(item.path)}</td>
+      </tr>`;
+    case "features":
+      return `<tr class="clickable" data-feature="${item.id}">
+        <td class="mono">${item.id}</td>
+        <td>${esc(item.case_name || "—")}</td>
+        <td><span class="badge info">${esc(item.engine)}</span></td>
+        <td>${fmtPct(item.completeness)}</td>
+        <td class="mono">${esc(item.created_at)}</td>
+      </tr>`;
+    case "runs":
+      return `<tr>
+        <td class="mono">${item.id}</td>
+        <td>${esc(item.case_name || "—")}</td>
+        <td>${esc(item.engine || "—")}</td>
+        <td class="mono">${item.risk === null || item.risk === undefined ? "—" : Number(item.risk).toFixed(1)}</td>
+        <td>${verdictBadge(item.verdict)}</td>
+        <td class="mono">${esc(item.created_at)}</td>
+      </tr>`;
+    case "alerts":
+      return `<tr>
+        <td class="mono">${item.id}</td>
+        <td>${severityBadge(item.severity)}</td>
+        <td class="mono">${esc(item.rule || "—")}</td>
+        <td>${esc(item.message || "—")}</td>
+        <td class="mono">${esc(item.created_at)}</td>
+      </tr>`;
+    default:
+      return "";
+  }
+}
+
+function emptyHTML() {
+  return `<tr><td colspan="${COLUMNS[state.tab].length}">
+    <div class="empty">
+      <b>No rows found</b>
+      Ingest a case first, then refresh.
+      <br><code>python scripts/db_ingest.py --case &lt;name&gt; --label 0</code>
+    </div>
+  </td></tr>`;
+}
+
+async function load() {
+  if (state.busy) return;
+  state.busy = true;
+  const params = collect();
+  params.set("limit", state.limit);
+  params.set("offset", state.offset);
+
+  const thead = document.getElementById("thead");
+  thead.innerHTML = `<tr>${COLUMNS[state.tab].map(h => `<th>${h}</th>`).join("")}</tr>`;
+
+  try {
+    const data = await getJSON(`/api/${state.tab}?${params.toString()}`);
+    state.total = data.total;
+    const tbody = document.getElementById("tbody");
+    tbody.innerHTML = data.items.length
+      ? data.items.map(item => rowHTML(state.tab, item)).join("")
+      : emptyHTML();
+
+    const from = data.total === 0 ? 0 : state.offset + 1;
+    const to = Math.min(state.offset + state.limit, data.total);
+    document.getElementById("range").textContent = `${from}–${to} of ${num(data.total)}`;
+    document.getElementById("prev").disabled = state.offset === 0;
+    document.getElementById("next").disabled = state.offset + state.limit >= data.total;
+    setStatus("live", "ok");
+  } catch (err) {
+    document.getElementById("tbody").innerHTML =
+      `<tr><td colspan="${COLUMNS[state.tab].length}">
+        <div class="empty"><b>Query failed</b>${esc(err.message)}</div>
+      </td></tr>`;
+    setStatus("error", "err");
+  } finally {
+    state.busy = false;
+  }
+}
+
+function switchTab(tab) {
+  state.tab = tab;
+  state.offset = 0;
+  document.querySelectorAll("#tabs button").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tab === tab);
+  });
+  renderFilters();
+  load();
+}
+
+async function openDetail(kind, id) {
+  try {
+    const item = await getJSON(`/api/${kind}/${id}`);
+    document.getElementById("modal-title").textContent =
+      kind === "artifacts" ? item.name : `Feature set #${item.id} · ${item.engine}`;
+    document.getElementById("modal-body").textContent = JSON.stringify(item, null, 2);
+    document.getElementById("modal").classList.remove("hidden");
+  } catch (err) {
+    setStatus("error", "err");
+  }
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.add("hidden");
+}
+
+document.getElementById("tabs").addEventListener("click", (event) => {
+  const btn = event.target.closest("button[data-tab]");
+  if (btn) switchTab(btn.dataset.tab);
+});
+
+document.getElementById("filters").addEventListener("submit", (event) => {
+  event.preventDefault();
+  state.offset = 0;
+  load();
+});
+
+document.getElementById("filters").addEventListener("reset", () => {
+  setTimeout(() => { state.offset = 0; load(); }, 0);
+});
+
+document.getElementById("tbody").addEventListener("click", (event) => {
+  const artifact = event.target.closest("[data-artifact]");
+  if (artifact) return openDetail("artifacts", artifact.dataset.artifact);
+  const feature = event.target.closest("[data-feature]");
+  if (feature) return openDetail("features", feature.dataset.feature);
+});
+
+document.getElementById("prev").addEventListener("click", () => {
+  state.offset = Math.max(0, state.offset - state.limit);
+  load();
+});
+
+document.getElementById("next").addEventListener("click", () => {
+  if (state.offset + state.limit < state.total) {
+    state.offset += state.limit;
+    load();
+  }
+});
+
+document.getElementById("refresh").addEventListener("click", () => {
+  loadStats();
+  load();
+});
+
+document.getElementById("modal-close").addEventListener("click", closeModal);
+document.getElementById("modal").addEventListener("click", (event) => {
+  if (event.target.id === "modal") closeModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeModal();
+});
+
+renderFilters();
+loadStats();
+load();
+</script>
+</body>
+</html>
