@@ -120,7 +120,12 @@ New package: backend/app/db/
 
 New API/UI: backend/app/api/
   server.py       -> stdlib read-only HTTP API
-  static/index.html -> dark search UI (Cases, Artifacts, Features, Runs, Alerts)
+  static/index.html -> dark search UI (Cases, Artifacts, Features, Runs,
+                       Alerts, Models, Datasets, JSON Files)
+
+UI detail viewer: click any artifact/feature/model/dataset/JSON row to open a
+collapsible tree (Tree/Raw/Expand/Collapse/Copy). The JSON Files tab browses
+data/parsed_json read-only; paths outside that folder are rejected (403).
 
 New scripts:
   db_init.py      -> create/migrate data/cases.db
@@ -149,6 +154,8 @@ Design rules:
 - data/cases.db and its -wal/-shm files are gitignored; schema is committed.
 - Full-text search uses SQLite FTS5; numeric feature filtering uses the
   flattened feature_values table.
+- JSON readers use utf-8-sig so Volatility/PowerShell files with a UTF-8 BOM
+  load correctly.
 
 ================================================================================
 END OF CONTEXT. No re-planning needed for continuation.

@@ -29,7 +29,7 @@ def run_host_web_pipeline(case: str) -> dict:
             f"Run first: python scripts\\build_host_web_features.py --case {case}"
         )
 
-    payload = json.loads(features_path.read_text(encoding="utf-8"))
+    payload = json.loads(features_path.read_text(encoding="utf-8-sig"))
     features_dict = payload.get("features", {})
 
     # Build one-row DataFrame with all expected feature keys

@@ -177,25 +177,69 @@
   }
   .modal.hidden { display: none; }
   .modal-card {
-    width: min(860px, 100%); max-height: 82vh; display: flex; flex-direction: column;
+    width: min(1080px, 100%); max-height: 86vh; display: flex; flex-direction: column;
     background: #0c1422; border: 1px solid var(--border-strong);
     border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,0.6);
   }
   .modal-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
   }
-  .modal-head h2 { font-size: 15px; font-weight: 600; color: #7dd3fc; }
-  .modal-head button {
+  .modal-head h2 {
+    font-size: 14px; font-weight: 600; color: #7dd3fc;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .modal-tools { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+  .modal-tools button {
+    font: inherit; font-size: 11px; color: var(--muted); cursor: pointer;
+    padding: 5px 10px; border-radius: 7px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+  }
+  .modal-tools button:hover { color: var(--text); border-color: var(--border-strong); }
+  .modal-tools button.active {
+    color: #7dd3fc; background: rgba(56,189,248,0.12);
+    border-color: rgba(56,189,248,0.35);
+  }
+  .modal-head > button {
     background: transparent; border: none; color: var(--muted);
     font-size: 24px; line-height: 1; cursor: pointer;
   }
-  .modal-head button:hover { color: var(--text); }
+  .modal-head > button:hover { color: var(--text); }
   .modal pre {
     margin: 0; padding: 20px; overflow: auto; font-size: 12px;
     font-family: Consolas, "Cascadia Mono", monospace; line-height: 1.55;
     color: #a9c1dc; white-space: pre-wrap; word-break: break-word;
   }
+  .modal-tree {
+    padding: 14px 18px 22px; overflow: auto; font-size: 12px; line-height: 1.6;
+    font-family: Consolas, "Cascadia Mono", monospace; color: #a9c1dc;
+  }
+  .modal-tree.hidden, .modal pre.hidden { display: none; }
+  .jnode { margin-left: 13px; border-left: 1px solid rgba(255,255,255,0.055); padding-left: 9px; }
+  .jnode.root { margin-left: 0; border-left: none; padding-left: 0; }
+  .jnode > summary {
+    cursor: pointer; list-style: none; padding: 1px 0; border-radius: 5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .jnode > summary::-webkit-details-marker { display: none; }
+  .jnode > summary::before {
+    content: "▸"; display: inline-block; width: 13px; color: #5f6d84; font-size: 10px;
+  }
+  .jnode[open] > summary::before { content: "▾"; color: var(--accent); }
+  .jnode > summary:hover { background: rgba(56,189,248,0.06); }
+  .jkey { color: #7dd3fc; }
+  .jmeta { color: #5f6d84; font-size: 11px; margin-left: 5px; }
+  .jleaf { margin-left: 13px; padding-left: 9px; border-left: 1px solid transparent; overflow-wrap: anywhere; }
+  .jleaf .jval { margin-left: 2px; }
+  .jval.string { color: #6ee7b7; word-break: break-word; }
+  .jval.number { color: #fbbf24; }
+  .jval.boolean { color: #c4b5fd; }
+  .jval.null { color: #64748b; font-style: italic; }
+  .modal-note {
+    margin: 12px 18px 0; padding: 9px 12px; border-radius: 8px; font-size: 12px;
+    color: #fcd34d; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.25);
+  }
+  .modal-note.hidden { display: none; }
 
   @media (max-width: 700px) {
     body { padding: 18px 12px 40px; }
@@ -230,6 +274,7 @@
     <button data-tab="alerts">Alerts</button>
     <button data-tab="models">Models</button>
     <button data-tab="datasets">Datasets</button>
+    <button data-tab="documents">JSON Files</button>
   </nav>
 
   <section class="panel">
@@ -254,9 +299,18 @@
   <div class="modal-card">
     <div class="modal-head">
       <h2 id="modal-title">Detail</h2>
+      <div class="modal-tools">
+        <button id="view-tree" class="active">Tree</button>
+        <button id="view-raw">Raw</button>
+        <button id="expand-all">Expand</button>
+        <button id="collapse-all">Collapse</button>
+        <button id="copy-json">Copy</button>
+      </div>
       <button id="modal-close" aria-label="Close">×</button>
     </div>
-    <pre id="modal-body"></pre>
+    <div class="modal-note hidden" id="modal-note"></div>
+    <div class="modal-tree" id="modal-tree"></div>
+    <pre id="modal-body" class="hidden"></pre>
   </div>
 </div>
 
@@ -316,7 +370,16 @@ const FILTERS = {
       <option value="">all engines</option>
       ${ENGINES.map(e => `<option value="${e}">${e}</option>`).join("")}
     </select>`,
-  datasets: `<span></span>`
+  datasets: `<span></span>`,
+  documents: `
+    <input name="q" placeholder="search filename / path">
+    <input name="case" placeholder="case">
+    <select name="kind">
+      <option value="">all kinds</option>
+      <option value="features">features</option>
+      <option value="summary">summary</option>
+      <option value="parsed">parsed</option>
+    </select>`
 };
 
 const COLUMNS = {
@@ -326,7 +389,8 @@ const COLUMNS = {
   runs: ["ID", "Case", "Engine", "Risk", "Verdict", "Created"],
   alerts: ["ID", "Severity", "Rule", "Message", "Created"],
   models: ["ID", "Engine", "Version", "Path", "SHA-256", "Trained"],
-  datasets: ["ID", "Name", "Rows", "Labels", "Path", "Created"]
+  datasets: ["ID", "Name", "Rows", "Labels", "Path", "Created"],
+  documents: ["Name", "Case", "Kind", "Size", "Modified", "Path"]
 };
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -336,7 +400,7 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
 const num = (value) => Number(value || 0).toLocaleString();
 
 function fmtSize(bytes) {
-  const n = Number(bytes);
+  let n = Number(bytes);
   if (!Number.isFinite(n) || n <= 0) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
@@ -399,7 +463,8 @@ async function loadStats() {
       ["Features", s.features, "JSON payloads stored"],
       ["Runs", s.runs, verdictText],
       ["Alerts", s.alerts, "rule flags"],
-      ["Models", s.models, "versions tracked"]
+      ["Models", s.models, "versions tracked"],
+      ["Datasets", s.datasets, "training CSVs tracked"]
     ];
     document.getElementById("stats").innerHTML = cards.map(([k, v, sub]) => `
       <div class="stat">
@@ -492,6 +557,15 @@ function rowHTML(tab, item) {
         <td class="mono path">${esc(item.path || "—")}</td>
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
+    case "documents":
+      return `<tr class="clickable" data-document="${esc(item.path)}">
+        <td><span class="name">${esc(item.name)}</span></td>
+        <td>${esc(item.case || "—")}</td>
+        <td><span class="badge ${item.kind === "features" ? "info" : item.kind === "summary" ? "warn" : ""}">${esc(item.kind)}</span></td>
+        <td>${fmtSize(item.size_bytes)}</td>
+        <td class="mono">${esc(item.modified_at)}</td>
+        <td class="mono path">${esc(item.path)}</td>
+      </tr>`;
     default:
       return "";
   }
@@ -552,6 +626,93 @@ function switchTab(tab) {
   load();
 }
 
+const modalState = { title: "", data: null, pretty: "", mode: "tree" };
+
+function safeJson(text) {
+  if (typeof text !== "string" || !text.trim()) return text ?? null;
+  try { return JSON.parse(text); } catch { return text; }
+}
+
+function jsonLeaf(key, value) {
+  let text, type;
+  if (value === null || value === undefined) {
+    text = "null"; type = "null";
+  } else if (typeof value === "string") {
+    text = JSON.stringify(value); type = "string";
+  } else if (typeof value === "number") {
+    text = String(value); type = "number";
+  } else if (typeof value === "boolean") {
+    text = String(value); type = "boolean";
+  } else {
+    text = String(value); type = "string";
+  }
+  const label = key === null ? "" : `<span class="jkey">${esc(key)}</span>: `;
+  return `<div class="jleaf">${label}<span class="jval ${type}">${esc(text)}</span></div>`;
+}
+
+function jsonNode(key, value, depth) {
+  const label = key === null ? "" : `<span class="jkey">${esc(key)}</span>`;
+  if (Array.isArray(value)) {
+    if (!value.length) return `<div class="jleaf">${label}<span class="jmeta">[]</span></div>`;
+    const open = depth === 0 || (depth < 2 && value.length <= 50) ? " open" : "";
+    return `<details class="jnode${depth === 0 ? " root" : ""}"${open}>
+      <summary>${label}<span class="jmeta">array[${value.length}]</span></summary>
+      ${value.map((item, index) => jsonNode(index, item, depth + 1)).join("")}
+    </details>`;
+  }
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value);
+    if (!entries.length) return `<div class="jleaf">${label}<span class="jmeta">{}</span></div>`;
+    const open = depth === 0 || (depth < 2 && entries.length <= 80) ? " open" : "";
+    return `<details class="jnode${depth === 0 ? " root" : ""}"${open}>
+      <summary>${label}<span class="jmeta">{${entries.length} keys}</span></summary>
+      ${entries.map(([childKey, child]) => jsonNode(childKey, child, depth + 1)).join("")}
+    </details>`;
+  }
+  return jsonLeaf(key, value);
+}
+
+function setModalMode(mode) {
+  modalState.mode = mode;
+  const tree = document.getElementById("modal-tree");
+  const raw = document.getElementById("modal-body");
+  document.getElementById("view-tree").classList.toggle("active", mode === "tree");
+  document.getElementById("view-raw").classList.toggle("active", mode === "raw");
+  if (mode === "raw") {
+    tree.classList.add("hidden");
+    raw.classList.remove("hidden");
+    return;
+  }
+  raw.classList.add("hidden");
+  tree.classList.remove("hidden");
+  if (tree.dataset.rendered !== "1") {
+    tree.innerHTML = jsonNode(null, modalState.data, 0);
+    tree.dataset.rendered = "1";
+  }
+}
+
+function showModal(title, data) {
+  modalState.title = title;
+  modalState.data = data;
+  modalState.pretty = JSON.stringify(data, null, 2);
+  document.getElementById("modal-title").textContent = title;
+  document.getElementById("modal-body").textContent = modalState.pretty;
+  const tree = document.getElementById("modal-tree");
+  tree.innerHTML = "";
+  tree.dataset.rendered = "0";
+
+  const note = document.getElementById("modal-note");
+  if (modalState.pretty.length > 2000000) {
+    note.textContent = `Large JSON (${fmtSize(modalState.pretty.length)}). Raw view is shown first; Tree may take a moment.`;
+    note.classList.remove("hidden");
+    setModalMode("raw");
+  } else {
+    note.classList.add("hidden");
+    setModalMode("tree");
+  }
+  document.getElementById("modal").classList.remove("hidden");
+}
+
 async function openDetail(kind, id) {
   try {
     const item = await getJSON(`/api/${kind}/${id}`);
@@ -561,11 +722,43 @@ async function openDetail(kind, id) {
       models: `Model #${item.id} · ${item.engine} · ${item.version || "unknown"}`,
       datasets: `Dataset #${item.id} · ${item.name}`
     };
-    document.getElementById("modal-title").textContent = titles[kind] || `Detail #${item.id}`;
-    document.getElementById("modal-body").textContent = JSON.stringify(item, null, 2);
-    document.getElementById("modal").classList.remove("hidden");
+
+    let data = item;
+    if (kind === "features") {
+      data = {
+        case: item.case_name,
+        engine: item.engine,
+        schema_version: item.schema_version,
+        completeness: item.completeness,
+        created_at: item.created_at,
+        missing_features: safeJson(item.missing_json),
+        payload: item.payload,
+        values: item.values
+      };
+    } else if (kind === "artifacts") {
+      const { metadata_json, ...rest } = item;
+      data = { ...rest, metadata: safeJson(metadata_json) };
+    } else if (kind === "models") {
+      const { params_json, metrics_json, ...rest } = item;
+      data = { ...rest, params: safeJson(params_json), metrics: safeJson(metrics_json) };
+    } else if (kind === "datasets") {
+      const { label_counts_json, ...rest } = item;
+      data = { ...rest, label_counts: safeJson(label_counts_json) };
+    }
+
+    showModal(titles[kind] || `Detail #${item.id}`, data);
   } catch (err) {
     setStatus("error", "err");
+  }
+}
+
+async function openDocument(path) {
+  try {
+    const item = await getJSON(`/api/documents/read?path=${encodeURIComponent(path)}`);
+    showModal(`${item.name} · ${fmtSize(item.size_bytes)}`, item.data);
+  } catch (err) {
+    setStatus("error", "err");
+    showModal("Could not open JSON", { error: err.message });
   }
 }
 
@@ -597,6 +790,8 @@ document.getElementById("tbody").addEventListener("click", (event) => {
   if (model) return openDetail("models", model.dataset.model);
   const dataset = event.target.closest("[data-dataset]");
   if (dataset) return openDetail("datasets", dataset.dataset.dataset);
+  const documentRow = event.target.closest("[data-document]");
+  if (documentRow) return openDocument(documentRow.dataset.document);
 });
 
 document.getElementById("prev").addEventListener("click", () => {
@@ -617,6 +812,26 @@ document.getElementById("refresh").addEventListener("click", () => {
 });
 
 document.getElementById("modal-close").addEventListener("click", closeModal);
+document.getElementById("view-tree").addEventListener("click", () => setModalMode("tree"));
+document.getElementById("view-raw").addEventListener("click", () => setModalMode("raw"));
+document.getElementById("expand-all").addEventListener("click", () => {
+  setModalMode("tree");
+  document.querySelectorAll("#modal-tree details").forEach(node => { node.open = true; });
+});
+document.getElementById("collapse-all").addEventListener("click", () => {
+  setModalMode("tree");
+  document.querySelectorAll("#modal-tree details").forEach(node => { node.open = false; });
+});
+document.getElementById("copy-json").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(modalState.pretty);
+    const button = document.getElementById("copy-json");
+    button.textContent = "Copied";
+    setTimeout(() => { button.textContent = "Copy"; }, 1200);
+  } catch (err) {
+    alert("Clipboard is not available.");
+  }
+});
 document.getElementById("modal").addEventListener("click", (event) => {
   if (event.target.id === "modal") closeModal();
 });

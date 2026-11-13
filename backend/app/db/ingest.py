@@ -116,7 +116,9 @@ def discover_feature_files(case_dir: str | Path) -> list[Path]:
 
 
 def load_feature_payload(path: str | Path) -> dict[str, Any]:
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = json.loads(
+        Path(path).read_text(encoding="utf-8-sig")
+    )
     if not isinstance(payload, dict):
         raise ValueError(f"Feature file is not a JSON object: {path}")
     return payload

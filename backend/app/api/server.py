@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -16,6 +17,12 @@ from app.db import db as db_module
 from app.db import store
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+PARSED_ROOT = db_module.PROJECT_ROOT / "data" / "parsed_json"
+MAX_DOCUMENT_BYTES = 32 * 1024 * 1024
+
+
+class DocumentTooLarge(ValueError):
+    pass
 
 MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -61,6 +68,88 @@ def _label(query: dict[str, list[str]]) -> int | None:
 
 def _clamp(value: int, low: int, high: int) -> int:
     return max(low, min(high, value))
+
+
+def _document_kind(name: str) -> str:
+    lower = name.lower()
+    if "features" in lower:
+        return "features"
+    if "summary" in lower:
+        return "summary"
+    return "parsed"
+
+
+def _documents(
+    q: str | None = None,
+    case: str | None = None,
+    kind: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> dict:
+    """List JSON documents under data/parsed_json (read-only)."""
+    if not PARSED_ROOT.exists():
+        return {"items": [], "total": 0, "limit": limit, "offset": offset}
+
+    items = []
+    for path in PARSED_ROOT.rglob("*.json"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(PARSED_ROOT)
+        rel_text = str(rel).replace("\\", "/")
+        case_name = rel.parts[0] if len(rel.parts) > 1 else "root"
+        item_kind = _document_kind(path.name)
+        if q and q.lower() not in rel_text.lower():
+            continue
+        if case and case_name != case:
+            continue
+        if kind and item_kind != kind:
+            continue
+        stat = path.stat()
+        items.append(
+            {
+                "name": path.name,
+                "path": rel_text,
+                "case": case_name,
+                "kind": item_kind,
+                "size_bytes": stat.st_size,
+                "modified_at": datetime.fromtimestamp(stat.st_mtime).isoformat(
+                    timespec="seconds"
+                ),
+            }
+        )
+
+    items.sort(key=lambda row: row["modified_at"], reverse=True)
+    total = len(items)
+    return {
+        "items": items[offset : offset + limit],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def _read_document(rel_path: str) -> dict:
+    """Read one JSON document, refusing paths outside data/parsed_json."""
+    root = PARSED_ROOT.resolve()
+    target = (root / rel_path).resolve()
+    if root not in target.parents:
+        raise PermissionError("document path is outside data/parsed_json")
+    if target.suffix.lower() != ".json" or not target.is_file():
+        raise FileNotFoundError(f"JSON document not found: {rel_path}")
+    if target.stat().st_size > MAX_DOCUMENT_BYTES:
+        raise DocumentTooLarge(
+            f"document is too large ({target.stat().st_size} bytes); "
+            f"limit is {MAX_DOCUMENT_BYTES}"
+        )
+    return {
+        "name": target.name,
+        "path": str(target.relative_to(root)).replace("\\", "/"),
+        "size_bytes": target.stat().st_size,
+        "modified_at": datetime.fromtimestamp(target.stat().st_mtime).isoformat(
+            timespec="seconds"
+        ),
+        "data": json.loads(target.read_text(encoding="utf-8-sig")),
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -217,6 +306,35 @@ class Handler(BaseHTTPRequestHandler):
                 store.search_datasets(conn, limit=limit, offset=offset),
                 200,
             )
+
+        if path == "/api/documents":
+            return (
+                _documents(
+                    q=_one(query, "q"),
+                    case=_one(query, "case"),
+                    kind=_one(query, "kind"),
+                    limit=limit,
+                    offset=offset,
+                ),
+                200,
+            )
+
+        if path == "/api/documents/read":
+            rel_path = _one(query, "path")
+            if not rel_path:
+                return {"error": "missing path parameter"}, 400
+            try:
+                return _read_document(rel_path), 200
+            except PermissionError as exc:
+                return {"error": str(exc)}, 403
+            except FileNotFoundError as exc:
+                return {"error": str(exc)}, 404
+            except DocumentTooLarge as exc:
+                return {"error": str(exc)}, 413
+            except json.JSONDecodeError as exc:
+                return {"error": f"invalid JSON: {exc}"}, 422
+            except ValueError as exc:
+                return {"error": str(exc)}, 400
 
         match = re.fullmatch(r"/api/cases/(\d+)", path)
         if match:

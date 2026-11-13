@@ -31,7 +31,7 @@ def run_eventlog_pipeline(case: str) -> dict:
             f"--evtx-dir <path-to-evtx>"
         )
 
-    payload = json.loads(features_path.read_text(encoding="utf-8"))
+    payload = json.loads(features_path.read_text(encoding="utf-8-sig"))
     family_totals = payload.get("family_totals", {})
 
     engine = EventLogAnomalyEngine()

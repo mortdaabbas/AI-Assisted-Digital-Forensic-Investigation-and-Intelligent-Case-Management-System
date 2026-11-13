@@ -82,8 +82,8 @@ def summary_items(payload):
     return []
 
 
-def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, int] | None:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, int, bool] | None:
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
     items = summary_items(payload)
     if not items:
         return None
@@ -113,7 +113,7 @@ def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, 
         (case_id, "memory", config_json),
     ).fetchone()
     if existing:
-        return int(existing["id"]), 0
+        return int(existing["id"]), 0, False
 
     reasons = [
         {
@@ -157,7 +157,7 @@ def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, 
             },
         )
         alerts += 1
-    return run_id, alerts
+    return run_id, alerts, True
 
 
 def engine_from_model(name: str) -> str:
@@ -246,11 +246,13 @@ def main() -> None:
 
             case_id = store.upsert_case(conn, case_dir.name)
             for feature_file in feature_files:
+                before = conn.total_changes
                 store.record_features(
                     conn, case_id, feature_engine(feature_file),
                     load_feature_payload(feature_file),
                 )
-                feature_count += 1
+                if conn.total_changes > before:
+                    feature_count += 1
             if artifact_dir.exists():
                 artifact_count += store.add_artifacts(
                     conn, case_id, iter_artifact_rows(artifact_dir)
@@ -260,8 +262,9 @@ def main() -> None:
             if summary.exists():
                 result = ingest_summary(conn, summary, case_dir.name, "data/parsed_json")
                 if result:
-                    run_count += 1
-                    alert_count += result[1]
+                    _, alerts, created = result
+                    run_count += 1 if created else 0
+                    alert_count += alerts
 
         legacy_summary = CASE_ROOT / "investigation_case_summary.json"
         if legacy_summary.exists():
@@ -269,8 +272,9 @@ def main() -> None:
                 conn, legacy_summary, "legacy_memory_summary", "data/parsed_json (root)"
             )
             if result:
-                run_count += 1
-                alert_count += result[1]
+                _, alerts, created = result
+                run_count += 1 if created else 0
+                alert_count += alerts
 
         model_count = dataset_count = 0
         if not args.skip_models:
