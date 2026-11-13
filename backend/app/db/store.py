@@ -267,6 +267,42 @@ def record_dataset(
     return int(cursor.lastrowid)
 
 
+def upsert_dataset(
+    conn: sqlite3.Connection,
+    name: str,
+    path: str | None = None,
+    rows: int | None = None,
+    label_counts: dict[str, Any] | None = None,
+) -> tuple[int, bool]:
+    """Insert or update a dataset row keyed by (name, path).
+
+    Returns ``(dataset_id, created)`` where ``created`` is True when a new row
+    was inserted and False when an existing row was updated. Only metadata is
+    stored here; file contents and model blobs never live in this table.
+    """
+    existing = conn.execute(
+        "SELECT id FROM datasets WHERE name = ? AND path IS ?", (name, path)
+    ).fetchone()
+    payload = _json_dumps(label_counts) if label_counts is not None else None
+
+    if existing:
+        dataset_id = int(existing["id"])
+        conn.execute(
+            "UPDATE datasets SET rows = ?, label_counts_json = ? WHERE id = ?",
+            (rows, payload, dataset_id),
+        )
+        conn.commit()
+        return dataset_id, False
+
+    cursor = conn.execute(
+        "INSERT INTO datasets(name, path, rows, label_counts_json) "
+        "VALUES (?, ?, ?, ?)",
+        (name, path, rows, payload),
+    )
+    conn.commit()
+    return int(cursor.lastrowid), True
+
+
 # ---------------------------------------------------------------------------
 # Search
 # ---------------------------------------------------------------------------

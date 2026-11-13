@@ -24,11 +24,40 @@ from app.db import store  # noqa: E402
 
 def _cell(value) -> str:
     if value is None:
-        return "-"
+        return "—"
     if isinstance(value, float):
         return f"{value:.2f}"
     text = str(value).replace("\n", " ")
     return text if len(text) <= 48 else text[:45] + "..."
+
+
+def _parse_labels(text) -> dict:
+    if isinstance(text, dict):
+        return text
+    if not isinstance(text, str) or not text.strip():
+        return {}
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _labels_text(counts: dict) -> str | None:
+    parts = [
+        f"{'mal' if key == '1' else 'ben'} {value}"
+        for key, value in counts.items()
+        if key in ("0", "1")
+    ]
+    return " · ".join(parts) if parts else None
+
+
+def _status_text(counts: dict) -> str:
+    status = str(counts.get("status") or "unknown")
+    estimated = counts.get("estimated_rows")
+    if estimated is not None and status in ("missing", "estimated"):
+        return f"{status} (estimated {int(estimated):,})"
+    return status
 
 
 def print_table(items: list[dict], columns: list[tuple[str, str]]) -> None:
@@ -251,10 +280,20 @@ def main() -> None:
             if args.json:
                 dump(result)
                 return
+            items = []
+            for item in result["items"]:
+                counts = _parse_labels(item.get("label_counts_json"))
+                items.append(
+                    {
+                        **item,
+                        "labels": _labels_text(counts),
+                        "status": _status_text(counts),
+                    }
+                )
             print_table(
-                result["items"],
+                items,
                 [("id", "ID"), ("name", "Name"), ("rows", "Rows"),
-                 ("label_counts_json", "Labels"), ("path", "Path")],
+                 ("labels", "Labels"), ("status", "Status"), ("path", "Path")],
             )
             print(f"\n{result['total']} dataset(s)")
             return

@@ -4,7 +4,7 @@ Scans:
   - data/parsed_json/<case>/*features*.json       -> features (+ artifacts if host_web/)
   - data/parsed_json/**/investigation_case_summary.json -> runs + alerts
   - backend/app/models/xgboost_*_model.json       -> models
-  - backend/app/models/*_training_data.csv        -> datasets
+  - DATASET_REGISTRY                              -> datasets (incl. missing)
 
 Idempotent: re-running skips identical features, artifacts and runs.
 
@@ -18,6 +18,7 @@ import argparse
 import csv
 import json
 import sys
+import tarfile
 from datetime import datetime
 from pathlib import Path
 
@@ -37,6 +38,54 @@ from app.db.ingest import (  # noqa: E402
 VERDICT_RANK = {"BENIGN": 0, "SUSPICIOUS": 1, "MALICIOUS": 2}
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
+
+# Every dataset the pipelines train on. Raw files are gitignored and may be
+# absent on a given machine; the row is still registered so the UI can show
+# what the model was trained on.
+DATASET_REGISTRY: list[dict] = [
+    {
+        "name": "eventlog_training_data",
+        "engine": "eventlog",
+        "path": "backend/app/models/eventlog_training_data.csv",
+        "kind": "csv",
+    },
+    {
+        "name": "host_training_data",
+        "engine": "host",
+        "path": "backend/app/models/host_training_data.csv",
+        "kind": "csv",
+    },
+    {
+        "name": "memory_training_data",
+        "engine": "memory",
+        "path": "archive/Obfuscated-MalMem2022.parquet",
+        "kind": "parquet",
+        "estimated_rows": 57866,
+        "note": (
+            "Estimate derived from xgboost model stats; "
+            "public MalMem2022 has 58,596 records."
+        ),
+    },
+    {
+        "name": "cmdline_training_data",
+        "engine": "cmdline",
+        "path": "ast_ps1_by_label.tar.gz",
+        "kind": "tar.gz",
+        "estimated_rows": 60462,
+        "note": "Estimate derived from xgboost model stats; archive missing.",
+    },
+    {
+        "name": "host_web_training_data",
+        "engine": "host_web",
+        "path": "datasets/host_web/host_web_training_data.csv",
+        "kind": "csv",
+        "note": (
+            "Generate with scripts/build_host_features.py, then train with "
+            "scripts/train_host_web_xgb.py."
+        ),
+    },
+]
+
 
 
 def relative(path: Path) -> str:
@@ -175,11 +224,10 @@ def engine_from_model(name: str) -> str:
     return "unknown"
 
 
-def ingest_models(conn) -> tuple[int, int]:
+def ingest_models(conn) -> int:
     models = 0
-    datasets = 0
     if not MODELS_DIR.exists():
-        return models, datasets
+        return models
 
     for path in sorted(MODELS_DIR.glob("xgboost_*_model.json")):
         digest = sha256_file(path)
@@ -201,27 +249,115 @@ def ingest_models(conn) -> tuple[int, int]:
         )
         models += 1
 
-    for path in sorted(MODELS_DIR.glob("*_training_data.csv")):
-        rel = relative(path)
-        existing = conn.execute(
-            "SELECT id FROM datasets WHERE name = ? AND path = ?",
-            (path.stem, rel),
-        ).fetchone()
-        if existing:
-            continue
-        count = 0
-        labels: dict[str, int] = {}
-        with open(path, newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
-                count += 1
-                label = str(row.get("label", "unknown"))
-                labels[label] = labels.get(label, 0) + 1
-        store.record_dataset(
-            conn, name=path.stem, path=rel, rows=count, label_counts=labels
-        )
-        datasets += 1
+    return models
 
-    return models, datasets
+
+def _count_csv(path: Path) -> tuple[int, dict[str, int]]:
+    rows = 0
+    labels: dict[str, int] = {}
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            rows += 1
+            label = str(row.get("label", "unknown")).strip() or "unknown"
+            labels[label] = labels.get(label, 0) + 1
+    return rows, labels
+
+
+def _count_tar_gz(path: Path) -> tuple[int, dict[str, int]]:
+    """Count script members and bucket them by '0'/'1' path component.
+
+    Mirrors the labelling used by train_cmdline_xgb.archive_positives().
+    """
+    rows = 0
+    labels: dict[str, int] = {}
+    with tarfile.open(path, "r:gz") as archive:
+        for member in archive:
+            if not member.isfile() or not member.name.lower().endswith(".ps1"):
+                continue
+            rows += 1
+            parts = Path(member.name).parts
+            if "1" in parts:
+                key = "1"
+            elif "0" in parts:
+                key = "0"
+            else:
+                key = "unknown"
+            labels[key] = labels.get(key, 0) + 1
+    return rows, labels
+
+
+def _count_parquet(path: Path) -> int | None:
+    """Read the Parquet row count from metadata; None if pyarrow is absent."""
+    try:
+        import pyarrow.parquet as pq
+    except ImportError:
+        return None
+    try:
+        return int(pq.read_metadata(str(path)).num_rows)
+    except Exception:
+        return None
+
+
+def summarize_dataset(entry: dict) -> tuple[int | None, dict]:
+    """Return (rows, label_counts) for a registry entry.
+
+    ``label_counts`` doubles as the status carrier: a ``status`` key is always
+    present, with ``estimated_rows``/``note`` where relevant.
+    """
+    path = PROJECT_ROOT / entry["path"]
+    note = entry.get("note")
+    estimated = entry.get("estimated_rows")
+
+    if not path.exists():
+        summary: dict = {"status": "missing"}
+        if estimated is not None:
+            summary["estimated_rows"] = estimated
+        if note:
+            summary["note"] = note
+        return None, summary
+
+    kind = entry.get("kind", "csv")
+    rows: int | None = None
+    labels: dict[str, int] | None = None
+
+    if kind == "csv":
+        rows, labels = _count_csv(path)
+    elif kind == "tar.gz":
+        rows, labels = _count_tar_gz(path)
+    elif kind == "parquet":
+        rows = _count_parquet(path)
+
+    if rows is None:
+        summary = {"status": "present_rows_unknown"}
+        if note:
+            summary["note"] = note
+        return None, summary
+
+    summary = dict(labels or {})
+    summary["status"] = "present"
+    if note:
+        summary["note"] = note
+    return rows, summary
+
+
+def ingest_datasets(conn) -> tuple[int, int]:
+    """Register every dataset in DATASET_REGISTRY. Idempotent."""
+    added = 0
+    updated = 0
+    for entry in DATASET_REGISTRY:
+        rows, label_counts = summarize_dataset(entry)
+        _, created = store.upsert_dataset(
+            conn,
+            name=entry["name"],
+            path=entry["path"],
+            rows=rows,
+            label_counts=label_counts,
+        )
+        if created:
+            added += 1
+        else:
+            updated += 1
+    return added, updated
 
 
 def main() -> None:
@@ -276,9 +412,11 @@ def main() -> None:
                 run_count += 1 if created else 0
                 alert_count += alerts
 
-        model_count = dataset_count = 0
+        model_count = 0
+        dataset_added = dataset_updated = 0
         if not args.skip_models:
-            model_count, dataset_count = ingest_models(conn)
+            model_count = ingest_models(conn)
+            dataset_added, dataset_updated = ingest_datasets(conn)
     finally:
         conn.close()
 
@@ -289,7 +427,8 @@ def main() -> None:
     print(f"Alerts added    : {alert_count}")
     if not args.skip_models:
         print(f"Models added    : {model_count}")
-        print(f"Datasets added  : {dataset_count}")
+        print(f"Datasets added  : {dataset_added}")
+        print(f"Datasets updated: {dataset_updated}")
 
 
 if __name__ == "__main__":

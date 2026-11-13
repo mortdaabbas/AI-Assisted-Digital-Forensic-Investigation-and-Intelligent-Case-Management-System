@@ -389,7 +389,7 @@ const COLUMNS = {
   runs: ["ID", "Case", "Engine", "Risk", "Verdict", "Created"],
   alerts: ["ID", "Severity", "Rule", "Message", "Created"],
   models: ["ID", "Engine", "Version", "Path", "SHA-256", "Trained"],
-  datasets: ["ID", "Name", "Rows", "Labels", "Path", "Created"],
+  datasets: ["ID", "Name", "Rows", "Labels", "Status", "Path", "Created"],
   documents: ["Name", "Case", "Kind", "Size", "Modified", "Path"]
 };
 
@@ -435,6 +435,43 @@ function severityBadge(value) {
   if (v === "MEDIUM") return '<span class="badge warn">medium</span>';
   if (v === "LOW") return '<span class="badge info">low</span>';
   return `<span class="badge">${esc(v || "—")}</span>`;
+}
+
+function parseLabelCounts(text) {
+  if (text && typeof text === "object") return text;
+  if (typeof text !== "string" || !text.trim()) return {};
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function labelsSummary(counts) {
+  const parts = Object.entries(counts || {})
+    .filter(([key]) => key === "0" || key === "1")
+    .map(([key, value]) => `${key === "1" ? "mal" : "ben"} ${num(value)}`);
+  return parts.length ? parts.join(" · ") : "—";
+}
+
+function datasetStatusBadge(counts) {
+  const status = String((counts && counts.status) || "unknown").toLowerCase();
+  if (status === "present") return '<span class="badge good">present</span>';
+  if (status === "missing") {
+    const est = counts && counts.estimated_rows;
+    return '<span class="badge bad">missing</span>' +
+      (est ? ` <span class="badge warn">est. ${num(est)}</span>` : "");
+  }
+  if (status === "estimated") {
+    const est = counts && counts.estimated_rows;
+    return '<span class="badge warn">estimated</span>' +
+      (est ? ` <span class="badge info">${num(est)}</span>` : "");
+  }
+  if (status === "present_rows_unknown") {
+    return '<span class="badge warn">rows unknown</span>';
+  }
+  return '<span class="badge">unknown</span>';
 }
 
 function setStatus(text, cls) {
@@ -548,15 +585,20 @@ function rowHTML(tab, item) {
         <td class="mono">${item.sha256 ? esc(item.sha256.slice(0, 12)) + "…" : "—"}</td>
         <td class="mono">${esc(item.trained_at || "—")}</td>
       </tr>`;
-    case "datasets":
+    case "datasets": {
+      const counts = parseLabelCounts(item.label_counts_json);
+      const rowsText = item.rows === null || item.rows === undefined
+        ? "—" : num(item.rows);
       return `<tr class="clickable" data-dataset="${item.id}">
         <td class="mono">${item.id}</td>
         <td><span class="name">${esc(item.name)}</span></td>
-        <td class="mono">${num(item.rows || 0)}</td>
-        <td class="mono">${esc(item.label_counts_json || "—")}</td>
+        <td class="mono">${rowsText}</td>
+        <td class="mono">${esc(labelsSummary(counts))}</td>
+        <td>${datasetStatusBadge(counts)}</td>
         <td class="mono path">${esc(item.path || "—")}</td>
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
+    }
     case "documents":
       return `<tr class="clickable" data-document="${esc(item.path)}">
         <td><span class="name">${esc(item.name)}</span></td>
@@ -743,7 +785,18 @@ async function openDetail(kind, id) {
       data = { ...rest, params: safeJson(params_json), metrics: safeJson(metrics_json) };
     } else if (kind === "datasets") {
       const { label_counts_json, ...rest } = item;
-      data = { ...rest, label_counts: safeJson(label_counts_json) };
+      const counts = parseLabelCounts(label_counts_json);
+      const status = String(counts.status || "unknown");
+      const detail = {
+        status,
+        rows: item.rows === null || item.rows === undefined ? "unknown" : item.rows,
+        note: counts.note || null,
+        label_counts: counts
+      };
+      if (counts.estimated_rows !== undefined) {
+        detail.estimated_rows = counts.estimated_rows;
+      }
+      data = { ...rest, ...detail };
     }
 
     showModal(titles[kind] || `Detail #${item.id}`, data);
