@@ -39,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_artifacts_case   ON artifacts(case_id);
 CREATE INDEX IF NOT EXISTS idx_artifacts_family ON artifacts(family);
 CREATE INDEX IF NOT EXISTS idx_artifacts_name   ON artifacts(name);
 CREATE INDEX IF NOT EXISTS idx_artifacts_ext    ON artifacts(ext);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_artifacts_case_path ON artifacts(case_id, path);
 CREATE INDEX IF NOT EXISTS idx_artifacts_sha    ON artifacts(sha256);
 
 -- ---------------------------------------------------------------------------
@@ -150,3 +151,4 @@ CREATE TRIGGER IF NOT EXISTS artifacts_au AFTER UPDATE ON artifacts BEGIN
 END;
 
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);
+INSERT OR IGNORE INTO schema_migrations(version) VALUES (2);

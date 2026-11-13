@@ -82,7 +82,7 @@ def add_artifacts(
         return 0
     conn.executemany(
         """
-        INSERT INTO artifacts(
+        INSERT OR IGNORE INTO artifacts(
             case_id, family, type, name, path, ext, sha256,
             size_bytes, modified_at, metadata_json
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -113,6 +113,14 @@ def record_features(
     if schema_version is None:
         schema_version = payload.get("schema_version")
 
+    payload_json = _json_dumps(payload)
+    existing = conn.execute(
+        "SELECT id FROM features WHERE case_id = ? AND engine = ? AND payload_json = ?",
+        (case_id, engine, payload_json),
+    ).fetchone()
+    if existing:
+        return int(existing["id"])
+
     cursor = conn.execute(
         """
         INSERT INTO features(case_id, engine, schema_version, payload_json,
@@ -123,7 +131,7 @@ def record_features(
             case_id,
             engine,
             schema_version,
-            _json_dumps(payload),
+            payload_json,
             completeness,
             _json_dumps(missing) if missing is not None else None,
         ),

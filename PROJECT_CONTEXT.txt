@@ -126,6 +126,7 @@ New scripts:
   db_init.py      -> create/migrate data/cases.db
   db_ingest.py    -> index a case (artifact metadata + feature JSON)
   db_search.py    -> CLI search (stats/cases/artifacts/features/runs/alerts)
+  db_backfill.py  -> scan existing parsed_json/models and populate the DB
   run_db_ui.py    -> launch http://127.0.0.1:8765
 
 Schema: cases, artifacts, features, feature_values, models, runs, alerts,
@@ -134,6 +135,7 @@ datasets, artifact_fts (FTS5), schema_migrations.
 Usage:
   python scripts\db_init.py
   python scripts\db_ingest.py --case <case> --label 0|1 [--artifacts <dir>] [--features <json>] [--hash]
+  python scripts\db_backfill.py
   python scripts\db_search.py stats
   python scripts\db_search.py artifacts --q chrome
   python scripts\db_search.py features --name <feature> --min 1
