@@ -623,6 +623,126 @@ def get_dataset(conn: sqlite3.Connection, dataset_id: int) -> dict[str, Any] | N
     return _row_to_dict(row) if row else None
 
 
+def get_dataset_by_name(conn: sqlite3.Connection, name: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT * FROM datasets WHERE name = ? ORDER BY id LIMIT 1", (name,)
+    ).fetchone()
+    return _row_to_dict(row) if row else None
+
+
+# ---------------------------------------------------------------------------
+# Imported results/documents
+# ---------------------------------------------------------------------------
+def upsert_document(
+    conn: sqlite3.Connection,
+    name: str,
+    path: str,
+    kind: str,
+    engine: str | None = None,
+    case_id: int | None = None,
+    size_bytes: int | None = None,
+    sha256: str | None = None,
+    modified_at: str | None = None,
+    payload: Any = None,
+    metadata: Any = None,
+) -> tuple[int, bool]:
+    """Insert or update an imported result keyed by its path.
+
+    Only metadata and small JSON payloads belong here. Parsers, raw images and
+    model blobs are never copied into the database.
+    """
+    payload_json = _json_dumps(payload) if payload is not None else None
+    metadata_json = _json_dumps(metadata) if metadata is not None else None
+    existing = conn.execute(
+        "SELECT id FROM documents WHERE path = ?", (path,)
+    ).fetchone()
+    if existing:
+        document_id = int(existing["id"])
+        conn.execute(
+            """
+            UPDATE documents
+               SET name = ?, kind = ?, engine = ?, case_id = ?, size_bytes = ?,
+                   sha256 = ?, modified_at = ?, imported_at = datetime('now'),
+                   payload_json = ?, metadata_json = ?
+             WHERE id = ?
+            """,
+            (
+                name, kind, engine, case_id, size_bytes, sha256, modified_at,
+                payload_json, metadata_json, document_id,
+            ),
+        )
+        conn.commit()
+        return document_id, False
+
+    cursor = conn.execute(
+        """
+        INSERT INTO documents(name, path, kind, engine, case_id, size_bytes,
+                              sha256, modified_at, payload_json, metadata_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            name, path, kind, engine, case_id, size_bytes, sha256,
+            modified_at, payload_json, metadata_json,
+        ),
+    )
+    conn.commit()
+    return int(cursor.lastrowid), True
+
+
+def search_documents(
+    conn: sqlite3.Connection,
+    q: str | None = None,
+    kind: str | None = None,
+    engine: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    where: list[str] = []
+    params: list[Any] = []
+    if q:
+        where.append("(name LIKE ? OR path LIKE ? OR metadata_json LIKE ?)")
+        like = f"%{q}%"
+        params.extend([like, like, like])
+    if kind:
+        where.append("kind = ?")
+        params.append(kind)
+    if engine:
+        where.append("engine = ?")
+        params.append(engine)
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    return _paged(
+        conn,
+        "SELECT id, name, path, kind, engine, case_id, size_bytes, sha256, "
+        "modified_at, imported_at, metadata_json FROM documents"
+        + where_sql
+        + " ORDER BY id DESC",
+        "SELECT COUNT(*) FROM documents" + where_sql,
+        params,
+        limit,
+        offset,
+    )
+
+
+def get_document(conn: sqlite3.Connection, document_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+    if not row:
+        return None
+    item = _row_to_dict(row)
+    for raw_key, parsed_key in (
+        ("payload_json", "payload"),
+        ("metadata_json", "metadata"),
+    ):
+        raw = item.pop(raw_key, None)
+        if raw is None:
+            item[parsed_key] = None
+            continue
+        try:
+            item[parsed_key] = json.loads(raw)
+        except (TypeError, ValueError):
+            item[parsed_key] = raw
+    return item
+
+
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
@@ -665,6 +785,7 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
         "alerts": count("alerts"),
         "models": count("models"),
         "datasets": count("datasets"),
+        "results": count("documents"),
         "labels": labels,
         "verdicts": verdicts,
         "families": families,

@@ -307,6 +307,19 @@ class Handler(BaseHTTPRequestHandler):
                 200,
             )
 
+        if path == "/api/results":
+            return (
+                store.search_documents(
+                    conn,
+                    q=_one(query, "q"),
+                    kind=_one(query, "kind"),
+                    engine=_one(query, "engine"),
+                    limit=limit,
+                    offset=offset,
+                ),
+                200,
+            )
+
         if path == "/api/documents":
             return (
                 _documents(
@@ -360,6 +373,11 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             item = store.get_dataset(conn, int(match.group(1)))
             return (item, 200) if item else ({"error": "dataset not found"}, 404)
+
+        match = re.fullmatch(r"/api/results/(\d+)", path)
+        if match:
+            item = store.get_document(conn, int(match.group(1)))
+            return (item, 200) if item else ({"error": "result not found"}, 404)
 
         return {"error": "unknown endpoint"}, 404
 

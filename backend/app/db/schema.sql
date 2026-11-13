@@ -96,6 +96,38 @@ CREATE TABLE IF NOT EXISTS datasets (
 );
 
 -- ---------------------------------------------------------------------------
+-- Imported results (metadata + small JSON payloads; never raw evidence)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS documents (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT NOT NULL,
+    path          TEXT NOT NULL,
+    kind          TEXT NOT NULL,
+    engine        TEXT,
+    case_id       INTEGER REFERENCES cases(id) ON DELETE SET NULL,
+    size_bytes    INTEGER,
+    sha256        TEXT,
+    modified_at   TEXT,
+    imported_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    payload_json  TEXT,
+    metadata_json TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_path   ON documents(path);
+CREATE INDEX IF NOT EXISTS idx_documents_kind          ON documents(kind);
+CREATE INDEX IF NOT EXISTS idx_documents_engine        ON documents(engine);
+CREATE INDEX IF NOT EXISTS idx_documents_case          ON documents(case_id);
+
+-- File-level sync state so watch mode / git hooks skip unchanged files.
+CREATE TABLE IF NOT EXISTS sync_state (
+    path       TEXT PRIMARY KEY,
+    size_bytes INTEGER,
+    mtime_ns   INTEGER,
+    sha256     TEXT,
+    kind       TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ---------------------------------------------------------------------------
 -- Scoring runs, verdicts and rule flags
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (
@@ -152,3 +184,4 @@ END;
 
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (2);
+INSERT OR IGNORE INTO schema_migrations(version) VALUES (3);

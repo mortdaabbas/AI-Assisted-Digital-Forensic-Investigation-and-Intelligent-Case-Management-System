@@ -384,6 +384,12 @@ def ingest_datasets(conn) -> tuple[int, int]:
     added = 0
     updated = 0
     for entry in DATASET_REGISTRY:
+        existing = store.get_dataset_by_name(conn, entry["name"])
+        if existing and existing.get("path") != entry["path"]:
+            # An exported results file (data/results) already supersedes this
+            # registry entry; do not add a second missing placeholder.
+            updated += 1
+            continue
         rows, label_counts = summarize_dataset(entry)
         _, created = store.upsert_dataset(
             conn,
@@ -399,20 +405,18 @@ def ingest_datasets(conn) -> tuple[int, int]:
     return added, updated
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Backfill the case database.")
-    parser.add_argument("--db", help="database path (default: data/cases.db)")
-    parser.add_argument("--skip-models", action="store_true")
-    args = parser.parse_args()
-
-    db_path = init_db(args.db)
-    conn = connect(db_path)
-    feature_count = 0
-    artifact_count = 0
-    run_count = 0
-    alert_count = 0
-
-    try:
+def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
+    """Sync parsed JSON, models and dataset metadata into an open connection."""
+    counts = {
+        "features": 0,
+        "artifacts": 0,
+        "runs": 0,
+        "alerts": 0,
+        "models": 0,
+        "datasets_added": 0,
+        "datasets_updated": 0,
+    }
+    if CASE_ROOT.exists():
         for case_dir in sorted(path for path in CASE_ROOT.iterdir() if path.is_dir()):
             feature_files = discover_feature_files(case_dir)
             artifact_dir = case_dir / "host_web"
@@ -427,9 +431,9 @@ def main() -> None:
                     load_feature_payload(feature_file),
                 )
                 if conn.total_changes > before:
-                    feature_count += 1
+                    counts["features"] += 1
             if artifact_dir.exists():
-                artifact_count += store.add_artifacts(
+                counts["artifacts"] += store.add_artifacts(
                     conn, case_id, iter_artifact_rows(artifact_dir)
                 )
 
@@ -438,8 +442,8 @@ def main() -> None:
                 result = ingest_summary(conn, summary, case_dir.name, "data/parsed_json")
                 if result:
                     _, alerts, created = result
-                    run_count += 1 if created else 0
-                    alert_count += alerts
+                    counts["runs"] += 1 if created else 0
+                    counts["alerts"] += alerts
 
         legacy_summary = CASE_ROOT / "investigation_case_summary.json"
         if legacy_summary.exists():
@@ -448,26 +452,39 @@ def main() -> None:
             )
             if result:
                 _, alerts, created = result
-                run_count += 1 if created else 0
-                alert_count += alerts
+                counts["runs"] += 1 if created else 0
+                counts["alerts"] += alerts
 
-        model_count = 0
-        dataset_added = dataset_updated = 0
-        if not args.skip_models:
-            model_count = ingest_models(conn)
-            dataset_added, dataset_updated = ingest_datasets(conn)
+    if not skip_models:
+        counts["models"] = ingest_models(conn)
+        added, updated = ingest_datasets(conn)
+        counts["datasets_added"] = added
+        counts["datasets_updated"] = updated
+    return counts
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Backfill the case database.")
+    parser.add_argument("--db", help="database path (default: data/cases.db)")
+    parser.add_argument("--skip-models", action="store_true")
+    args = parser.parse_args()
+
+    db_path = init_db(args.db)
+    conn = connect(db_path)
+    try:
+        counts = run_backfill(conn, skip_models=args.skip_models)
     finally:
         conn.close()
 
     print(f"Database        : {db_path}")
-    print(f"Features added  : {feature_count}")
-    print(f"Artifacts added : {artifact_count}")
-    print(f"Runs added      : {run_count}")
-    print(f"Alerts added    : {alert_count}")
+    print(f"Features added  : {counts['features']}")
+    print(f"Artifacts added : {counts['artifacts']}")
+    print(f"Runs added      : {counts['runs']}")
+    print(f"Alerts added    : {counts['alerts']}")
     if not args.skip_models:
-        print(f"Models added    : {model_count}")
-        print(f"Datasets added  : {dataset_added}")
-        print(f"Datasets updated: {dataset_updated}")
+        print(f"Models added    : {counts['models']}")
+        print(f"Datasets added  : {counts['datasets_added']}")
+        print(f"Datasets updated: {counts['datasets_updated']}")
 
 
 if __name__ == "__main__":

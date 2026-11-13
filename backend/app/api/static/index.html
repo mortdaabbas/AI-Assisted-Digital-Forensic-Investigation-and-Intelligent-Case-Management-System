@@ -274,6 +274,7 @@
     <button data-tab="alerts">Alerts</button>
     <button data-tab="models">Models</button>
     <button data-tab="datasets">Datasets</button>
+    <button data-tab="results">Results</button>
     <button data-tab="documents">JSON Files</button>
   </nav>
 
@@ -371,6 +372,22 @@ const FILTERS = {
       ${ENGINES.map(e => `<option value="${e}">${e}</option>`).join("")}
     </select>`,
   datasets: `<span></span>`,
+  results: `
+    <input name="q" placeholder="search name / path / metadata">
+    <select name="kind">
+      <option value="">all kinds</option>
+      <option value="document">document</option>
+      <option value="model">model</option>
+      <option value="dataset">dataset</option>
+      <option value="features">features</option>
+      <option value="summary">summary</option>
+      <option value="feature_stats">feature_stats</option>
+      <option value="other">other</option>
+    </select>
+    <select name="engine">
+      <option value="">all engines</option>
+      ${ENGINES.map(e => `<option value="${e}">${e}</option>`).join("")}
+    </select>`,
   documents: `
     <input name="q" placeholder="search filename / path">
     <input name="case" placeholder="case">
@@ -390,6 +407,7 @@ const COLUMNS = {
   alerts: ["ID", "Severity", "Rule", "Message", "Created"],
   models: ["ID", "Engine", "Version", "Path", "SHA-256", "Trained"],
   datasets: ["ID", "Name", "Rows", "Labels", "Status", "Origin", "Created"],
+  results: ["ID", "Name", "Kind", "Engine", "Size", "Imported", "Path"],
   documents: ["Name", "Case", "Kind", "Size", "Modified", "Path"]
 };
 
@@ -501,7 +519,8 @@ async function loadStats() {
       ["Runs", s.runs, verdictText],
       ["Alerts", s.alerts, "rule flags"],
       ["Models", s.models, "versions tracked"],
-      ["Datasets", s.datasets, "training CSVs tracked"]
+      ["Datasets", s.datasets, "training CSVs tracked"],
+      ["Results", s.results, "imported JSON / files"]
     ];
     document.getElementById("stats").innerHTML = cards.map(([k, v, sub]) => `
       <div class="stat">
@@ -599,6 +618,16 @@ function rowHTML(tab, item) {
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
     }
+    case "results":
+      return `<tr class="clickable" data-result="${item.id}">
+        <td class="mono">${item.id}</td>
+        <td><span class="name">${esc(item.name)}</span></td>
+        <td><span class="badge info">${esc(item.kind)}</span></td>
+        <td>${esc(item.engine || "-")}</td>
+        <td>${fmtSize(item.size_bytes)}</td>
+        <td class="mono">${esc(item.imported_at)}</td>
+        <td class="mono path">${esc(item.path)}</td>
+      </tr>`;
     case "documents":
       return `<tr class="clickable" data-document="${esc(item.path)}">
         <td><span class="name">${esc(item.name)}</span></td>
@@ -766,7 +795,9 @@ async function openDetail(kind, id) {
     };
 
     let data = item;
-    if (kind === "features") {
+    if (kind === "results") {
+      data = item;
+    } else if (kind === "features") {
       data = {
         case: item.case_name,
         engine: item.engine,
@@ -801,7 +832,10 @@ async function openDetail(kind, id) {
       data = { ...rest, ...detail };
     }
 
-    showModal(titles[kind] || `Detail #${item.id}`, data);
+    const title = kind === "results"
+      ? `Result #${item.id} - ${item.name}`
+      : (titles[kind] || `Detail #${item.id}`);
+    showModal(title, data);
   } catch (err) {
     setStatus("error", "err");
   }
@@ -845,6 +879,8 @@ document.getElementById("tbody").addEventListener("click", (event) => {
   if (model) return openDetail("models", model.dataset.model);
   const dataset = event.target.closest("[data-dataset]");
   if (dataset) return openDetail("datasets", dataset.dataset.dataset);
+  const result = event.target.closest("[data-result]");
+  if (result) return openDetail("results", result.dataset.result);
   const documentRow = event.target.closest("[data-document]");
   if (documentRow) return openDocument(documentRow.dataset.document);
 });
