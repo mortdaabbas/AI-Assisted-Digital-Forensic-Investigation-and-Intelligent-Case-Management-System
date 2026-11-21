@@ -5,7 +5,7 @@ pandas
 numpy
 
 # Event Log engine
-python-evtx
+evtx                  # pyevtx-rs Rust bindings (~70k events/s); replaces python-evtx
 
 # Host & Web engine (new)
 python-registry      # Windows registry hive reading (NTUSER.DAT, SYSTEM, SOFTWARE)

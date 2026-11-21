@@ -1,0 +1,809 @@
+================================================================================
+MITRE ATT&CK MASTER REFERENCE: HOST FORENSICS + WINDOWS EVENT LOG PIPELINES
+================================================================================
+Target Platform : Windows 10 / Windows 11 Endpoint (Atomic Red Team + KAPE)
+Pipelines       : 1) Host Forensics Pipeline (KAPE !SANS_Triage + 7 Host Features)
+                  2) Windows Event Log Pipeline (EVTX + Sysmon + PowerShell 4104)
+Tactics Covered : 12 of 14 Enterprise Tactics (100% of Host-Visible Tactics)
+Techniques List : 110 Verified Windows Techniques & Sub-Techniques
+Note            : All Technique IDs and Tactic IDs below follow official
+                  MITRE ATT&CK Enterprise specifications (no synthetic IDs).
+
+================================================================================
+SECTION 1: ALL 14 ENTERPRISE TACTICS (HOST-VISIBLE VS. EXTERNAL)
+================================================================================
+
+--- 12 HOST-VISIBLE TACTICS (EMULATE IN WINDOWS VM & COLLECT WITH KAPE) ---
+ 1. TA0001 - Initial Access        (Account logins, spearphishing files, removable media)
+ 2. TA0002 - Execution             (PowerShell, CMD, WMI, VBScript, LOLBins, Services)
+ 3. TA0003 - Persistence           (Run keys, Scheduled Tasks, Services, Local Accounts, WMI)
+ 4. TA0004 - Privilege Escalation  (UAC bypass, Token theft, DLL hijacking, Injection)
+ 5. TA0005 - Defense Evasion       (LOLBins, Masquerading, ADS, Timestomping, Firewall, Logs)
+ 6. TA0006 - Credential Access     (LSASS, SAM/SYSTEM hives, Browsers, Credential Manager)
+ 7. TA0007 - Discovery             (Accounts, Groups, System, Network, Processes, Browsers)
+ 8. TA0008 - Lateral Movement      (RDP, SMB Admin Shares, WinRM, Lateral Tool Transfer)
+ 9. TA0009 - Collection            (Local files, Automated collection, Clipboard, Staging, Zip)
+10. TA0011 - Command and Control   (HTTP/HTTPS, DNS, Ingress Tool Transfer, Non-Standard Ports)
+11. TA0010 - Exfiltration          (Alternative Protocol, C2 Channel, Size Limits, Web Service)
+12. TA0040 - Impact                (Inhibit Recovery, Data Destruction, Encryption, Stop Service)
+
+--- 2 PRE-COMPROMISE TACTICS (EXTERNAL ONLY - NOT GENERATED ON LOCAL WINDOWS VM) ---
+13. TA0043 - Reconnaissance        (External OSINT/port scanning before touching host)
+14. TA0042 - Resource Development  (Attacker infrastructure setup before touching host)
+
+Note: "Account Creation" is NOT a separate MITRE Tactic. T1136 (Create Account)
+is a Technique inside TA0003 (Persistence).
+
+================================================================================
+SECTION 2: VERIFIED WINDOWS TECHNIQUES FOR EVENT LOG + HOST FORENSICS
+================================================================================
+Legend for Host Feature Impact:
+  [EVTX] = evtx_count           [PF]   = prefetch_count
+  [REG]  = registry_count       [BRW]  = browser_count
+  [NTFS] = ntfs_metadata_count  [FILE] = total_files
+  [SIZE] = total_size_mb
+
+--------------------------------------------------------------------------------
+1. INITIAL ACCESS (TA0001) - 6 Techniques
+--------------------------------------------------------------------------------
+T1078.001 - Valid Accounts: Default Accounts
+  * Event Logs : Security 4624 (Logon), 4625 (Failed Logon), 4672 (Special Privs)
+  * Host Files : SAM hive (last logon timestamps), NTUSER.DAT
+  * Features   : [EVTX] [REG]
+
+T1078.003 - Valid Accounts: Local Accounts
+  * Event Logs : Security 4624, 4648 (Explicit Creds), 4776 (NTLM Auth)
+  * Host Files : SAM hive, User Profile folders, LNK files
+  * Features   : [EVTX] [REG] [FILE]
+
+T1566.001 - Phishing: Spearphishing Attachment
+  * Event Logs : Sysmon 11 (FileCreate), Sysmon 15 (FileCreateStreamHash - MOTW)
+  * Host Files : $MFT (Zone.Identifier ADS), Downloads folder, Browser History/Downloads
+  * Features   : [EVTX] [BRW] [NTFS] [FILE] [SIZE]
+
+T1566.002 - Phishing: Spearphishing Link
+  * Event Logs : Sysmon 1 (Browser -> Child Process), Sysmon 22 (DNSQuery)
+  * Host Files : Chrome/Edge History SQLite, Cache, LNK/JumpLists
+  * Features   : [EVTX] [BRW] [PF]
+
+T1189     - Drive-by Compromise
+  * Event Logs : Sysmon 1, Sysmon 3 (NetworkConnect), PowerShell 4104
+  * Host Files : Browser Cache/History, Temp directory artifacts, Prefetch
+  * Features   : [EVTX] [BRW] [PF] [FILE]
+
+T1091     - Replication Through Removable Media
+  * Event Logs : System 20001/20003 (USB), Security 4663, Sysmon 11
+  * Host Files : SYSTEM hive (USBSTOR), $MFT, LNK files referencing removable drives
+  * Features   : [EVTX] [REG] [NTFS]
+
+--------------------------------------------------------------------------------
+2. EXECUTION (TA0002) - 10 Techniques
+--------------------------------------------------------------------------------
+T1059.001 - Command and Scripting Interpreter: PowerShell
+  * Event Logs : PowerShell/Operational 4104 (Script Block), 4103, Security 4688, Sysmon 1
+  * Host Files : Prefetch (POWERSHELL.EXE), ConsoleHost_history.txt, Amcache
+  * Features   : [EVTX] [PF] [FILE]
+
+T1059.003 - Command and Scripting Interpreter: Windows Command Shell
+  * Event Logs : Security 4688 (Process Creation), Sysmon 1
+  * Host Files : Prefetch (CMD.EXE), $MFT (batch scripts .bat/.cmd), Shimcache
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1059.005 - Command and Scripting Interpreter: Visual Basic
+  * Event Logs : Security 4688, Sysmon 1 (cscript.exe / wscript.exe)
+  * Host Files : Prefetch (CSCRIPT.EXE, WSCRIPT.EXE), .vbs files in $MFT
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1059.007 - Command and Scripting Interpreter: JavaScript
+  * Event Logs : Security 4688, Sysmon 1 (wscript.exe / cscript.exe)
+  * Host Files : Prefetch (WSCRIPT.EXE), .js/.jse files in $MFT, Browser Temp
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1047     - Windows Management Instrumentation (WMI)
+  * Event Logs : WMI-Activity/Operational 5857-5861, Security 4688, Sysmon 1
+  * Host Files : Prefetch (WMIC.EXE, WMIPRVSE.EXE), WMI Repository (OBJECTS.DATA)
+  * Features   : [EVTX] [PF] [FILE]
+
+T1053.005 - Scheduled Task/Job: Scheduled Task
+  * Event Logs : Security 4698 (Task Created), 4702, TaskScheduler/Operational 106/200
+  * Host Files : Prefetch (SCHTASKS.EXE), C:\Windows\System32\Tasks XML files, SOFTWARE hive
+  * Features   : [EVTX] [PF] [REG] [NTFS] [FILE]
+
+T1204.001 - User Execution: Malicious Link
+  * Event Logs : Security 4688, Sysmon 1, Sysmon 22
+  * Host Files : Browser History, .url/.lnk files, RecentDocs registry key
+  * Features   : [EVTX] [BRW] [REG] [FILE]
+
+T1204.002 - User Execution: Malicious File
+  * Event Logs : Security 4688, Sysmon 1, Sysmon 11
+  * Host Files : Prefetch (executed binary), Amcache.hve, Shimcache, UserAssist (NTUSER.DAT)
+  * Features   : [EVTX] [PF] [REG] [NTFS] [FILE]
+
+T1569.002 - System Services: Service Execution
+  * Event Logs : System 7045 (Service Installed), 7036, Security 4697, Sysmon 1
+  * Host Files : Prefetch (SC.EXE, NET.EXE), SYSTEM hive (CurrentControlSet\Services)
+  * Features   : [EVTX] [PF] [REG]
+
+T1106     - Native API
+  * Event Logs : Sysmon 1, Sysmon 7 (ImageLoaded), Sysmon 10 (ProcessAccess)
+  * Host Files : Prefetch (compiled loader binary), Amcache.hve
+  * Features   : [EVTX] [PF] [REG]
+
+--------------------------------------------------------------------------------
+3. PERSISTENCE (TA0003) - 14 Techniques
+--------------------------------------------------------------------------------
+T1547.001 - Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder
+  * Event Logs : Security 4657 (Registry Value Modified), Sysmon 12/13, Sysmon 11
+  * Host Files : NTUSER.DAT & SOFTWARE hives (Run/RunOnce), Startup folder LNK/EXE
+  * Features   : [EVTX] [REG] [NTFS] [FILE]
+
+T1547.004 - Boot or Logon Autostart Execution: Winlogon Helper DLL
+  * Event Logs : Sysmon 12/13 (HKLM\...\Winlogon\Shell & Userinit), Security 4657
+  * Host Files : SOFTWARE hive (Microsoft\Windows NT\CurrentVersion\Winlogon)
+  * Features   : [EVTX] [REG]
+
+T1547.009 - Boot or Logon Autostart Execution: Shortcut Modification
+  * Event Logs : Sysmon 11 (FileCreate .lnk), Security 4663
+  * Host Files : Modified .lnk files (Desktop/Start Menu/Taskbar), $MFT timestamps
+  * Features   : [EVTX] [NTFS] [FILE]
+
+T1136.001 - Create Account: Local Account
+  * Event Logs : Security 4720 (User Created), 4722, 4724, 4732 (Added to Local Group)
+  * Host Files : SAM hive (new RID entry), Prefetch (NET.EXE, NET1.EXE)
+  * Features   : [EVTX] [PF] [REG]
+
+T1543.003 - Create or Modify System Process: Windows Service
+  * Event Logs : System 7045, 7040, Security 4697, Sysmon 12/13
+  * Host Files : SYSTEM hive (Services), Prefetch (SC.EXE)
+  * Features   : [EVTX] [PF] [REG]
+
+T1546.001 - Event Triggered Execution: Change Default File Association
+  * Event Logs : Sysmon 12/13 (HKCR / HKCU\Software\Classes), Security 4688 (assoc/ftype)
+  * Host Files : SOFTWARE hive, USRCLASS.DAT hive
+  * Features   : [EVTX] [REG]
+
+T1546.003 - Event Triggered Execution: WMI Event Subscription
+  * Event Logs : Sysmon 19/20/21 (WmiEventFilter/Consumer/Binding), WMI-Activity 5861
+  * Host Files : C:\Windows\System32\wbem\Repository\OBJECTS.DATA
+  * Features   : [EVTX] [FILE] [SIZE]
+
+T1546.008 - Event Triggered Execution: Accessibility Features (Sticky Keys)
+  * Event Logs : Sysmon 12/13 (IFEO sethc.exe / utilman.exe), Security 4657
+  * Host Files : SOFTWARE hive (Image File Execution Options), $MFT
+  * Features   : [EVTX] [REG] [NTFS]
+
+T1546.011 - Event Triggered Execution: Application Shimming
+  * Event Logs : Sysmon 1 (sdbinst.exe), Sysmon 11 (.sdb), Sysmon 13 (AppCompatFlags)
+  * Host Files : Prefetch (SDBINST.EXE), SOFTWARE hive (InstalledSDB), C:\Windows\AppPatch
+  * Features   : [EVTX] [PF] [REG] [FILE]
+
+T1546.012 - Event Triggered Execution: Image File Execution Options Injection
+  * Event Logs : Sysmon 12/13 (Debugger / GlobalFlag / SilentProcessExit)
+  * Host Files : SOFTWARE hive (Image File Execution Options)
+  * Features   : [EVTX] [REG]
+
+T1546.013 - Event Triggered Execution: PowerShell Profile
+  * Event Logs : Sysmon 11 (profile.ps1 created/modified), PowerShell 4104
+  * Host Files : $MFT (Microsoft.PowerShell_profile.ps1), total_files
+  * Features   : [EVTX] [NTFS] [FILE]
+
+T1098     - Account Manipulation
+  * Event Logs : Security 4738 (User Changed), 4732 (Group Membership Modified)
+  * Host Files : SAM hive, Prefetch (NET.EXE)
+  * Features   : [EVTX] [PF] [REG]
+
+T1137.001 - Office Application Startup: Office Template Macros
+  * Event Logs : Sysmon 11 (Normal.dotm modified), Sysmon 13 (Office Trust Center)
+  * Host Files : NTUSER.DAT (Office keys), AppData\Roaming\Microsoft\Templates
+  * Features   : [EVTX] [REG] [FILE]
+
+T1176     - Browser Extensions
+  * Event Logs : Sysmon 11 (Extension folder created), Sysmon 13 (Chrome/Edge Policies)
+  * Host Files : Browser Extensions folders, Preferences/Secure Preferences JSON, SOFTWARE hive
+  * Features   : [EVTX] [BRW] [REG] [FILE]
+
+--------------------------------------------------------------------------------
+4. PRIVILEGE ESCALATION (TA0004) - 8 Techniques
+--------------------------------------------------------------------------------
+T1548.002 - Abuse Elevation Control Mechanism: Bypass UAC
+  * Event Logs : Sysmon 1 (fodhelper.exe / eventvwr.exe / computerdefaults.exe), Sysmon 13
+  * Host Files : USRCLASS.DAT (ms-settings\Shell\Open\command), Prefetch (FODHELPER.EXE)
+  * Features   : [EVTX] [PF] [REG]
+
+T1134.001 - Access Token Manipulation: Token Impersonation/Theft
+  * Event Logs : Security 4672 (Special Privileges), 4688, Sysmon 10
+  * Host Files : Prefetch (tool binary), Security.evtx growth
+  * Features   : [EVTX] [PF]
+
+T1134.002 - Access Token Manipulation: Create Process with Token
+  * Event Logs : Security 4688 (Elevated Token), Sysmon 1
+  * Host Files : Prefetch, Amcache.hve
+  * Features   : [EVTX] [PF] [REG]
+
+T1134.004 - Access Token Manipulation: Parent PID Spoofing
+  * Event Logs : Sysmon 1 (Anomalous ParentImage vs Image), Security 4688
+  * Host Files : Prefetch, PowerShell 4104 logs
+  * Features   : [EVTX] [PF]
+
+T1055.001 - Process Injection: DLL Injection
+  * Event Logs : Sysmon 8 (CreateRemoteThread), Sysmon 1 (mavinject.exe), Sysmon 7
+  * Host Files : Prefetch (MAVINJECT.EXE), injected DLL in $MFT
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1055.012 - Process Injection: Process Hollowing
+  * Event Logs : Sysmon 8, Sysmon 10, Security 4688
+  * Host Files : Prefetch (hollowed host & loader), Amcache.hve
+  * Features   : [EVTX] [PF] [REG]
+
+T1574.001 - Hijack Execution Flow: DLL Search Order Hijacking
+  * Event Logs : Sysmon 7 (Unsigned DLL loaded from user-writable path), Sysmon 11
+  * Host Files : $MFT (rogue DLL placed beside legitimate EXE), Prefetch
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1574.009 - Hijack Execution Flow: Path Interception by Unquoted Path
+  * Event Logs : System 7045, Sysmon 11 (Program.exe in C:\), Sysmon 1
+  * Host Files : SYSTEM hive (unquoted ImagePath), $MFT
+  * Features   : [EVTX] [REG] [NTFS] [FILE]
+
+--------------------------------------------------------------------------------
+5. DEFENSE EVASION (TA0005) - 22 Techniques
+--------------------------------------------------------------------------------
+T1218.001 - System Binary Proxy Execution: Compiled HTML File
+  * Event Logs : Security 4688, Sysmon 1 (hh.exe)
+  * Host Files : Prefetch (HH.EXE), .chm file in $MFT
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1218.003 - System Binary Proxy Execution: CMSTP
+  * Event Logs : Security 4688, Sysmon 1 (cmstp.exe)
+  * Host Files : Prefetch (CMSTP.EXE), .inf file in $MFT
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1218.004 - System Binary Proxy Execution: InstallUtil
+  * Event Logs : Security 4688, Sysmon 1 (InstallUtil.exe)
+  * Host Files : Prefetch (INSTALLUTIL.EXE), .NET binary in Amcache.hve
+  * Features   : [EVTX] [PF] [REG]
+
+T1218.005 - System Binary Proxy Execution: Mshta
+  * Event Logs : Security 4688, Sysmon 1 (mshta.exe), Sysmon 3
+  * Host Files : Prefetch (MSHTA.EXE), .hta file in $MFT, Browser/IE Cache
+  * Features   : [EVTX] [PF] [BRW] [NTFS]
+
+T1218.007 - System Binary Proxy Execution: Msiexec
+  * Event Logs : Application 1033/11707 (MsiInstaller), Security 4688, Sysmon 1
+  * Host Files : Prefetch (MSIEXEC.EXE), C:\Windows\Installer cache, SOFTWARE hive
+  * Features   : [EVTX] [PF] [REG] [FILE]
+
+T1218.009 - System Binary Proxy Execution: Regsvcs/Regasm
+  * Event Logs : Security 4688, Sysmon 1 (RegSvcs.exe / RegAsm.exe)
+  * Host Files : Prefetch (REGSVCS.EXE, REGASM.EXE), Amcache.hve
+  * Features   : [EVTX] [PF] [REG]
+
+T1218.010 - System Binary Proxy Execution: Regsvr32
+  * Event Logs : Security 4688, Sysmon 1 (regsvr32.exe /s /n /u /i:), Sysmon 3
+  * Host Files : Prefetch (REGSVR32.EXE), .sct/.dll in $MFT
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1218.011 - System Binary Proxy Execution: Rundll32
+  * Event Logs : Security 4688, Sysmon 1 (rundll32.exe), Sysmon 7
+  * Host Files : Prefetch (RUNDLL32.EXE), target DLL in $MFT
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1036.003 - Masquerading: Rename System Utilities
+  * Event Logs : Security 4688, Sysmon 1 (OriginalFileName != Image), Sysmon 11
+  * Host Files : Prefetch (renamed .EXE), $MFT (copied binary), Amcache.hve
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1036.005 - Masquerading: Match Legitimate Name or Location
+  * Event Logs : Sysmon 1 (svchost.exe running from C:\Users\Temp), Sysmon 11
+  * Host Files : $MFT (anomalous path), Prefetch, Shimcache
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1027     - Obfuscated Files or Information
+  * Event Logs : PowerShell 4104 (Base64/XOR/Tick obfuscation), Security 4688
+  * Host Files : $MFT (encoded payloads), Prefetch (POWERSHELL.EXE, CERTUTIL.EXE)
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1140     - Deobfuscate/Decode Files or Information
+  * Event Logs : Security 4688, Sysmon 1 (certutil.exe -decode), Sysmon 11
+  * Host Files : Prefetch (CERTUTIL.EXE), decoded binary in $MFT
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1112     - Modify Registry
+  * Event Logs : Security 4657, Sysmon 12/13/14, Security 4688 (reg.exe add/delete)
+  * Host Files : Prefetch (REG.EXE), Registry Hives & .LOG1/.LOG2 transaction logs
+  * Features   : [EVTX] [PF] [REG]
+
+T1222.001 - File and Directory Permissions Modification: Windows Permissions
+  * Event Logs : Security 4670 (Permissions Changed), 4688 (icacls.exe / takeown.exe)
+  * Host Files : Prefetch (ICACLS.EXE, TAKEOWN.EXE), $MFT/$UsnJrnl ACL change entries
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1562.001 - Impair Defenses: Disable or Modify Tools
+  * Event Logs : Windows Defender/Operational 5001/5007/5010, PowerShell 4104
+  * Host Files : SOFTWARE hive (Windows Defender Exclusions/DisableAntiSpyware)
+  * Features   : [EVTX] [REG]
+
+T1562.004 - Impair Defenses: Disable or Modify System Firewall
+  * Event Logs : Windows Firewall With Advanced Security 2003/2004/2006, Security 4688
+  * Host Files : Prefetch (NETSH.EXE), SYSTEM hive (FirewallPolicy)
+  * Features   : [EVTX] [PF] [REG]
+
+T1564.001 - Hide Artifacts: Hidden Files and Directories
+  * Event Logs : Security 4688 (attrib.exe +h +s), Sysmon 1
+  * Host Files : Prefetch (ATTRIB.EXE), $MFT ($STANDARD_INFORMATION hidden flags)
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1564.004 - Hide Artifacts: NTFS File Attributes (Alternate Data Streams)
+  * Event Logs : Sysmon 15 (FileCreateStreamHash), PowerShell 4104
+  * Host Files : $MFT (named $DATA streams), $UsnJrnl
+  * Features   : [EVTX] [NTFS] [FILE]
+
+T1070.001 - Indicator Removal: Clear Windows Event Logs  [*** RUN IN ISOLATED BATCH ***]
+  * Event Logs : Security 1102 (Audit Log Cleared), System 104 (Log Cleared)
+  * Host Files : Prefetch (WEVTUTIL.EXE), sharp drop in EVTX file sizes
+  * Features   : [EVTX] [PF] [SIZE]
+
+T1070.004 - Indicator Removal: File Deletion
+  * Event Logs : Sysmon 23/26 (FileDelete), Security 4688 (del / sdelete)
+  * Host Files : $MFT (unallocated/deleted records), $UsnJrnl (FILE_DELETE), $Recycle.Bin
+  * Features   : [EVTX] [NTFS] [FILE]
+
+T1070.006 - Indicator Removal: Timestomping
+  * Event Logs : Sysmon 2 (FileCreationTimeChanged), PowerShell 4104
+  * Host Files : $MFT ($STANDARD_INFORMATION vs $FILE_NAME timestamp mismatch)
+  * Features   : [EVTX] [NTFS]
+
+T1197     - BITS Jobs
+  * Event Logs : Bits-Client/Operational 3/4/59/60, Security 4688 (bitsadmin.exe)
+  * Host Files : Prefetch (BITSADMIN.EXE), C:\ProgramData\Microsoft\Network\Downloader\qmgr.db
+  * Features   : [EVTX] [PF] [FILE]
+
+--------------------------------------------------------------------------------
+6. CREDENTIAL ACCESS (TA0006) - 11 Techniques
+--------------------------------------------------------------------------------
+T1003.001 - OS Credential Dumping: LSASS Memory
+  * Event Logs : Sysmon 10 (ProcessAccess to lsass.exe), Security 4688 (rundll32/procdump)
+  * Host Files : Prefetch (RUNDLL32.EXE, PROCDUMP.EXE), large .dmp file spikes total_size_mb
+  * Features   : [EVTX] [PF] [NTFS] [FILE] [SIZE]
+
+T1003.002 - OS Credential Dumping: Security Account Manager (SAM)
+  * Event Logs : Security 4688 (reg.exe save HKLM\SAM), Sysmon 1, Sysmon 11
+  * Host Files : Prefetch (REG.EXE), exported SAM/SYSTEM/SECURITY hive files (~20-60 MB)
+  * Features   : [EVTX] [PF] [REG] [FILE] [SIZE]
+
+T1003.003 - OS Credential Dumping: NTDS
+  * Event Logs : Security 4688 (ntdsutil.exe / vssadmin.exe), Application 325/326
+  * Host Files : Prefetch (NTDSUTIL.EXE, VSSADMIN.EXE), staged dump files
+  * Features   : [EVTX] [PF] [FILE] [SIZE]
+
+T1003.004 - OS Credential Dumping: LSA Secrets
+  * Event Logs : Security 4688 (reg save HKLM\SECURITY), Sysmon 1, Sysmon 11
+  * Host Files : Prefetch (REG.EXE), exported SECURITY hive file
+  * Features   : [EVTX] [PF] [REG] [FILE] [SIZE]
+
+T1003.005 - OS Credential Dumping: Cached Domain Credentials
+  * Event Logs : Security 4688, PowerShell 4104
+  * Host Files : SECURITY hive (Cache keys), Prefetch
+  * Features   : [EVTX] [REG] [PF]
+
+T1555.003 - Credentials from Password Stores: Credentials from Web Browsers
+  * Event Logs : Security 4688, PowerShell 4104, Sysmon 1
+  * Host Files : Chrome/Edge Login Data & Local State files, Firefox logins.json/key4.db
+  * Features   : [EVTX] [BRW] [FILE]
+
+T1555.004 - Credentials from Password Stores: Windows Credential Manager
+  * Event Logs : Security 4688 (cmdkey.exe /list, vaultcmd.exe), PowerShell 4104
+  * Host Files : Prefetch (CMDKEY.EXE, VAULTCMD.EXE), AppData\Local\Microsoft\Vault
+  * Features   : [EVTX] [PF] [FILE]
+
+T1552.001 - Unsecured Credentials: Credentials In Files
+  * Event Logs : Security 4688 (findstr.exe /si password), PowerShell 4104
+  * Host Files : Prefetch (FINDSTR.EXE), $MFT access timestamps
+  * Features   : [EVTX] [PF] [NTFS]
+
+T1552.002 - Unsecured Credentials: Credentials in Registry
+  * Event Logs : Security 4688 (reg.exe query HKLM /f password /t REG_SZ /s)
+  * Host Files : Prefetch (REG.EXE), Registry hive read activity
+  * Features   : [EVTX] [PF] [REG]
+
+T1552.004 - Unsecured Credentials: Private Keys
+  * Event Logs : Security 4688, PowerShell 4104 (searching *.pem, *.key, id_rsa)
+  * Host Files : $MFT file search artifacts, staged key copies
+  * Features   : [EVTX] [NTFS] [FILE]
+
+T1056.001 - Input Capture: Keylogging
+  * Event Logs : PowerShell 4104 (GetAsyncKeyState), Sysmon 11 (keylog output file)
+  * Host Files : $MFT (keylog.txt in Temp), Prefetch
+  * Features   : [EVTX] [NTFS] [FILE]
+
+--------------------------------------------------------------------------------
+7. DISCOVERY (TA0007) - 13 Techniques
+--------------------------------------------------------------------------------
+T1087.001 - Account Discovery: Local Account
+  * Event Logs : Security 4688 (net.exe user, wmic useraccount), PowerShell 4104
+  * Host Files : Prefetch (NET.EXE, NET1.EXE, WMIC.EXE)
+  * Features   : [EVTX] [PF]
+
+T1069.001 - Permission Groups Discovery: Local Groups
+  * Event Logs : Security 4688 (net.exe localgroup administrators)
+  * Host Files : Prefetch (NET.EXE, NET1.EXE)
+  * Features   : [EVTX] [PF]
+
+T1082     - System Information Discovery
+  * Event Logs : Security 4688 (systeminfo.exe, hostname.exe, ver)
+  * Host Files : Prefetch (SYSTEMINFO.EXE, HOSTNAME.EXE)
+  * Features   : [EVTX] [PF]
+
+T1083     - File and Directory Discovery
+  * Event Logs : Security 4688 (dir /s, tree, where), PowerShell 4104
+  * Host Files : Prefetch (WHERE.EXE, TREE.COM), redirected output text files in $MFT
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+T1033     - System Owner/User Discovery
+  * Event Logs : Security 4688 (whoami.exe /all, quser.exe, qwinsta.exe)
+  * Host Files : Prefetch (WHOAMI.EXE, QUSER.EXE, QWINSTA.EXE)
+  * Features   : [EVTX] [PF]
+
+T1057     - Process Discovery
+  * Event Logs : Security 4688 (tasklist.exe, qprocess.exe), PowerShell 4104
+  * Host Files : Prefetch (TASKLIST.EXE, QPROCESS.EXE)
+  * Features   : [EVTX] [PF]
+
+T1012     - Query Registry
+  * Event Logs : Security 4688 (reg.exe query)
+  * Host Files : Prefetch (REG.EXE)
+  * Features   : [EVTX] [PF] [REG]
+
+T1016     - System Network Configuration Discovery
+  * Event Logs : Security 4688 (ipconfig.exe, arp.exe, route.exe, nbtstat.exe)
+  * Host Files : Prefetch (IPCONFIG.EXE, ARP.EXE, ROUTE.EXE, NBTSTAT.EXE)
+  * Features   : [EVTX] [PF]
+
+T1049     - System Network Connections Discovery
+  * Event Logs : Security 4688 (netstat.exe -ano, net.exe use, net.exe session)
+  * Host Files : Prefetch (NETSTAT.EXE, NET.EXE)
+  * Features   : [EVTX] [PF]
+
+T1007     - System Service Discovery
+  * Event Logs : Security 4688 (sc.exe query, net.exe start, tasklist /svc)
+  * Host Files : Prefetch (SC.EXE, NET.EXE, TASKLIST.EXE)
+  * Features   : [EVTX] [PF]
+
+T1518.001 - Software Discovery: Security Software Discovery
+  * Event Logs : Security 4688 (wmic /namespace:\\root\SecurityCenter2), PowerShell 4104
+  * Host Files : Prefetch (WMIC.EXE, TASKLIST.EXE)
+  * Features   : [EVTX] [PF]
+
+T1217     - Browser Information Discovery
+  * Event Logs : PowerShell 4104, Security 4688 (reading Chrome/Edge Bookmarks & History)
+  * Host Files : Chrome/Edge Bookmarks, History, Web Data access; staged copies
+  * Features   : [EVTX] [BRW] [FILE]
+
+T1135     - Network Share Discovery
+  * Event Logs : Security 4688 (net.exe share, net.exe view)
+  * Host Files : Prefetch (NET.EXE, NET1.EXE)
+  * Features   : [EVTX] [PF]
+
+--------------------------------------------------------------------------------
+8. LATERAL MOVEMENT (TA0008) - 4 Techniques
+--------------------------------------------------------------------------------
+T1021.001 - Remote Services: Remote Desktop Protocol (RDP)
+  * Event Logs : TerminalServices-RemoteConnectionManager 1149, Security 4624 (Type 10)
+  * Host Files : SYSTEM hive (fDenyTSConnections), NTUSER.DAT (Terminal Server Client), Prefetch (MSTSC.EXE)
+  * Features   : [EVTX] [PF] [REG]
+
+T1021.002 - Remote Services: SMB/Windows Admin Shares
+  * Event Logs : Security 5140 (Network Share Accessed), 5145, 4688 (net.exe use \\host\C$)
+  * Host Files : Prefetch (NET.EXE), NTUSER.DAT (MountPoints2)
+  * Features   : [EVTX] [PF] [REG]
+
+T1021.006 - Remote Services: Windows Remote Management (WinRM)
+  * Event Logs : WinRM/Operational 6/91/169, PowerShell 4104, Security 4624 (Type 3)
+  * Host Files : Prefetch (WSMPROVHOST.EXE, WINRS.EXE), SYSTEM hive (WinRM service)
+  * Features   : [EVTX] [PF] [REG]
+
+T1570     - Lateral Tool Transfer
+  * Event Logs : Security 4688 (xcopy/robocopy/copy to \\share), Sysmon 11
+  * Host Files : Prefetch (ROBOCOPY.EXE, XCOPY.EXE), $MFT file transfers
+  * Features   : [EVTX] [PF] [NTFS] [FILE]
+
+--------------------------------------------------------------------------------
+9. COLLECTION (TA0009) - 7 Techniques
+--------------------------------------------------------------------------------
+T1005     - Data from Local System
+  * Event Logs : PowerShell 4104, Security 4688, Sysmon 11
+  * Host Files : $MFT, staged copies of sensitive docs (.docx/.pdf/.txt), total_files
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1119     - Automated Collection
+  * Event Logs : PowerShell 4104 (Get-ChildItem recursive copy), Security 4688
+  * Host Files : Burst of new files in C:\Windows\Temp or %TEMP%, $UsnJrnl, total_files
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1115     - Clipboard Data
+  * Event Logs : PowerShell 4104 (Get-Clipboard), Security 4688 (clip.exe)
+  * Host Files : Prefetch (CLIP.EXE), clipboard dump file in %TEMP%
+  * Features   : [EVTX] [PF] [FILE]
+
+T1560.001 - Archive Collected Data: Archive via Utility
+  * Event Logs : Security 4688 (tar.exe / makecab.exe / 7z.exe), PowerShell 4104 (Compress-Archive)
+  * Host Files : Prefetch (TAR.EXE, MAKECAB.EXE), large .zip/.cab archives in $MFT
+  * Features   : [EVTX] [PF] [NTFS] [FILE] [SIZE]
+
+T1074.001 - Data Staged: Local Data Staging
+  * Event Logs : Sysmon 11, PowerShell 4104, Security 4688
+  * Host Files : New staging directories in %TEMP% / C:\ProgramData, $MFT, total_size_mb
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1113     - Screen Capture
+  * Event Logs : PowerShell 4104 (System.Drawing.Graphics CopyFromScreen), Sysmon 11
+  * Host Files : .png/.bmp/.jpg screenshot files in %TEMP%, $MFT, total_size_mb
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1025     - Data from Removable Media
+  * Event Logs : PowerShell 4104 (DriveType -eq 2), Sysmon 11
+  * Host Files : SYSTEM hive (USBSTOR), $MFT staged files
+  * Features   : [EVTX] [REG] [NTFS] [FILE]
+
+--------------------------------------------------------------------------------
+10. COMMAND AND CONTROL (TA0011) - 6 Techniques
+--------------------------------------------------------------------------------
+T1071.001 - Application Layer Protocol: Web Protocols
+  * Event Logs : Sysmon 3 (NetworkConnect 80/443), PowerShell 4104 (Invoke-WebRequest)
+  * Host Files : Prefetch (CURL.EXE), SRUM (SRUDB.dat network bytes), Browser/WinINET cache
+  * Features   : [EVTX] [PF] [BRW]
+
+T1071.004 - Application Layer Protocol: DNS
+  * Event Logs : Sysmon 22 (DNSQuery), Security 4688 (nslookup.exe), PowerShell 4104
+  * Host Files : Prefetch (NSLOOKUP.EXE), DNS client logs
+  * Features   : [EVTX] [PF]
+
+T1105     - Ingress Tool Transfer
+  * Event Logs : Sysmon 3, Sysmon 11, Security 4688 (certutil -urlcache / curl / bitsadmin)
+  * Host Files : Prefetch (CERTUTIL.EXE, CURL.EXE, BITSADMIN.EXE), downloaded tools in $MFT
+  * Features   : [EVTX] [PF] [NTFS] [FILE] [SIZE]
+
+T1095     - Non-Application Layer Protocol
+  * Event Logs : Sysmon 3 (Raw TCP/UDP/ICMP sockets), PowerShell 4104 (TcpClient)
+  * Host Files : SRUM (SRUDB.dat), Prefetch (PING.EXE)
+  * Features   : [EVTX] [PF]
+
+T1571     - Non-Standard Port
+  * Event Logs : Sysmon 3 (HTTP/TCP on non-standard port e.g. 8081/4444), PowerShell 4104
+  * Host Files : SRUM (SRUDB.dat), Firewall logs
+  * Features   : [EVTX]
+
+T1219     - Remote Access Software
+  * Event Logs : Sysmon 1, Sysmon 3, System 7045 (Remote admin tool service)
+  * Host Files : Prefetch, Amcache.hve, ProgramData/AppData logs
+  * Features   : [EVTX] [PF] [REG] [FILE]
+
+--------------------------------------------------------------------------------
+11. EXFILTRATION (TA0010) - 5 Techniques
+--------------------------------------------------------------------------------
+T1048.003 - Exfiltration Over Alternative Protocol: Unencrypted Non-C2 Protocol
+  * Event Logs : Sysmon 3, Sysmon 22, PowerShell 4104 (HTTP POST / DNS / FTP upload)
+  * Host Files : Prefetch (FTP.EXE, CURL.EXE), SRUM (BytesSent spike), staged files
+  * Features   : [EVTX] [PF] [FILE] [SIZE]
+
+T1041     - Exfiltration Over C2 Channel
+  * Event Logs : Sysmon 3, PowerShell 4104 (Invoke-RestMethod POST)
+  * Host Files : SRUM (SRUDB.dat BytesSent), staged archive files in $MFT
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1020     - Automated Exfiltration
+  * Event Logs : PowerShell 4104, TaskScheduler 106, Sysmon 3
+  * Host Files : Scheduled task XML, staged staging folder, SRUM
+  * Features   : [EVTX] [FILE] [SIZE]
+
+T1030     - Data Transfer Size Limits
+  * Event Logs : PowerShell 4104 (splitting file into fixed chunks), Sysmon 11
+  * Host Files : Multiple split chunk files in $MFT (spikes total_files & total_size_mb)
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1567     - Exfiltration Over Web Service
+  * Event Logs : Sysmon 3, Sysmon 22, PowerShell 4104
+  * Host Files : Prefetch (CURL.EXE), Browser History/Uploads, SRUM
+  * Features   : [EVTX] [PF] [BRW]
+
+--------------------------------------------------------------------------------
+12. IMPACT (TA0040) - 5 Techniques
+--------------------------------------------------------------------------------
+T1490     - Inhibit System Recovery
+  * Event Logs : Security 4688 (vssadmin delete shadows, wbadmin, bcdedit), Application 524
+  * Host Files : Prefetch (VSSADMIN.EXE, WBADMIN.EXE, BCDEDIT.EXE, WMIC.EXE)
+  * Features   : [EVTX] [PF]
+
+T1485     - Data Destruction
+  * Event Logs : Security 4688 (cipher /w, sdelete), Sysmon 23/26
+  * Host Files : Prefetch (CIPHER.EXE), $MFT & $UsnJrnl mass overwrite/delete bursts
+  * Features   : [EVTX] [PF] [NTFS] [FILE] [SIZE]
+
+T1486     - Data Encrypted for Impact (Ransomware Simulation - SAFE TEST FOLDER ONLY)
+  * Event Logs : PowerShell 4104, Sysmon 11 (mass .encrypted files + ransom note)
+  * Host Files : $MFT & $UsnJrnl high-volume rename/create burst, total_files, total_size_mb
+  * Features   : [EVTX] [NTFS] [FILE] [SIZE]
+
+T1489     - Service Stop
+  * Event Logs : System 7036 (Service Stopped), Security 4688 (net stop / sc stop / taskkill)
+  * Host Files : Prefetch (NET.EXE, SC.EXE, TASKKILL.EXE)
+  * Features   : [EVTX] [PF]
+
+T1529     - System Shutdown/Reboot  [*** DO NOT RUN BEFORE KAPE FINISHES ***]
+  * Event Logs : System 1074 (Shutdown initiated), Security 4688 (shutdown.exe)
+  * Host Files : Prefetch (SHUTDOWN.EXE)
+  * Features   : [EVTX] [PF]
+
+================================================================================
+SECTION 3: HOST FORENSICS ARTIFACTS & 7-FEATURE ML MAPPING (KAPE !SANS_Triage)
+================================================================================
+
+--- PART A: YOUR CURRENT 7 HOST FORENSICS FEATURES (CORRECTED MAPPING) ---
+
+1. evtx_count
+   * KAPE Source : C\Windows\System32\winevt\Logs\*.evtx
+   * What Shifts : New operational log channels activating (WinRM, Bits-Client,
+                   TaskScheduler, WMI-Activity, Defender, Firewall) OR log clearing.
+   * Key MITRE   : T1059.001, T1021.006, T1197, T1053.005, T1562.001, T1070.001
+
+2. prefetch_count
+   * KAPE Source : C\Windows\Prefetch\*.pf
+   * What Shifts : Every UNIQUE Windows executable launched creates a new .pf file.
+                   Attackers trigger rare LOLBins/Admin binaries absent in benign runs:
+                   RUNDLL32, REGSVR32, MSHTA, CERTUTIL, BITSADMIN, FODHELPER,
+                   MAVINJECT, SCHTASKS, VSSADMIN, BCDEDIT, WBADMIN, NET, NET1,
+                   SC, REG, WMIC, WHOAMI, SYSTEMINFO, IPCONFIG, ARP, NETSTAT,
+                   CMDKEY, FINDSTR, ICACLS, TAKEOWN, ATTRIB, NSLOOKUP, CURL, TAR.
+   * Key MITRE   : T1218.*, T1548.002, T1055.001, T1082, T1087.001, T1490, T1140
+
+3. registry_count
+   * KAPE Source : C\Windows\System32\config\ (SAM, SYSTEM, SOFTWARE, SECURITY +
+                   .LOG1/.LOG2 transaction files), NTUSER.DAT, USRCLASS.DAT, Amcache.hve
+   * What Shifts : Persistence writes, new user/service creation, UAC hijacks,
+                   Defender/Firewall tampering, and exported hive dumps (reg save).
+   * Key MITRE   : T1547.001, T1547.004, T1543.003, T1136.001, T1546.008, T1546.012,
+                   T1548.002, T1112, T1003.002, T1562.001, T1562.004, T1021.001
+
+4. browser_count
+   * KAPE Source : C\Users\<User>\AppData\Local\Microsoft\Edge\User Data\Default\*
+                   C\Users\<User>\AppData\Local\Google\Chrome\User Data\Default\*
+                   (History, Login Data, Bookmarks, Web Data, Cookies, Extensions)
+   * What Shifts : Credential theft from browser DBs, bookmark/history harvesting,
+                   malicious extensions, phishing download caches, MSHTA/WinINET cache.
+   * Key MITRE   : T1555.003, T1217, T1176, T1566.001, T1566.002, T1189, T1567
+
+5. ntfs_metadata_count
+   * KAPE Source : C\$MFT, C\$LogFile, C\$Extend\$J ($UsnJrnl), C\$Boot
+   * What Shifts : File staging, hidden ADS streams, timestomping, masqueraded
+                   binaries, mass file collection/encryption/deletion journal bursts.
+   * Key MITRE   : T1564.004, T1070.006, T1070.004, T1036.003, T1119, T1485, T1486
+
+6. total_files
+   * KAPE Source : Total file count across entire KAPE_Out\C triage directory
+   * What Shifts : New Prefetch files, Scheduled Task XMLs, LNK shortcuts, staged
+                   collection files, chunked exfil files, exported hives, temp payloads.
+   * Key MITRE   : T1119, T1074.001, T1030, T1053.005, T1003.002, T1486, T1105
+
+7. total_size_mb
+   * KAPE Source : Total disk size (MB) of KAPE_Out\C triage directory
+   * What Shifts : Large LSASS memory dumps (.dmp), exported SAM/SYSTEM hives,
+                   compressed staging archives (.zip/.cab), screenshots, heavy EVTX growth,
+                   or sharp DROP in size after log clearing (T1070.001).
+   * Key MITRE   : T1003.001, T1003.002, T1560.001, T1074.001, T1113, T1486, T1070.001
+
+--- PART B: RECOMMENDED EXTRA HOST FEATURES FOR XGBOOST (OPTIONAL UPGRADE) ---
+If you want your Host ML model to jump from basic file-count detection to high
+precision on unseen endpoints, consider adding these 8 features to
+build_host_features.py (all already collected inside KAPE !SANS_Triage):
+
+  8. lolbin_prefetch_count     - Count of .pf files matching known LOLBins
+                                 (RUNDLL32, REGSVR32, MSHTA, CERTUTIL, FODHELPER,
+                                 VSSADMIN, BCDEDIT, MAVINJECT, BITSADMIN, WMIC)
+  9. evtx_total_size_mb        - Total size of *.evtx files (catches log spikes & T1070.001)
+ 10. security_evtx_size_mb     - Size of Security.evtx specifically
+ 11. powershell_evtx_size_mb   - Size of Microsoft-Windows-PowerShell%4Operational.evtx
+ 12. scheduled_tasks_count     - Number of XML files in Windows\System32\Tasks
+ 13. lnk_jumplist_count        - Number of .lnk & JumpList files in AppData\...\Recent
+ 14. srum_size_mb              - Size of C\Windows\System32\sru\SRUDB.dat
+ 15. amcache_size_mb           - Size of C\Windows\AppCompat\Programs\Amcache.hve
+
+================================================================================
+SECTION 4: READY-TO-RUN ATOMIC RED TEAM + KAPE BATCHES (5 DIVERSE SAMPLES)
+================================================================================
+Instructions:
+  * Run inside VM Administrator PowerShell (with Defender Real-Time Off).
+  * Always avoid GUI-blocking tests like T1059.001-4 (Notepad SendKeys hang).
+  * Each batch creates a separate KAPE folder on Z:\ so your Host ML model
+    gets 5 distinct malicious training rows instead of 1 giant row.
+
+--- SETUP (RUN ONCE PER POWERSHELL SESSION) ---
+Import-Module powershell-yaml -Force
+Import-Module "C:\AtomicRedTeam\Invoke-AtomicRedTeam.psd1" -Force
+$PSDefaultParameterValues = @{"Invoke-AtomicTest:PathToAtomicsFolder"="C:\AtomicRedTeam\atomics"}
+
+--- BATCH 1: EXECUTION + LOLBINS + PRIVILEGE ESCALATION (Malicious_1_Exec_LOLBins) ---
+Invoke-AtomicTest T1059.001 -TestNumbers 3,12,17
+Invoke-AtomicTest T1059.003 -TestNumbers 1,3,4
+Invoke-AtomicTest T1059.005 -TestNumbers 1
+Invoke-AtomicTest T1047     -TestNumbers 1,2
+Invoke-AtomicTest T1218.005 -TestNumbers 1
+Invoke-AtomicTest T1218.010 -TestNumbers 1
+Invoke-AtomicTest T1218.011 -TestNumbers 1,2
+Invoke-AtomicTest T1548.002 -TestNumbers 1,2
+Invoke-AtomicTest T1036.003 -TestNumbers 1
+Invoke-AtomicTest T1140     -TestNumbers 1
+Z:\KAPE\kape.exe --tsource C: --tdest Z:\Malicious_1_Exec_LOLBins\KAPE_Out --target !SANS_Triage
+"T1059.001","T1059.003","T1059.005","T1047","T1218.005","T1218.010","T1218.011","T1548.002","T1036.003","T1140" | ForEach-Object { Invoke-AtomicTest $_ -Cleanup }
+
+--- BATCH 2: PERSISTENCE + DEFENSE EVASION REGISTRY/NTFS (Malicious_2_Persist_Evasion) ---
+Invoke-AtomicTest T1547.001 -TestNumbers 1,2,3
+Invoke-AtomicTest T1053.005 -TestNumbers 1,2
+Invoke-AtomicTest T1136.001 -TestNumbers 1,2
+Invoke-AtomicTest T1543.003 -TestNumbers 1
+Invoke-AtomicTest T1546.012 -TestNumbers 1
+Invoke-AtomicTest T1546.013 -TestNumbers 1
+Invoke-AtomicTest T1112     -TestNumbers 1,2
+Invoke-AtomicTest T1564.001 -TestNumbers 1,2
+Invoke-AtomicTest T1564.004 -TestNumbers 1,2
+Invoke-AtomicTest T1222.001 -TestNumbers 1
+Invoke-AtomicTest T1562.004 -TestNumbers 1
+Invoke-AtomicTest T1197     -TestNumbers 1
+Z:\KAPE\kape.exe --tsource C: --tdest Z:\Malicious_2_Persist_Evasion\KAPE_Out --target !SANS_Triage
+"T1547.001","T1053.005","T1136.001","T1543.003","T1546.012","T1546.013","T1112","T1564.001","T1564.004","T1222.001","T1562.004","T1197" | ForEach-Object { Invoke-AtomicTest $_ -Cleanup }
+
+--- BATCH 3: CREDENTIAL ACCESS + BROWSER + DISCOVERY (Malicious_3_Creds_Discovery) ---
+Invoke-AtomicTest T1003.001 -TestNumbers 2
+Invoke-AtomicTest T1003.002 -TestNumbers 1,2
+Invoke-AtomicTest T1555.003 -TestNumbers 1,2
+Invoke-AtomicTest T1555.004 -TestNumbers 1
+Invoke-AtomicTest T1552.001 -TestNumbers 1
+Invoke-AtomicTest T1552.002 -TestNumbers 1
+Invoke-AtomicTest T1217     -TestNumbers 1,2
+Invoke-AtomicTest T1087.001 -TestNumbers 1,2
+Invoke-AtomicTest T1069.001 -TestNumbers 1
+Invoke-AtomicTest T1082     -TestNumbers 1,2
+Invoke-AtomicTest T1033     -TestNumbers 1
+Invoke-AtomicTest T1057     -TestNumbers 1
+Invoke-AtomicTest T1016     -TestNumbers 1
+Invoke-AtomicTest T1049     -TestNumbers 1
+Invoke-AtomicTest T1007     -TestNumbers 1
+Z:\KAPE\kape.exe --tsource C: --tdest Z:\Malicious_3_Creds_Discovery\KAPE_Out --target !SANS_Triage
+"T1003.001","T1003.002","T1555.003","T1555.004","T1552.001","T1552.002","T1217","T1087.001","T1069.001","T1082","T1033","T1057","T1016","T1049","T1007" | ForEach-Object { Invoke-AtomicTest $_ -Cleanup }
+
+--- BATCH 4: LATERAL MOVEMENT + COLLECTION + STAGING (Malicious_4_Lat_Collect) ---
+Invoke-AtomicTest T1021.001 -TestNumbers 1
+Invoke-AtomicTest T1021.002 -TestNumbers 1
+Invoke-AtomicTest T1021.006 -TestNumbers 1
+Invoke-AtomicTest T1005     -TestNumbers 1
+Invoke-AtomicTest T1119     -TestNumbers 1,2
+Invoke-AtomicTest T1115     -TestNumbers 1
+Invoke-AtomicTest T1560.001 -TestNumbers 1,3
+Invoke-AtomicTest T1074.001 -TestNumbers 1
+Invoke-AtomicTest T1113     -TestNumbers 1
+Z:\KAPE\kape.exe --tsource C: --tdest Z:\Malicious_4_Lat_Collect\KAPE_Out --target !SANS_Triage
+"T1021.001","T1021.002","T1021.006","T1005","T1119","T1115","T1560.001","T1074.001","T1113" | ForEach-Object { Invoke-AtomicTest $_ -Cleanup }
+
+--- BATCH 5: C2 + EXFILTRATION + IMPACT (Malicious_5_C2_Exfil_Impact) ---
+Invoke-AtomicTest T1071.001 -TestNumbers 1
+Invoke-AtomicTest T1071.004 -TestNumbers 1
+Invoke-AtomicTest T1105     -TestNumbers 1,2
+Invoke-AtomicTest T1048.003 -TestNumbers 1
+Invoke-AtomicTest T1041     -TestNumbers 1
+Invoke-AtomicTest T1030     -TestNumbers 1
+Invoke-AtomicTest T1490     -TestNumbers 1,2
+Invoke-AtomicTest T1485     -TestNumbers 1
+Invoke-AtomicTest T1489     -TestNumbers 1
+Z:\KAPE\kape.exe --tsource C: --tdest Z:\Malicious_5_C2_Exfil_Impact\KAPE_Out --target !SANS_Triage
+"T1071.001","T1071.004","T1105","T1048.003","T1041","T1030","T1490","T1485","T1489" | ForEach-Object { Invoke-AtomicTest $_ -Cleanup }
+
+--- BATCH 6 (OPTIONAL - RUN LAST ONLY): INDICATOR REMOVAL / LOG CLEARING ---
+# WARNING: T1070.001 clears Security/System EVTX logs! Only run AFTER Batches 1-5.
+Invoke-AtomicTest T1070.001 -TestNumbers 1,2
+Invoke-AtomicTest T1070.004 -TestNumbers 1
+Invoke-AtomicTest T1070.006 -TestNumbers 1
+Z:\KAPE\kape.exe --tsource C: --tdest Z:\Malicious_6_IndicatorRemoval\KAPE_Out --target !SANS_Triage
+"T1070.001","T1070.004","T1070.006" | ForEach-Object { Invoke-AtomicTest $_ -Cleanup }
+
+================================================================================
+END OF FILE - MITRE_ATTACK_HOST_EVENTLOG_FULL.txt
+================================================================================

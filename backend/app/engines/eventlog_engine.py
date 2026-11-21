@@ -27,6 +27,7 @@ class EventLogAnomalyEngine:
         self.model: xgb.XGBClassifier | None = None
         self.features: list[str] = []
         self.stats: dict[str, dict[str, float]] = {}
+        self.feature_mode = "count"
         self._load()
 
     def _load(self) -> None:
@@ -36,16 +37,34 @@ class EventLogAnomalyEngine:
         self.model.load_model(self.model_path)
         self.features = list(self.model.get_booster().feature_names or [])
 
+        self.feature_mode = "count"
         if self.stats_path.exists():
             payload = json.loads(self.stats_path.read_text(encoding="utf-8"))
             self.stats = payload.get("stats", {})
+            self.feature_mode = payload.get("feature_mode", "count")
+
+    def _feature_row(self, features: dict[str, float | int]) -> pd.DataFrame:
+        """Build the model row, converting raw counts to proportions if needed.
+
+        The model is trained on each family's share of all events, not on raw
+        counts. Raw counts are not comparable across hosts or capture lengths
+        (a busy benign host can produce more events than a short attack run).
+        """
+        values = {name: float(features.get(name, 0) or 0) for name in self.features}
+        if self.feature_mode == "proportion":
+            total = float(features.get("total_events", 0) or 0)
+            if total <= 0:
+                total = sum(values.values())
+            if total > 0:
+                values = {name: value / total for name, value in values.items()}
+        return pd.DataFrame([values], columns=self.features).fillna(0)
 
     def score(self, features: dict[str, float | int]) -> dict[str, Any]:
         """Score a feature vector and return probability + verdict."""
         if self.model is None:
             raise RuntimeError("Event log model not loaded")
 
-        row = pd.DataFrame([features], columns=self.features).fillna(0)
+        row = self._feature_row(features)
 
         probability = float(self.model.predict_proba(row)[0][1]) if len(self.features) else 0.0
         risk_score = round(probability * 100.0, 2)

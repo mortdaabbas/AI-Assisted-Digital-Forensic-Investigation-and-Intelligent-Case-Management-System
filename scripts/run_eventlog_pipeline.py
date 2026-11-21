@@ -35,7 +35,7 @@ def run_eventlog_pipeline(case: str) -> dict:
     family_totals = payload.get("family_totals", {})
 
     engine = EventLogAnomalyEngine()
-    result = engine.score(family_totals)
+    result = engine.score({**family_totals, "total_events": payload.get("total_events", 0)})
 
     # Build per-category detail for the report
     category_detail = {}

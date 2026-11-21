@@ -6,57 +6,123 @@
     "browser_count",
     "ntfs_metadata_count",
     "total_files",
-    "total_size_mb"
+    "total_size_mb",
+    "lolbin_prefetch_count",
+    "evtx_total_size_mb",
+    "security_evtx_size_mb",
+    "powershell_evtx_size_mb",
+    "scheduled_tasks_count",
+    "lnk_jumplist_count",
+    "srum_size_mb",
+    "amcache_size_mb"
   ],
+  "feature_mode": "count",
+  "rows": 15,
   "stats": {
     "evtx_count": {
-      "p01": 7.630000000000001,
-      "median": 798.5,
-      "p99": 6176.95,
+      "p01": 15.260000000000002,
+      "median": 139.0,
+      "p99": 6140.9,
       "min": 0.0,
       "max": 6213.0
     },
     "prefetch_count": {
       "p01": 0.0,
-      "median": 1612.5,
-      "p99": 17692.719999999998,
+      "median": 296.0,
+      "p99": 16908.439999999995,
       "min": 0.0,
       "max": 18477.0
     },
     "registry_count": {
-      "p01": 2.7300000000000004,
-      "median": 6992.0,
-      "p99": 35335.67,
+      "p01": 4.0600000000000005,
+      "median": 30.0,
+      "p99": 34060.33999999999,
       "min": 0.0,
       "max": 36611.0
     },
     "browser_count": {
-      "p01": 0.7000000000000001,
-      "median": 325.5,
-      "p99": 6103.589999999998,
+      "p01": 1.4000000000000001,
+      "median": 13.0,
+      "p99": 5798.179999999998,
       "min": 0.0,
       "max": 6409.0
     },
     "ntfs_metadata_count": {
       "p01": 5.0,
-      "median": 8.0,
-      "p99": 19.65,
+      "median": 6.0,
+      "p99": 19.299999999999997,
       "min": 5.0,
       "max": 20.0
     },
     "total_files": {
-      "p01": 62.61000000000001,
-      "median": 1353130.0,
-      "p99": 10388878.54,
+      "p01": 120.22000000000001,
+      "median": 1308.0,
+      "p99": 10107837.079999998,
       "min": 5.0,
       "max": 10669920.0
     },
     "total_size_mb": {
-      "p01": 44.33860000000001,
-      "median": 65188.990000000005,
-      "p99": 673647.5264999999,
+      "p01": 83.0472,
+      "median": 1111.67,
+      "p99": 653727.4829999998,
       "min": 5.63,
       "max": 693567.57
+    },
+    "lolbin_prefetch_count": {
+      "p01": 0.0,
+      "median": 8.0,
+      "p99": 359.9199999999999,
+      "min": 0.0,
+      "max": 384.0
+    },
+    "evtx_total_size_mb": {
+      "p01": 2.3870000000000005,
+      "median": 118.66,
+      "p99": 798.3859999999997,
+      "min": 0.0,
+      "max": 871.2
+    },
+    "security_evtx_size_mb": {
+      "p01": 0.14980000000000002,
+      "median": 20.0,
+      "p99": 153.0571999999999,
+      "min": 0.0,
+      "max": 170.42
+    },
+    "powershell_evtx_size_mb": {
+      "p01": 0.0,
+      "median": 10.07,
+      "p99": 28.509999999999998,
+      "min": 0.0,
+      "max": 29.07
+    },
+    "scheduled_tasks_count": {
+      "p01": 0.0,
+      "median": 256.0,
+      "p99": 290.09999999999997,
+      "min": 0.0,
+      "max": 295.0
+    },
+    "lnk_jumplist_count": {
+      "p01": 6.720000000000001,
+      "median": 52.0,
+      "p99": 2852.539999999999,
+      "min": 0.0,
+      "max": 3033.0
+    },
+    "srum_size_mb": {
+      "p01": 0.0,
+      "median": 4.44,
+      "p99": 85.35979999999999,
+      "min": 0.0,
+      "max": 89.62
+    },
+    "amcache_size_mb": {
+      "p01": 0.0,
+      "median": 2.25,
+      "p99": 19.959999999999994,
+      "min": 0.0,
+      "max": 21.5
     }
   }
 }

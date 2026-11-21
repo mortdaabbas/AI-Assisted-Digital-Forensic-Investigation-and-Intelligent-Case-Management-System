@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-11-13T11:21:14Z",
+  "generated_at_utc": "2026-11-21T08:59:13Z",
   "generator": "scripts/export_training_datasets.py",
   "raw_source_root": "E:\\AI-dataset",
   "output_directory": "E:\\AI-test\\data\\results",
@@ -469,6 +469,108 @@
       "non_numeric_columns": [
         "meta.missing_families"
       ]
+    },
+    {
+      "dataset": "eventlog_training_data",
+      "filename": "eventlog_training_data.csv.gz",
+      "size_bytes": 4619,
+      "source_path": "E:\\AI-test\\backend\\app\\models\\eventlog_training_data.csv",
+      "export_timestamp_utc": "2026-11-21T08:59:13Z",
+      "row_count": 496,
+      "label_counts": {
+        "0": 150,
+        "1": 346
+      },
+      "columns": [
+        "host",
+        "window_start",
+        "auth",
+        "process",
+        "account",
+        "persistence",
+        "scripting",
+        "lateral",
+        "antiforensics",
+        "label",
+        "total_events",
+        "source"
+      ],
+      "empty_cells": {
+        "total": 2,
+        "per_column": {
+          "host": 0,
+          "window_start": 2,
+          "auth": 0,
+          "process": 0,
+          "account": 0,
+          "persistence": 0,
+          "scripting": 0,
+          "lateral": 0,
+          "antiforensics": 0,
+          "label": 0,
+          "total_events": 0,
+          "source": 0
+        }
+      },
+      "sha256": "51eadf1233ae8075e5fcdc41b94290f4b35384b4054a39f5766b92a98a825cb1",
+      "label_normalization": "labels are already 0/1; nothing was remapped",
+      "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, plus the 8 Atomic Red Team captures. Labels: 1 = window/capture has a MITRE-tagged event, 0 = no tag. Stored as raw family counts + total_events; the trainer converts them to proportions (feature_mode=proportion)."
+    },
+    {
+      "dataset": "host_training_data",
+      "filename": "host_training_data.csv.gz",
+      "size_bytes": 766,
+      "source_path": "E:\\AI-test\\backend\\app\\models\\host_training_data.csv",
+      "export_timestamp_utc": "2026-11-21T08:59:13Z",
+      "row_count": 15,
+      "label_counts": {
+        "0": 3,
+        "1": 12
+      },
+      "columns": [
+        "host",
+        "label",
+        "evtx_count",
+        "prefetch_count",
+        "registry_count",
+        "browser_count",
+        "ntfs_metadata_count",
+        "total_files",
+        "total_size_mb",
+        "lolbin_prefetch_count",
+        "evtx_total_size_mb",
+        "security_evtx_size_mb",
+        "powershell_evtx_size_mb",
+        "scheduled_tasks_count",
+        "lnk_jumplist_count",
+        "srum_size_mb",
+        "amcache_size_mb"
+      ],
+      "empty_cells": {
+        "total": 0,
+        "per_column": {
+          "host": 0,
+          "label": 0,
+          "evtx_count": 0,
+          "prefetch_count": 0,
+          "registry_count": 0,
+          "browser_count": 0,
+          "ntfs_metadata_count": 0,
+          "total_files": 0,
+          "total_size_mb": 0,
+          "lolbin_prefetch_count": 0,
+          "evtx_total_size_mb": 0,
+          "security_evtx_size_mb": 0,
+          "powershell_evtx_size_mb": 0,
+          "scheduled_tasks_count": 0,
+          "lnk_jumplist_count": 0,
+          "srum_size_mb": 0,
+          "amcache_size_mb": 0
+        }
+      },
+      "sha256": "786a7f850bde35c910e2974214c96911226e74a49f29032de540ec3e009595d9",
+      "label_normalization": "labels are already 0/1; nothing was remapped",
+      "notes": "15 host features: the original 7 plus the 8 extras from MITRE reference Section 3 Part B. Sources: F, I, C images, five inventory CSVs from the artefacts ZIP, and 7 Atomic Red Team captures (Parts 1-4, 6; Part 5 is excluded because its KAPE copy is incomplete)."
     }
   ]
 }

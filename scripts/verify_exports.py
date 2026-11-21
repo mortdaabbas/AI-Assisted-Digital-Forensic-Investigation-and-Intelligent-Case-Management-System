@@ -24,12 +24,19 @@ EXPECTED_FILES = {
     "memory_training_data.csv.gz",
     "cmdline_training_data.csv.gz",
     "host_web_training_data.csv.gz",
+    "eventlog_training_data.csv.gz",
+    "host_training_data.csv.gz",
     "manifest.json",
+    "atomic_red_audit.json",
+    "atomic_red_scoring.json",
+    "README.md",
 }
 EXPECTED_COLUMN_COUNTS = {
     "memory_training_data": 6 + 57,
     "cmdline_training_data": 3,
     "host_web_training_data": 2 + 59,
+    "eventlog_training_data": 12,
+    "host_training_data": 17,
 }
 FORBIDDEN_SUFFIXES = {
     ".raw", ".e01", ".dd", ".vmdk", ".vhd", ".vhdx", ".aff", ".mem", ".sys",
@@ -149,7 +156,7 @@ def main() -> int:
               for e in entries.values()))
 
     # 6 - directory hygiene ---------------------------------------------------
-    print("\n6) Export directory contains only the four expected files")
+    print("\n6) Export directory contains only the expected files")
     files = {p.name for p in OUT_DIR.iterdir() if p.is_file()}
     dirs = [p.name for p in OUT_DIR.iterdir() if p.is_dir()]
     check("6) exact file set", files == EXPECTED_FILES,
@@ -171,10 +178,10 @@ def main() -> int:
           f"found={forbidden}" if forbidden else "")
 
     gzip_magic_ok = all(
-        (OUT_DIR / entries[d]["filename"]).read_bytes()[:2] == b"\x1f\x8b"
-        for d in ("memory_training_data", "cmdline_training_data", "host_web_training_data")
+        (OUT_DIR / entry["filename"]).read_bytes()[:2] == b"\x1f\x8b"
+        for entry in entries.values()
     )
-    check("6) all three exports are real gzip streams", gzip_magic_ok)
+    check("6) all exported CSV files are real gzip streams", gzip_magic_ok)
 
     # summary ----------------------------------------------------------------
     failed = [name for name, ok, _ in results if not ok]

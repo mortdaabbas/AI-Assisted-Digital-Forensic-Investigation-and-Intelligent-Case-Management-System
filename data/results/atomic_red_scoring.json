@@ -1,0 +1,326 @@
+{
+  "eventlog": {
+    "Part1": {
+      "label": 1,
+      "total_events": 40378,
+      "features": {
+        "auth": 2182,
+        "process": 11324,
+        "account": 12,
+        "persistence": 3737,
+        "scripting": 865,
+        "lateral": 1115,
+        "antiforensics": 8934
+      },
+      "eventlog_probability": 0.9581,
+      "risk_score": 95.81,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Part2": {
+      "label": 1,
+      "total_events": 40852,
+      "features": {
+        "auth": 2241,
+        "process": 11702,
+        "account": 22,
+        "persistence": 3754,
+        "scripting": 848,
+        "lateral": 1120,
+        "antiforensics": 8951
+      },
+      "eventlog_probability": 0.961,
+      "risk_score": 96.1,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Part3": {
+      "label": 1,
+      "total_events": 47048,
+      "features": {
+        "auth": 2917,
+        "process": 14816,
+        "account": 24,
+        "persistence": 4163,
+        "scripting": 1259,
+        "lateral": 1343,
+        "antiforensics": 9231
+      },
+      "eventlog_probability": 0.9736,
+      "risk_score": 97.36,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Part4": {
+      "label": 1,
+      "total_events": 47858,
+      "features": {
+        "auth": 2980,
+        "process": 15127,
+        "account": 24,
+        "persistence": 4173,
+        "scripting": 1585,
+        "lateral": 1352,
+        "antiforensics": 9245
+      },
+      "eventlog_probability": 0.9736,
+      "risk_score": 97.36,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Part5": {
+      "label": 1,
+      "total_events": 48729,
+      "features": {
+        "auth": 3035,
+        "process": 15438,
+        "account": 24,
+        "persistence": 4192,
+        "scripting": 1838,
+        "lateral": 1433,
+        "antiforensics": 9274
+      },
+      "eventlog_probability": 0.983,
+      "risk_score": 98.3,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Part6": {
+      "label": 1,
+      "total_events": 64808,
+      "features": {
+        "auth": 3708,
+        "process": 16903,
+        "account": 24,
+        "persistence": 5597,
+        "scripting": 2005,
+        "lateral": 1448,
+        "antiforensics": 9718
+      },
+      "eventlog_probability": 0.9701,
+      "risk_score": 97.01,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Benign_1_Busy": {
+      "label": 0,
+      "total_events": 45815,
+      "features": {
+        "auth": 1748,
+        "process": 3267,
+        "account": 0,
+        "persistence": 4941,
+        "scripting": 259,
+        "lateral": 519,
+        "antiforensics": 9828
+      },
+      "eventlog_probability": 0.3844,
+      "risk_score": 38.44,
+      "verdict": "BENIGN",
+      "threat_level": "LOW",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    },
+    "Benign_2_Clean": {
+      "label": 0,
+      "total_events": 2047,
+      "features": {
+        "auth": 122,
+        "process": 1146,
+        "account": 0,
+        "persistence": 177,
+        "scripting": 54,
+        "lateral": 94,
+        "antiforensics": 71
+      },
+      "eventlog_probability": 0.4233,
+      "risk_score": 42.33,
+      "verdict": "BENIGN",
+      "threat_level": "LOW",
+      "model_used": "xgboost_eventlog_model.json",
+      "features_scored": 7
+    }
+  },
+  "host": {
+    "Part1": {
+      "label": 1,
+      "probability": 0.9051,
+      "risk_score": 90.51,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "features": {
+        "evtx_count": 138.0,
+        "prefetch_count": 293.0,
+        "registry_count": 30.0,
+        "browser_count": 13.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 1236.0,
+        "total_size_mb": 1120.74,
+        "lolbin_prefetch_count": 8.0,
+        "evtx_total_size_mb": 106.66,
+        "security_evtx_size_mb": 17.07,
+        "powershell_evtx_size_mb": 15.0,
+        "scheduled_tasks_count": 257.0,
+        "lnk_jumplist_count": 52.0,
+        "srum_size_mb": 4.44,
+        "amcache_size_mb": 2.25
+      }
+    },
+    "Part2": {
+      "label": 1,
+      "probability": 0.9051,
+      "risk_score": 90.51,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "features": {
+        "evtx_count": 138.0,
+        "prefetch_count": 293.0,
+        "registry_count": 30.0,
+        "browser_count": 13.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 1243.0,
+        "total_size_mb": 1111.67,
+        "lolbin_prefetch_count": 8.0,
+        "evtx_total_size_mb": 107.66,
+        "security_evtx_size_mb": 18.07,
+        "powershell_evtx_size_mb": 15.0,
+        "scheduled_tasks_count": 260.0,
+        "lnk_jumplist_count": 52.0,
+        "srum_size_mb": 4.44,
+        "amcache_size_mb": 2.25
+      }
+    },
+    "Part3": {
+      "label": 1,
+      "probability": 0.9388,
+      "risk_score": 93.88,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "features": {
+        "evtx_count": 138.0,
+        "prefetch_count": 296.0,
+        "registry_count": 29.0,
+        "browser_count": 11.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 1283.0,
+        "total_size_mb": 1084.12,
+        "lolbin_prefetch_count": 8.0,
+        "evtx_total_size_mb": 118.66,
+        "security_evtx_size_mb": 20.07,
+        "powershell_evtx_size_mb": 18.07,
+        "scheduled_tasks_count": 257.0,
+        "lnk_jumplist_count": 52.0,
+        "srum_size_mb": 4.44,
+        "amcache_size_mb": 2.25
+      }
+    },
+    "Part4": {
+      "label": 1,
+      "probability": 0.9388,
+      "risk_score": 93.88,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "features": {
+        "evtx_count": 138.0,
+        "prefetch_count": 296.0,
+        "registry_count": 29.0,
+        "browser_count": 11.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 1284.0,
+        "total_size_mb": 1095.08,
+        "lolbin_prefetch_count": 8.0,
+        "evtx_total_size_mb": 125.66,
+        "security_evtx_size_mb": 20.07,
+        "powershell_evtx_size_mb": 25.07,
+        "scheduled_tasks_count": 257.0,
+        "lnk_jumplist_count": 52.0,
+        "srum_size_mb": 4.44,
+        "amcache_size_mb": 2.25
+      }
+    },
+    "Part6": {
+      "label": 1,
+      "probability": 0.9388,
+      "risk_score": 93.88,
+      "verdict": "MALICIOUS",
+      "threat_level": "CRITICAL",
+      "features": {
+        "evtx_count": 139.0,
+        "prefetch_count": 306.0,
+        "registry_count": 29.0,
+        "browser_count": 11.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 1308.0,
+        "total_size_mb": 1106.59,
+        "lolbin_prefetch_count": 9.0,
+        "evtx_total_size_mb": 148.67,
+        "security_evtx_size_mb": 32.07,
+        "powershell_evtx_size_mb": 29.07,
+        "scheduled_tasks_count": 256.0,
+        "lnk_jumplist_count": 52.0,
+        "srum_size_mb": 4.44,
+        "amcache_size_mb": 2.25
+      }
+    },
+    "Benign_1_Busy": {
+      "label": 0,
+      "probability": 0.0927,
+      "risk_score": 9.27,
+      "verdict": "BENIGN",
+      "threat_level": "LOW",
+      "features": {
+        "evtx_count": 141.0,
+        "prefetch_count": 477.0,
+        "registry_count": 30.0,
+        "browser_count": 14.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 1346.0,
+        "total_size_mb": 1070.56,
+        "lolbin_prefetch_count": 8.0,
+        "evtx_total_size_mb": 130.05,
+        "security_evtx_size_mb": 20.0,
+        "powershell_evtx_size_mb": 10.07,
+        "scheduled_tasks_count": 256.0,
+        "lnk_jumplist_count": 48.0,
+        "srum_size_mb": 4.5,
+        "amcache_size_mb": 2.25
+      }
+    },
+    "Benign_2_Clean": {
+      "label": 0,
+      "probability": 0.0994,
+      "risk_score": 9.94,
+      "verdict": "BENIGN",
+      "threat_level": "LOW",
+      "features": {
+        "evtx_count": 124.0,
+        "prefetch_count": 84.0,
+        "registry_count": 30.0,
+        "browser_count": 13.0,
+        "ntfs_metadata_count": 6.0,
+        "total_files": 944.0,
+        "total_size_mb": 970.77,
+        "lolbin_prefetch_count": 0.0,
+        "evtx_total_size_mb": 17.05,
+        "security_evtx_size_mb": 1.07,
+        "powershell_evtx_size_mb": 0.07,
+        "scheduled_tasks_count": 256.0,
+        "lnk_jumplist_count": 48.0,
+        "srum_size_mb": 4.5,
+        "amcache_size_mb": 2.25
+      }
+    }
+  }
+}
