@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS cases (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     name        TEXT NOT NULL UNIQUE,
     label       INTEGER CHECK (label IN (0, 1)),
+    kind        TEXT NOT NULL DEFAULT 'case',
     os_version  TEXT,
     source      TEXT,
     notes       TEXT,
@@ -92,9 +93,22 @@ CREATE TABLE IF NOT EXISTS models (
     test_rows              INTEGER,
     manifest_path          TEXT,
     provenance_source      TEXT,
+    provenance_note        TEXT,
+    retired_at             TEXT,
     created_at             TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_models_engine ON models(engine);
+
+-- Active model per engine/role. ``role`` is ``default`` for the normal
+-- artifact and ``full`` for the optional full-feature variant (memory,
+-- host_web). Historical rows stay in ``models`` but leave the registry.
+CREATE TABLE IF NOT EXISTS model_registry (
+    model_id     INTEGER PRIMARY KEY REFERENCES models(id) ON DELETE CASCADE,
+    engine       TEXT NOT NULL,
+    role         TEXT NOT NULL DEFAULT 'default',
+    activated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(engine, role)
+);
 
 CREATE TABLE IF NOT EXISTS datasets (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -141,19 +155,24 @@ CREATE TABLE IF NOT EXISTS sync_state (
 -- Scoring runs, verdicts and rule flags
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id         INTEGER REFERENCES cases(id) ON DELETE SET NULL,
-    engine          TEXT,
-    model_id        INTEGER REFERENCES models(id) ON DELETE SET NULL,
-    dataset_id      INTEGER REFERENCES datasets(id) ON DELETE SET NULL,
-    config_json     TEXT,
-    thresholds_json TEXT,
-    feature_version TEXT,
-    model_link      TEXT,
-    risk            REAL,
-    verdict         TEXT,
-    reasons_json    TEXT,
-    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id           INTEGER REFERENCES cases(id) ON DELETE SET NULL,
+    engine            TEXT,
+    model_id          INTEGER REFERENCES models(id) ON DELETE SET NULL,
+    dataset_id        INTEGER REFERENCES datasets(id) ON DELETE SET NULL,
+    feature_id        INTEGER REFERENCES features(id) ON DELETE SET NULL,
+    source_document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+    external_id       TEXT,
+    config_json       TEXT,
+    thresholds_json   TEXT,
+    feature_version   TEXT,
+    model_link        TEXT,
+    risk              REAL,
+    probability       REAL,
+    ground_truth_label INTEGER CHECK (ground_truth_label IN (0, 1)),
+    verdict           TEXT,
+    reasons_json      TEXT,
+    created_at        TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_runs_case    ON runs(case_id);
 CREATE INDEX IF NOT EXISTS idx_runs_verdict ON runs(verdict);

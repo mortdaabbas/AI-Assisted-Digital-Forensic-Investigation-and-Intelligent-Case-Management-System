@@ -1,0 +1,458 @@
+"""Schema v5 tests: migration, model registry and scoring imports.
+
+Run with::
+
+    python -m unittest discover -s tests -v
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+from app.db import connect, init_db, store  # noqa: E402
+import db_backfill  # noqa: E402
+
+LEGACY_SCHEMA = """
+CREATE TABLE cases (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    label       INTEGER,
+    os_version  TEXT,
+    source      TEXT,
+    notes       TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE models (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    engine      TEXT NOT NULL,
+    version     TEXT,
+    path        TEXT,
+    sha256      TEXT,
+    params_json TEXT,
+    metrics_json TEXT,
+    trained_at  TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id     INTEGER,
+    engine      TEXT,
+    model_id    INTEGER,
+    config_json TEXT,
+    risk        REAL,
+    verdict     TEXT,
+    reasons_json TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT INTO cases(name, label) VALUES ('legacy_case', 1);
+INSERT INTO models(engine, version, path) VALUES (
+    'eventlog', 'xgboost_eventlog_model',
+    'backend/app/models/xgboost_eventlog_model.json'
+);
+INSERT INTO runs(case_id, engine, model_id, risk, verdict)
+VALUES (1, 'eventlog', 1, 91.0, 'MALICIOUS');
+"""
+
+
+def columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+class TempDbTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmpdir = Path(self._tmp.name)
+        self.db_path = self.tmpdir / "cases.db"
+        self.connections: list[sqlite3.Connection] = []
+
+    def tearDown(self) -> None:
+        for conn in self.connections:
+            conn.close()
+        self._tmp.cleanup()
+
+    def init(self) -> sqlite3.Connection:
+        init_db(self.db_path)
+        conn = connect(self.db_path)
+        self.connections.append(conn)
+        return conn
+
+
+class FreshSchemaTests(TempDbTestCase):
+    def test_fresh_database_has_v5_schema(self) -> None:
+        conn = self.init()
+
+        versions = [
+            row[0]
+            for row in conn.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            )
+        ]
+        self.assertEqual(versions, [1, 2, 3, 4, 5])
+
+        self.assertIn("kind", columns(conn, "cases"))
+        self.assertIn("retired_at", columns(conn, "models"))
+        self.assertIn("provenance_note", columns(conn, "models"))
+        for name in (
+            "feature_id",
+            "source_document_id",
+            "external_id",
+            "probability",
+            "ground_truth_label",
+        ):
+            self.assertIn(name, columns(conn, "runs"))
+        self.assertIn(
+            "model_registry",
+            {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            },
+        )
+
+        indexes = {
+            row[1] for row in conn.execute("PRAGMA index_list('runs')")
+        }
+        self.assertIn("idx_runs_external", indexes)
+        self.assertIn("idx_runs_feature", indexes)
+        self.assertIn("idx_runs_source_document", indexes)
+
+
+class MigrationTests(TempDbTestCase):
+    def test_v4_database_migrates_in_place(self) -> None:
+        legacy = sqlite3.connect(str(self.db_path))
+        try:
+            legacy.executescript(LEGACY_SCHEMA)
+            legacy.commit()
+        finally:
+            legacy.close()
+
+        conn = self.init()
+
+        versions = [
+            row[0]
+            for row in conn.execute(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            )
+        ]
+        self.assertEqual(versions, [1, 2, 3, 4, 5])
+        self.assertIn("kind", columns(conn, "cases"))
+        self.assertIn("retired_at", columns(conn, "models"))
+        self.assertIn("external_id", columns(conn, "runs"))
+        self.assertIn("ground_truth_label", columns(conn, "runs"))
+
+        case = conn.execute(
+            "SELECT name, label, kind FROM cases WHERE name = 'legacy_case'"
+        ).fetchone()
+        self.assertEqual(dict(case), {
+            "name": "legacy_case",
+            "label": 1,
+            "kind": "case",
+        })
+        run = conn.execute(
+            "SELECT external_id, probability, ground_truth_label, verdict "
+            "FROM runs WHERE id = 1"
+        ).fetchone()
+        self.assertEqual(dict(run), {
+            "external_id": None,
+            "probability": None,
+            "ground_truth_label": None,
+            "verdict": "MALICIOUS",
+        })
+
+    def test_init_is_idempotent(self) -> None:
+        init_db(self.db_path)
+        init_db(self.db_path)
+        conn = connect(self.db_path)
+        self.connections.append(conn)
+        count = conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
+        self.assertEqual(count, 5)
+
+
+class ModelRegistryTests(TempDbTestCase):
+    def test_registry_retires_history_and_keeps_full_role(self) -> None:
+        conn = self.init()
+
+        old_eventlog = store.record_model(
+            conn, "eventlog", version="xgboost_eventlog_model", path="old.json"
+        )
+        new_eventlog = store.record_model(
+            conn, "eventlog", version="xgboost_eventlog_model", path="new.json"
+        )
+        memory_default = store.record_model(
+            conn, "memory", version="xgboost_memory_model", path="memory.json"
+        )
+        memory_full = store.record_model(
+            conn,
+            "memory",
+            version="xgboost_memory_full_model",
+            path="xgboost_memory_full_model.json",
+        )
+
+        counts = db_backfill.refresh_model_registry(conn)
+        self.assertEqual(counts, {"models_active": 3, "models_retired": 1})
+
+        registered = {
+            (row["engine"], row["registry_role"]): row
+            for row in store.list_model_registry(conn)
+        }
+        self.assertEqual(
+            registered[("eventlog", "default")]["id"], new_eventlog
+        )
+        self.assertEqual(
+            registered[("memory", "default")]["id"], memory_default
+        )
+        self.assertEqual(registered[("memory", "full")]["id"], memory_full)
+
+        old = store.get_model(conn, old_eventlog)
+        new = store.get_model(conn, new_eventlog)
+        self.assertIsNotNone(old["retired_at"])
+        self.assertIn(f"#{new_eventlog}", old["provenance_note"])
+        self.assertIsNone(new["retired_at"])
+
+        eventlog = store.get_registered_model(conn, "eventlog", "default")
+        self.assertEqual(eventlog["id"], new_eventlog)
+
+        # A second refresh must not move activation times or add retirements.
+        before = {
+            row["model_id"]: row["activated_at"]
+            for row in conn.execute(
+                "SELECT model_id, activated_at FROM model_registry"
+            )
+        }
+        counts = db_backfill.refresh_model_registry(conn)
+        after = {
+            row["model_id"]: row["activated_at"]
+            for row in conn.execute(
+                "SELECT model_id, activated_at FROM model_registry"
+            )
+        }
+        self.assertEqual(counts, {"models_active": 3, "models_retired": 1})
+        self.assertEqual(before, after)
+
+    def test_active_model_without_manifest_gets_gap_note(self) -> None:
+        conn = self.init()
+        model_id = store.record_model(
+            conn, "memory", version="xgboost_memory_model", path="memory.json"
+        )
+        db_backfill.refresh_model_registry(conn)
+        row = store.get_model(conn, model_id)
+        self.assertEqual(
+            row["provenance_note"],
+            db_backfill.PROVENANCE_GAP_NOTE["memory"],
+        )
+
+
+class ScoringImportTests(TempDbTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.conn = self.init()
+
+        self.dataset_id = store.record_dataset(
+            self.conn,
+            "eventlog_training_data",
+            path="data/results/eventlog_training_data.csv.gz",
+            rows=10,
+        )
+        self.eventlog_model = store.record_model(
+            self.conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            feature_schema_version="eventlog_v1",
+            dataset_id=self.dataset_id,
+        )
+        self.host_model = store.record_model(
+            self.conn,
+            "host",
+            version="xgboost_host_model",
+            path="backend/app/models/xgboost_host_model.json",
+            feature_schema_version="host_v1",
+        )
+        db_backfill.refresh_model_registry(self.conn)
+
+        self.scoring_path = self.tmpdir / "atomic_red_scoring.json"
+        self.payload = {
+            "eventlog": {
+                "Part1": {
+                    "label": 1,
+                    "risk_score": 88.5,
+                    "probability": 0.885,
+                    "verdict": "MALICIOUS",
+                    "threat_level": "High",
+                    "total_events": 120,
+                    "model_used": "xgboost_eventlog_model.json",
+                    "features": {"ps_encoded": 1, "logon_count": 3},
+                }
+            },
+            "host": {
+                "Part1": {
+                    "label": 1,
+                    "risk_score": 72,
+                    "probability": 0.72,
+                    "verdict": "SUSPICIOUS",
+                    "features": {"persistence": 1},
+                },
+                "Benign_1_Busy": {
+                    "label": 0,
+                    "risk_score": 12,
+                    "probability": 0.12,
+                    "verdict": "BENIGN",
+                    "features": {"persistence": 0},
+                },
+            },
+        }
+        self.write_scoring()
+
+    def write_scoring(self) -> None:
+        self.scoring_path.write_text(
+            json.dumps(self.payload), encoding="utf-8"
+        )
+
+    def link_source_document(self) -> None:
+        rel = db_backfill.relative(self.scoring_path)
+        self.conn.execute(
+            "INSERT INTO documents(name, path, kind) VALUES (?, ?, 'scoring')",
+            (self.scoring_path.name, rel),
+        )
+        self.conn.commit()
+
+    def test_imports_capture_cases_runs_and_features(self) -> None:
+        self.link_source_document()
+        counts = db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        self.assertEqual(
+            counts,
+            {"scoring_runs": 3, "scoring_updated": 0, "scoring_features": 3},
+        )
+
+        cases = {
+            row["name"]: dict(row)
+            for row in self.conn.execute(
+                "SELECT name, label, kind, notes FROM cases ORDER BY name"
+            )
+        }
+        self.assertEqual(set(cases), {"AtomicRed/Part1", "AtomicRed/Benign_1_Busy"})
+        self.assertEqual(cases["AtomicRed/Part1"]["label"], 1)
+        self.assertEqual(cases["AtomicRed/Part1"]["kind"], "capture")
+        self.assertEqual(cases["AtomicRed/Benign_1_Busy"]["label"], 0)
+
+        document_id = self.conn.execute(
+            "SELECT id FROM documents WHERE path = ?",
+            (db_backfill.relative(self.scoring_path),),
+        ).fetchone()[0]
+        runs = {
+            row["external_id"]: dict(row)
+            for row in self.conn.execute(
+                "SELECT * FROM runs WHERE external_id IS NOT NULL ORDER BY id"
+            )
+        }
+        self.assertEqual(set(runs), {"eventlog:Part1", "host:Part1", "host:Benign_1_Busy"})
+
+        eventlog = runs["eventlog:Part1"]
+        self.assertEqual(eventlog["model_id"], self.eventlog_model)
+        self.assertEqual(eventlog["model_link"], "scoring_model_used")
+        self.assertEqual(eventlog["feature_version"], "eventlog_v1")
+        self.assertEqual(eventlog["ground_truth_label"], 1)
+        self.assertAlmostEqual(eventlog["probability"], 0.885)
+        self.assertAlmostEqual(eventlog["risk"], 88.5)
+        self.assertEqual(eventlog["verdict"], "MALICIOUS")
+        self.assertEqual(eventlog["source_document_id"], document_id)
+        self.assertIsNotNone(eventlog["feature_id"])
+        self.assertEqual(eventlog["dataset_id"], self.dataset_id)
+
+        host = runs["host:Part1"]
+        self.assertEqual(host["model_id"], self.host_model)
+        self.assertEqual(host["model_link"], "active_model_registry")
+        self.assertEqual(
+            runs["host:Benign_1_Busy"]["ground_truth_label"], 0
+        )
+
+        features = self.conn.execute(
+            "SELECT COUNT(*) FROM features"
+        ).fetchone()[0]
+        self.assertEqual(features, 3)
+
+        stats = store.stats(self.conn)
+        self.assertEqual(stats["captures"], 2)
+        self.assertEqual(stats["cases"], 0)
+        self.assertEqual(stats["cases_total"], 2)
+        self.assertEqual(stats["runs"], 3)
+        self.assertEqual(stats["runs_with_external_id"], 3)
+        self.assertEqual(stats["runs_with_ground_truth"], 3)
+
+        stored = store.search_runs(self.conn, limit=10)
+        by_external = {item["external_id"]: item for item in stored["items"]}
+        self.assertEqual(by_external["host:Part1"]["case_kind"], "capture")
+        self.assertEqual(
+            by_external["eventlog:Part1"]["source_document"],
+            self.scoring_path.name,
+        )
+
+    def test_reimport_is_idempotent(self) -> None:
+        db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        counts = db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        self.assertEqual(
+            counts,
+            {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0},
+        )
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 3
+        )
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM features").fetchone()[0], 3
+        )
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM cases WHERE kind = 'capture'"
+            ).fetchone()[0],
+            2,
+        )
+
+    def test_changed_score_updates_existing_run(self) -> None:
+        db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        self.payload["eventlog"]["Part1"].update(
+            {"risk_score": 95.0, "probability": 0.95, "verdict": "MALICIOUS"}
+        )
+        self.write_scoring()
+
+        counts = db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        self.assertEqual(
+            counts,
+            {"scoring_runs": 0, "scoring_updated": 1, "scoring_features": 0},
+        )
+        run = self.conn.execute(
+            "SELECT risk, probability FROM runs WHERE external_id = 'eventlog:Part1'"
+        ).fetchone()
+        self.assertAlmostEqual(run["risk"], 95.0)
+        self.assertAlmostEqual(run["probability"], 0.95)
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 3
+        )
+
+    def test_missing_or_invalid_scoring_file_is_a_noop(self) -> None:
+        counts = db_backfill.ingest_scoring(
+            self.conn, self.tmpdir / "missing.json"
+        )
+        self.assertEqual(
+            counts,
+            {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0},
+        )
+        bad = self.tmpdir / "bad.json"
+        bad.write_text("not json", encoding="utf-8")
+        counts = db_backfill.ingest_scoring(self.conn, bad)
+        self.assertEqual(
+            counts,
+            {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

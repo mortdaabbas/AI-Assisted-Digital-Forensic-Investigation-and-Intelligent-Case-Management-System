@@ -50,7 +50,54 @@ its provenance fields stay `NULL`; nothing is guessed.
 | `dataset_id` | dataset linked through that model |
 | `thresholds_json` | verdict thresholds used (80 / 65 / 55) |
 | `feature_version` | feature schema used by the model |
-| `model_link` | `summary_model_used` when the summary names the model, `inferred_latest` when it does not |
+| `model_link` | `summary_model_used` / `scoring_model_used` when the export names the model, `active_model_registry` when resolved through the registry, `inferred_latest` only as a last resort |
+
+## Columns added in schema v5
+
+`runs`:
+
+| Column | Meaning |
+|---|---|
+| `external_id` | stable key such as `eventlog:Part1`; unique per engine |
+| `source_document_id` | imported JSON that produced the run |
+| `feature_id` | feature set scored by this run |
+| `probability` | model probability before thresholding |
+| `ground_truth_label` | 0/1 label carried by the scoring export |
+
+`cases`:
+
+| Column | Meaning |
+|---|---|
+| `kind` | `case` for investigations, `capture` for Atomic Red captures |
+
+`models`:
+
+| Column | Meaning |
+|---|---|
+| `retired_at` | set when a newer artifact supersedes this one |
+| `provenance_note` | explicit explanation when a manifest or input is missing |
+
+`model_registry`:
+
+| Column | Meaning |
+|---|---|
+| `engine`, `role` | active model per engine; `role=full` for memory/host_web full variants |
+| `model_id` | model artifact currently used for new scoring |
+| `activated_at` | when this artifact became active |
+
+Historical models stay in `models` with `retired_at` set; they are never deleted,
+so old runs keep resolving to the artifact that actually produced them.
+
+## Scoring imports
+
+`scripts/db_backfill.py` normalizes `data/results/atomic_red_scoring.json` into
+one case per capture (`AtomicRed/Part1`, `AtomicRed/Benign_1_Busy`, ...) and one
+run per engine. Each run records risk, probability, verdict, thresholds,
+ground-truth label, model, dataset, feature schema and its feature vector. The
+source JSON remains in `documents` for audit. Re-imports are idempotent on
+`(engine, external_id)`.
+
+Scores are never used to change model metrics or training provenance.
 
 ## Regenerating
 
@@ -61,5 +108,11 @@ python scripts\train_host_xgb.py
 python scripts\db_backfill.py
 ```
 
-Re-running `db_sync.py --once` also refreshes model provenance and resolves
-model → dataset links after new exports are imported.
+`db_backfill.py` also:
+
+- picks the active model per engine/role and retires older artifacts
+- imports Atomic Red scores into capture cases and runs
+- links runs to models, datasets, features and source documents
+
+Re-running `db_sync.py --once` refreshes all of the above after new exports are
+imported.

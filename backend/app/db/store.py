@@ -42,18 +42,20 @@ def upsert_case(
     os_version: str | None = None,
     source: str | None = None,
     notes: str | None = None,
+    kind: str | None = None,
 ) -> int:
     conn.execute(
         """
-        INSERT INTO cases(name, label, os_version, source, notes)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO cases(name, label, kind, os_version, source, notes)
+        VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(name) DO UPDATE SET
             label      = COALESCE(excluded.label, cases.label),
+            kind       = COALESCE(?, cases.kind),
             os_version = COALESCE(excluded.os_version, cases.os_version),
             source     = COALESCE(excluded.source, cases.source),
             notes      = COALESCE(excluded.notes, cases.notes)
         """,
-        (name, label, os_version, source, notes),
+        (name, label, kind or "case", os_version, source, notes, kind),
     )
     conn.commit()
     row = conn.execute("SELECT id FROM cases WHERE name = ?", (name,)).fetchone()
@@ -266,29 +268,40 @@ def record_run(
     verdict: str | None = None,
     reasons: Any = None,
     dataset_id: int | None = None,
+    feature_id: int | None = None,
+    source_document_id: int | None = None,
+    external_id: str | None = None,
     thresholds: dict[str, Any] | None = None,
     feature_version: str | None = None,
     model_link: str | None = None,
+    probability: float | None = None,
+    ground_truth_label: int | None = None,
 ) -> int:
     cursor = conn.execute(
         """
         INSERT INTO runs(
-            case_id, engine, model_id, dataset_id, config_json,
-            thresholds_json, feature_version, model_link, risk, verdict,
-            reasons_json
+            case_id, engine, model_id, dataset_id, feature_id,
+            source_document_id, external_id, config_json, thresholds_json,
+            feature_version, model_link, risk, probability,
+            ground_truth_label, verdict, reasons_json
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             case_id,
             engine,
             model_id,
             dataset_id,
+            feature_id,
+            source_document_id,
+            external_id,
             _json_dumps(config) if config is not None else None,
             _json_dumps(thresholds) if thresholds is not None else None,
             feature_version,
             model_link,
             risk,
+            probability,
+            ground_truth_label,
             verdict,
             _json_dumps(reasons) if reasons is not None else None,
         ),
@@ -300,9 +313,14 @@ def record_run(
 _RUN_PROVENANCE_COLUMNS = {
     "model_id": "model_id",
     "dataset_id": "dataset_id",
+    "feature_id": "feature_id",
+    "source_document_id": "source_document_id",
+    "external_id": "external_id",
     "thresholds": "thresholds_json",
     "feature_version": "feature_version",
     "model_link": "model_link",
+    "probability": "probability",
+    "ground_truth_label": "ground_truth_label",
 }
 
 
@@ -643,13 +661,16 @@ def search_runs(
 
     base = (
         " FROM runs r LEFT JOIN cases c ON c.id = r.case_id "
-        "LEFT JOIN models m ON m.id = r.model_id"
+        "LEFT JOIN models m ON m.id = r.model_id "
+        "LEFT JOIN documents d ON d.id = r.source_document_id"
     )
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
     return _paged(
         conn,
-        "SELECT r.*, c.name AS case_name, m.version AS model_version, "
-        "m.feature_schema_version AS model_feature_schema_version"
+        "SELECT r.*, c.name AS case_name, c.kind AS case_kind, "
+        "m.version AS model_version, m.retired_at AS model_retired_at, "
+        "m.feature_schema_version AS model_feature_schema_version, "
+        "d.name AS source_document"
         + base
         + where_sql
         + " ORDER BY r.id DESC",
@@ -698,13 +719,16 @@ def search_models(
     where: list[str] = []
     params: list[Any] = []
     if engine:
-        where.append("engine = ?")
+        where.append("m.engine = ?")
         params.append(engine)
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
     return _paged(
         conn,
-        "SELECT * FROM models" + where_sql + " ORDER BY id DESC",
-        "SELECT COUNT(*) FROM models" + where_sql,
+        "SELECT m.*, r.role AS registry_role, r.activated_at AS activated_at "
+        "FROM models m LEFT JOIN model_registry r ON r.model_id = m.id"
+        + where_sql
+        + " ORDER BY m.id DESC",
+        "SELECT COUNT(*) FROM models m" + where_sql,
         params,
         limit,
         offset,
@@ -714,6 +738,57 @@ def search_models(
 def get_model(conn: sqlite3.Connection, model_id: int) -> dict[str, Any] | None:
     row = conn.execute("SELECT * FROM models WHERE id = ?", (model_id,)).fetchone()
     return _row_to_dict(row) if row else None
+
+
+def upsert_model_registry(
+    conn: sqlite3.Connection,
+    engine: str,
+    model_id: int,
+    role: str = "default",
+) -> None:
+    """Point an engine/role at a model, preserving its original activate time."""
+    conn.execute(
+        """
+        INSERT INTO model_registry(model_id, engine, role)
+        VALUES (?, ?, ?)
+        ON CONFLICT(engine, role) DO UPDATE SET
+            model_id = excluded.model_id,
+            activated_at = CASE
+                WHEN model_registry.model_id = excluded.model_id
+                THEN model_registry.activated_at
+                ELSE datetime('now')
+            END
+        """,
+        (model_id, engine, role),
+    )
+    conn.commit()
+
+
+def get_registered_model(
+    conn: sqlite3.Connection, engine: str, role: str = "default"
+) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT m.*
+        FROM model_registry r
+        JOIN models m ON m.id = r.model_id
+        WHERE r.engine = ? AND r.role = ?
+        """,
+        (engine, role),
+    ).fetchone()
+    return _row_to_dict(row) if row else None
+
+
+def list_model_registry(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT m.*, r.role AS registry_role, r.activated_at AS activated_at
+        FROM model_registry r
+        JOIN models m ON m.id = r.model_id
+        ORDER BY r.engine, r.role
+        """
+    ).fetchall()
+    return [_row_to_dict(row) for row in rows]
 
 
 def search_datasets(
@@ -863,9 +938,13 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
     def count(table: str) -> int:
         return int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
 
+    def count_where(sql: str) -> int:
+        return int(conn.execute(f"SELECT COUNT(*) FROM {sql}").fetchone()[0])
+
     labels = {"malicious": 0, "benign": 0, "unlabeled": 0}
     for row in conn.execute(
-        "SELECT label, COUNT(*) AS n FROM cases GROUP BY label"
+        "SELECT label, COUNT(*) AS n FROM cases "
+        "WHERE COALESCE(kind, 'case') != 'capture' GROUP BY label"
     ):
         if row["label"] == 1:
             labels["malicious"] = int(row["n"])
@@ -891,12 +970,15 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
 
     return {
         "db_path": db_path,
-        "cases": count("cases"),
+        "cases": count_where("cases WHERE COALESCE(kind, 'case') != 'capture'"),
+        "captures": count_where("cases WHERE kind = 'capture'"),
+        "cases_total": count("cases"),
         "artifacts": count("artifacts"),
         "features": count("features"),
         "runs": count("runs"),
         "alerts": count("alerts"),
         "models": count("models"),
+        "models_active": count_where("models WHERE retired_at IS NULL"),
         "datasets": count("datasets"),
         "results": count("documents"),
         "models_with_manifest": int(conn.execute(
@@ -910,6 +992,12 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
         ).fetchone()[0]),
         "runs_with_thresholds": int(conn.execute(
             "SELECT COUNT(*) FROM runs WHERE thresholds_json IS NOT NULL"
+        ).fetchone()[0]),
+        "runs_with_external_id": int(conn.execute(
+            "SELECT COUNT(*) FROM runs WHERE external_id IS NOT NULL"
+        ).fetchone()[0]),
+        "runs_with_ground_truth": int(conn.execute(
+            "SELECT COUNT(*) FROM runs WHERE ground_truth_label IS NOT NULL"
         ).fetchone()[0]),
         "labels": labels,
         "verdicts": verdicts,

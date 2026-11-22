@@ -3,10 +3,11 @@
 Scans:
   - data/parsed_json/<case>/*features*.json       -> features (+ artifacts if host_web/)
   - data/parsed_json/**/investigation_case_summary.json -> runs + alerts
-  - backend/app/models/xgboost_*_model.json       -> models
+  - data/results/atomic_red_scoring.json          -> capture cases + features + runs
+  - backend/app/models/xgboost_*_model.json       -> models (active registry + history)
   - DATASET_REGISTRY                              -> datasets (incl. missing)
 
-Idempotent: re-running skips identical features, artifacts and runs.
+Idempotent: re-running skips identical features, artifacts, runs and scores.
 
 Usage:
     python scripts/db_backfill.py
@@ -48,6 +49,20 @@ THRESHOLDS = {
 MODEL_HINT_RE = re.compile(r"(xgboost_[A-Za-z0-9_]+\.json)")
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
+RESULTS_DIR = PROJECT_ROOT / "data" / "results"
+SCORING_PATH = RESULTS_DIR / "atomic_red_scoring.json"
+
+PROVENANCE_GAP_NOTE = {
+    "cmdline": (
+        "Exact training archive is not present locally; feature schema and "
+        "params are recoverable from the model artifact."
+    ),
+    "memory": (
+        "Original parquet training input is not present locally; feature "
+        "schema and params are recoverable from the model artifact."
+    ),
+    "host_web": "Host/web training CSV is not present locally.",
+}
 
 # Original dataset location. Override with AI_DATASET_ROOT on other machines.
 DATASET_ORIGIN_ROOT = Path(os.environ.get("AI_DATASET_ROOT", "E:/AI-dataset"))
@@ -176,27 +191,45 @@ def model_hint(items) -> str | None:
     return None
 
 
-def find_run_model(conn, engine: str, items) -> tuple[object | None, str | None]:
-    """Resolve the model that produced a summary.
+def find_model(
+    conn, engine: str, hint: str | None = None
+) -> tuple[object | None, str | None]:
+    """Resolve the model for an engine, preferring an explicit artifact name.
 
-    A summary that names ``model_used`` is linked to that exact artifact. Older
-    summaries fall back to the latest model for the engine, which is recorded
-    as ``inferred_latest`` rather than presented as fact.
+    Returns ``(row, link)`` where link is ``model_used``,
+    ``active_model_registry``, ``active_model`` or ``inferred_latest``.
     """
-    hint = model_hint(items)
     if hint:
         row = conn.execute(
             "SELECT * FROM models WHERE path LIKE ? OR version = ? "
-            "ORDER BY id DESC LIMIT 1",
+            "ORDER BY (retired_at IS NULL) DESC, id DESC LIMIT 1",
             (f"%{hint}", Path(hint).stem),
         ).fetchone()
         if row:
-            return row, "summary_model_used"
+            return row, "model_used"
+    row = store.get_registered_model(conn, engine)
+    if row:
+        return row, "active_model_registry"
+    row = conn.execute(
+        "SELECT * FROM models WHERE engine = ? AND retired_at IS NULL "
+        "ORDER BY id DESC LIMIT 1",
+        (engine,),
+    ).fetchone()
+    if row:
+        return row, "active_model"
     row = conn.execute(
         "SELECT * FROM models WHERE engine = ? ORDER BY id DESC LIMIT 1",
         (engine,),
     ).fetchone()
     return (row, "inferred_latest") if row else (None, None)
+
+
+def find_run_model(conn, engine: str, items) -> tuple[object | None, str | None]:
+    """Resolve the model named by a memory summary (or the active default)."""
+    model, link = find_model(conn, engine, model_hint(items or []))
+    if link == "model_used":
+        link = "summary_model_used"
+    return model, link
 
 
 def link_run_model(conn, run_id: int, engine: str, items) -> bool:
@@ -469,6 +502,271 @@ def link_models_to_datasets(conn) -> int:
     return models_updated
 
 
+def model_role(path_name: str | None) -> str:
+    """``xgboost_memory_full_model.json`` -> ``full``; everything else default."""
+    stem = Path(path_name or "").stem.lower()
+    return "full" if stem.endswith("_full_model") else "default"
+
+
+def refresh_model_registry(conn) -> dict[str, int]:
+    """Choose the active model per engine/role and retire older artifacts.
+
+    ``full`` variants (memory/host_web) are separate roles and stay active
+    alongside the default artifact. Other rows in the same engine/role are
+    historical; they remain queryable but are marked ``retired_at``.
+    """
+    rows = conn.execute(
+        "SELECT id, engine, path, version, manifest_path FROM models ORDER BY id"
+    ).fetchall()
+    groups: dict[tuple[str, str], list] = {}
+    for row in rows:
+        engine = row["engine"] or "unknown"
+        role = model_role(row["path"] or row["version"])
+        groups.setdefault((engine, role), []).append(row)
+
+    active = 0
+    retired = 0
+    valid: set[tuple[str, str]] = set()
+    for (engine, role), members in groups.items():
+        chosen = max(members, key=lambda item: int(item["id"]))
+        chosen_id = int(chosen["id"])
+        valid.add((engine, role))
+        for member in members:
+            member_id = int(member["id"])
+            if member_id == chosen_id:
+                note = None
+                if not member["manifest_path"]:
+                    note = PROVENANCE_GAP_NOTE.get(
+                        engine, "No manifest recorded for this model."
+                    )
+                conn.execute(
+                    "UPDATE models SET retired_at = NULL, provenance_note = ? "
+                    "WHERE id = ?",
+                    (note, member_id),
+                )
+                store.upsert_model_registry(conn, engine, member_id, role)
+                active += 1
+            else:
+                conn.execute(
+                    "UPDATE models SET retired_at = COALESCE(retired_at, datetime('now')), "
+                    "provenance_note = ? WHERE id = ?",
+                    (f"Historical artifact superseded by model #{chosen_id}.", member_id),
+                )
+                retired += 1
+
+    for row in conn.execute("SELECT engine, role FROM model_registry").fetchall():
+        key = (row["engine"], row["role"])
+        if key not in valid:
+            conn.execute(
+                "DELETE FROM model_registry WHERE engine = ? AND role = ?", key
+            )
+    conn.commit()
+    return {"models_active": active, "models_retired": retired}
+
+
+def _capture_label(entry: dict) -> int | None:
+    try:
+        label = int(entry.get("label"))
+    except (TypeError, ValueError):
+        return None
+    return label if label in (0, 1) else None
+
+
+def _capture_probability(entry: dict) -> float | None:
+    for key in ("eventlog_probability", "probability"):
+        value = entry.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    return None
+
+
+def _capture_risk(entry: dict, probability: float | None) -> float | None:
+    risk = parse_score(entry.get("risk_score"))
+    if risk is not None:
+        return risk
+    return round(probability * 100, 2) if probability is not None else None
+
+
+def _scoring_link(link: str | None) -> str | None:
+    return "scoring_model_used" if link == "model_used" else link
+
+
+def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
+    """Normalize a scoring export into capture cases, features and runs.
+
+    The source JSON stays in ``documents``; only scores and feature vectors
+    (already metadata) are normalized here. Idempotent on
+    ``(engine, external_id)``.
+    """
+    source = Path(path) if path is not None else SCORING_PATH
+    counts = {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0}
+    if not source.is_file():
+        return counts
+    try:
+        payload = json.loads(source.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return counts
+    if not isinstance(payload, dict):
+        return counts
+
+    rel = relative(source)
+    doc = conn.execute("SELECT id FROM documents WHERE path = ?", (rel,)).fetchone()
+    source_document_id = int(doc["id"]) if doc else None
+
+    for engine in ("eventlog", "host"):
+        entries = payload.get(engine)
+        if not isinstance(entries, dict):
+            continue
+        for capture, entry in entries.items():
+            if not isinstance(entry, dict):
+                continue
+            label = _capture_label(entry)
+            case_name = f"AtomicRed/{capture}"
+            existing_case = conn.execute(
+                "SELECT id, label FROM cases WHERE name = ?", (case_name,)
+            ).fetchone()
+            case_label = label
+            if (
+                existing_case
+                and existing_case["label"] is not None
+                and label is not None
+                and int(existing_case["label"]) != label
+            ):
+                case_label = None  # conflicting engine labels: keep the first
+            case_id = store.upsert_case(
+                conn,
+                case_name,
+                label=case_label,
+                source=rel,
+                notes="Atomic Red Team capture",
+                kind="capture",
+            )
+
+            hint = entry.get("model_used")
+            hint = hint if isinstance(hint, str) and hint else None
+            model, link = find_model(conn, engine, hint)
+            model_id = int(model["id"]) if model is not None else None
+            dataset_id = model["dataset_id"] if model is not None else None
+            feature_version = (
+                model["feature_schema_version"] if model is not None else None
+            )
+            link = _scoring_link(link)
+
+            probability = _capture_probability(entry)
+            risk = _capture_risk(entry, probability)
+            verdict = str(entry.get("verdict") or "").upper() or None
+            external_id = f"{engine}:{capture}"
+            config = {
+                "capture": capture,
+                "source": rel,
+                "threat_level": entry.get("threat_level"),
+            }
+            if entry.get("total_events") is not None:
+                config["total_events"] = entry.get("total_events")
+
+            existing = conn.execute(
+                "SELECT id, feature_id, model_id, dataset_id, source_document_id, "
+                "external_id, thresholds_json, feature_version, model_link, "
+                "probability, ground_truth_label, risk, verdict, config_json "
+                "FROM runs WHERE engine = ? AND external_id = ?",
+                (engine, external_id),
+            ).fetchone()
+            feature_id = (
+                int(existing["feature_id"])
+                if existing and existing["feature_id"]
+                else None
+            )
+            if feature_id is None:
+                features = entry.get("features")
+                if not isinstance(features, dict):
+                    features = {}
+                feature_payload = {
+                    "capture": capture,
+                    "engine": engine,
+                    "features": features,
+                }
+                if entry.get("total_events") is not None:
+                    feature_payload["total_events"] = entry.get("total_events")
+                before = conn.total_changes
+                feature_id = store.record_features(
+                    conn,
+                    case_id,
+                    engine,
+                    feature_payload,
+                    schema_version=feature_version,
+                )
+                if conn.total_changes > before:
+                    counts["scoring_features"] += 1
+
+            config_json = json.dumps(config, ensure_ascii=False, default=str)
+            desired = {
+                "model_id": model_id,
+                "dataset_id": dataset_id,
+                "feature_id": feature_id,
+                "source_document_id": source_document_id,
+                "external_id": external_id,
+                "thresholds_json": json.dumps(THRESHOLDS, ensure_ascii=False),
+                "feature_version": feature_version,
+                "model_link": link,
+                "probability": probability,
+                "ground_truth_label": label,
+                "risk": risk,
+                "verdict": verdict,
+                "config_json": config_json,
+            }
+
+            if existing:
+                changed = any(
+                    wanted is not None and existing[key] != wanted
+                    for key, wanted in desired.items()
+                )
+                if not changed:
+                    continue
+                run_id = int(existing["id"])
+                store.update_run_provenance(
+                    conn,
+                    run_id,
+                    model_id=model_id,
+                    dataset_id=dataset_id,
+                    feature_id=feature_id,
+                    source_document_id=source_document_id,
+                    external_id=external_id,
+                    thresholds=THRESHOLDS,
+                    feature_version=feature_version,
+                    model_link=link,
+                    probability=probability,
+                    ground_truth_label=label,
+                )
+                conn.execute(
+                    "UPDATE runs SET risk = COALESCE(?, risk), "
+                    "verdict = COALESCE(?, verdict), config_json = ? WHERE id = ?",
+                    (risk, verdict, config_json, run_id),
+                )
+                conn.commit()
+                counts["scoring_updated"] += 1
+            else:
+                store.record_run(
+                    conn,
+                    case_id,
+                    engine,
+                    model_id=model_id,
+                    config=config,
+                    risk=risk,
+                    verdict=verdict,
+                    dataset_id=dataset_id,
+                    feature_id=feature_id,
+                    source_document_id=source_document_id,
+                    external_id=external_id,
+                    thresholds=THRESHOLDS,
+                    feature_version=feature_version,
+                    model_link=link,
+                    probability=probability,
+                    ground_truth_label=label,
+                )
+                counts["scoring_runs"] += 1
+    return counts
+
+
 def _count_csv(path: Path) -> tuple[int, dict[str, int]]:
     rows = 0
     labels: dict[str, int] = {}
@@ -602,6 +900,11 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
         "alerts": 0,
         "models": 0,
         "models_updated": 0,
+        "models_active": 0,
+        "models_retired": 0,
+        "scoring_runs": 0,
+        "scoring_updated": 0,
+        "scoring_features": 0,
         "datasets_added": 0,
         "datasets_updated": 0,
     }
@@ -653,6 +956,13 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
         counts["models"] = models_added
         counts["models_updated"] = models_updated
         link_models_to_datasets(conn)
+        registry = refresh_model_registry(conn)
+        counts["models_active"] = registry["models_active"]
+        counts["models_retired"] = registry["models_retired"]
+
+    # Scoring runs use the registry when a summary does not name its model, so
+    # import after model ingestion. Safe to run when models are skipped.
+    counts.update(ingest_scoring(conn))
     return counts
 
 
@@ -677,8 +987,12 @@ def main() -> None:
     if not args.skip_models:
         print(f"Models added    : {counts['models']}")
         print(f"Models updated  : {counts['models_updated']}")
+        print(f"Models active   : {counts['models_active']}")
+        print(f"Models retired  : {counts['models_retired']}")
         print(f"Datasets added  : {counts['datasets_added']}")
         print(f"Datasets updated: {counts['datasets_updated']}")
+    print(f"Scoring runs    : +{counts['scoring_runs']} ~{counts['scoring_updated']}")
+    print(f"Scoring features: +{counts['scoring_features']}")
 
 
 if __name__ == "__main__":

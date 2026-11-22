@@ -679,6 +679,11 @@ def sync_once(
             backfill_counts = db_backfill.run_backfill(conn)
         results = sync_results(conn, explicit=explicit, force=force)
         db_backfill.link_models_to_datasets(conn)
+        if not skip_backfill:
+            # Re-run after documents exist so runs gain source_document_id.
+            # Add the counts; a second no-op pass must not hide the first.
+            for key, value in db_backfill.ingest_scoring(conn).items():
+                backfill_counts[key] = backfill_counts.get(key, 0) + value
     finally:
         conn.close()
 
@@ -693,6 +698,8 @@ def sync_once(
                 f"alerts +{backfill_counts['alerts']}, "
                 f"models +{backfill_counts['models']}"
                 f"~{backfill_counts.get('models_updated', 0)}, "
+                f"scoring +{backfill_counts.get('scoring_runs', 0)}"
+                f"~{backfill_counts.get('scoring_updated', 0)}, "
                 f"datasets +{backfill_counts['datasets_added']}/"
                 f"{backfill_counts['datasets_updated']}"
             )

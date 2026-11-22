@@ -75,6 +75,43 @@ _V4_INDEXES = (
     "CREATE INDEX IF NOT EXISTS idx_runs_dataset ON runs(dataset_id)",
 )
 
+# v5: first-class scoring results and deterministic active-model selection.
+_SCHEMA_V5 = {
+    "cases": (
+        ("kind", "TEXT NOT NULL DEFAULT 'case'"),
+    ),
+    "models": (
+        ("provenance_note", "TEXT"),
+        ("retired_at", "TEXT"),
+    ),
+    "runs": (
+        ("feature_id", "INTEGER REFERENCES features(id) ON DELETE SET NULL"),
+        ("source_document_id", "INTEGER REFERENCES documents(id) ON DELETE SET NULL"),
+        ("external_id", "TEXT"),
+        ("probability", "REAL"),
+        ("ground_truth_label", "INTEGER CHECK (ground_truth_label IN (0, 1))"),
+    ),
+}
+
+_V5_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS model_registry (
+        model_id     INTEGER PRIMARY KEY REFERENCES models(id) ON DELETE CASCADE,
+        engine       TEXT NOT NULL,
+        role         TEXT NOT NULL DEFAULT 'default',
+        activated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(engine, role)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_cases_kind ON cases(kind)",
+    "CREATE INDEX IF NOT EXISTS idx_model_registry_engine ON model_registry(engine)",
+    "CREATE INDEX IF NOT EXISTS idx_runs_feature ON runs(feature_id)",
+    "CREATE INDEX IF NOT EXISTS idx_runs_source_document ON runs(source_document_id)",
+    "CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_external "
+    "ON runs(engine, external_id) WHERE external_id IS NOT NULL",
+)
+
 
 def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -82,14 +119,18 @@ def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
 
 def _apply_migrations(conn: sqlite3.Connection) -> None:
     """Apply additive schema migrations that SQL files cannot express."""
-    for table, columns in _SCHEMA_V4.items():
-        existing = _table_columns(conn, table)
-        for name, definition in columns:
-            if name not in existing:
-                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+    for schema in (_SCHEMA_V4, _SCHEMA_V5):
+        for table, columns in schema.items():
+            existing = _table_columns(conn, table)
+            for name, definition in columns:
+                if name not in existing:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
     for statement in _V4_INDEXES:
         conn.execute(statement)
+    for statement in _V5_STATEMENTS:
+        conn.execute(statement)
     conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)")
+    conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (5)")
 
 
 def rebuild_fts(path: str | Path | None = None) -> None:
