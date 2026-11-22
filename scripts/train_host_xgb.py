@@ -31,6 +31,14 @@ from sklearn.model_selection import LeaveOneOut
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+from model_manifest import (  # noqa: E402
+    classification_metrics,
+    label_counts,
+    split_record,
+    write_manifest,
+)
 
 INPUT_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "host_training_data.csv"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
@@ -76,6 +84,8 @@ def train():
     X = df[FEATURE_COLUMNS].fillna(0)
     y = df["label"]
     print(f"\n  features = {len(FEATURE_COLUMNS)}")
+    params = model_params()
+    metrics = None
 
     # With only a handful of hosts a random hold-out is meaningless. Report a
     # leave-one-host-out estimate instead, then refit on every row.
@@ -83,10 +93,23 @@ def train():
         loo = LeaveOneOut()
         probs = []
         for train_idx, test_idx in loo.split(X):
-            fold = xgb.XGBClassifier(**model_params())
+            fold = xgb.XGBClassifier(**params)
             fold.fit(X.iloc[train_idx], y.iloc[train_idx])
             probs.append(float(fold.predict_proba(X.iloc[test_idx])[0, 1]))
         preds = (pd.Series(probs) >= 0.5).astype(int).to_numpy()
+        metrics = classification_metrics(y, preds, probs)
+        split = split_record(
+            "leave_one_host_out",
+            train_rows=len(df) - 1,
+            test_rows=1,
+            folds=len(df),
+            fit_scope="all_rows_refit",
+            case_aware=True,
+            notes=(
+                "Each fold holds out one host; the saved model is refit on all "
+                "hosts after the LOO estimate."
+            ),
+        )
         print("\n=== Leave-one-host-out ===")
         print(classification_report(y, preds, digits=4, zero_division=0))
         try:
@@ -97,8 +120,16 @@ def train():
         print("Per-host LOO probability:")
         for host, label, prob in zip(df["host"], y, probs):
             print(f"  {host:40} label={label} p={prob:.4f}")
+    else:
+        split = split_record(
+            "none",
+            train_rows=len(df),
+            test_rows=0,
+            fit_scope="all_rows_refit",
+            notes="No hold-out was computed for this dataset size.",
+        )
 
-    model = xgb.XGBClassifier(**model_params())
+    model = xgb.XGBClassifier(**params)
     model.fit(X, y)
 
     gains = pd.Series(model.get_booster().get_score(importance_type="gain"), name="gain")
@@ -132,6 +163,27 @@ def train():
         encoding="utf-8",
     )
     print(f"\nSaved {model_file} and {stats_file} to {MODELS_DIR}")
+
+    manifest = write_manifest(
+        MODELS_DIR / model_file,
+        engine="host",
+        dataset_name="host_training_data",
+        dataset_path=INPUT_CSV,
+        dataset_rows=len(df),
+        dataset_label_counts=label_counts(y),
+        feature_names=FEATURE_COLUMNS,
+        feature_schema_version="host-counts-v1",
+        features_mode="count",
+        split=split,
+        params=params,
+        metrics=metrics,
+        seed=42,
+        notes=(
+            "Metrics come from leave-one-host-out when the dataset is small; "
+            "the saved model is refit on all hosts."
+        ),
+    )
+    print(f"Saved provenance manifest: {manifest.name}")
 
 
 if __name__ == "__main__":

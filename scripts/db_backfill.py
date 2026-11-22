@@ -18,6 +18,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 import tarfile
 from datetime import datetime
@@ -25,6 +26,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from app.db import connect, init_db  # noqa: E402
 from app.db import store  # noqa: E402
@@ -35,8 +37,15 @@ from app.db.ingest import (  # noqa: E402
     load_feature_payload,
     sha256_file,
 )
+from model_manifest import manifest_path_for, read_manifest  # noqa: E402
 
 VERDICT_RANK = {"BENIGN": 0, "SUSPICIOUS": 1, "MALICIOUS": 2}
+THRESHOLDS = {
+    "malicious": 80.0,
+    "suspicious_high": 65.0,
+    "suspicious_medium": 55.0,
+}
+MODEL_HINT_RE = re.compile(r"(xgboost_[A-Za-z0-9_]+\.json)")
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
 
@@ -121,7 +130,7 @@ def relative(path: Path) -> str:
     try:
         return str(path.relative_to(PROJECT_ROOT)).replace("\\", "/")
     except ValueError:
-        return str(path)
+        return str(path).replace("\\", "/")
 
 
 def parse_score(value) -> float | None:
@@ -146,6 +155,64 @@ def worst_verdict(values) -> str | None:
         if rank > best_rank:
             best, best_rank = text, rank
     return best
+
+
+def model_hint(items) -> str | None:
+    """Filename of the model named by a case summary, when it records one."""
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        evidence = item.get("EvidenceModel")
+        if isinstance(evidence, dict):
+            diagnostics = evidence.get("dump_diagnostics")
+            if isinstance(diagnostics, dict):
+                match = MODEL_HINT_RE.search(str(diagnostics.get("model_used") or ""))
+                if match:
+                    return match.group(1)
+        for key in ("model_used", "model", "model_file"):
+            match = MODEL_HINT_RE.search(str(item.get(key) or ""))
+            if match:
+                return match.group(1)
+    return None
+
+
+def find_run_model(conn, engine: str, items) -> tuple[object | None, str | None]:
+    """Resolve the model that produced a summary.
+
+    A summary that names ``model_used`` is linked to that exact artifact. Older
+    summaries fall back to the latest model for the engine, which is recorded
+    as ``inferred_latest`` rather than presented as fact.
+    """
+    hint = model_hint(items)
+    if hint:
+        row = conn.execute(
+            "SELECT * FROM models WHERE path LIKE ? OR version = ? "
+            "ORDER BY id DESC LIMIT 1",
+            (f"%{hint}", Path(hint).stem),
+        ).fetchone()
+        if row:
+            return row, "summary_model_used"
+    row = conn.execute(
+        "SELECT * FROM models WHERE engine = ? ORDER BY id DESC LIMIT 1",
+        (engine,),
+    ).fetchone()
+    return (row, "inferred_latest") if row else (None, None)
+
+
+def link_run_model(conn, run_id: int, engine: str, items) -> bool:
+    """Attach model, dataset and threshold provenance to an existing run."""
+    model, link = find_run_model(conn, engine, items)
+    if model is None:
+        return False
+    return store.update_run_provenance(
+        conn,
+        run_id,
+        model_id=int(model["id"]),
+        dataset_id=model["dataset_id"],
+        thresholds=THRESHOLDS,
+        feature_version=model["feature_schema_version"],
+        model_link=link,
+    )
 
 
 def summary_items(payload):
@@ -186,12 +253,15 @@ def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, 
         "processes": len(items),
     }
     config_json = json.dumps(config, ensure_ascii=False, default=str)
+    model, model_link = find_run_model(conn, "memory", items)
     existing = conn.execute(
         "SELECT id FROM runs WHERE case_id = ? AND engine = ? AND config_json = ?",
         (case_id, "memory", config_json),
     ).fetchone()
     if existing:
-        return int(existing["id"]), 0, False
+        run_id = int(existing["id"])
+        link_run_model(conn, run_id, "memory", items)
+        return run_id, 0, False
 
     reasons = [
         {
@@ -207,10 +277,15 @@ def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, 
         conn,
         case_id,
         "memory",
+        model_id=int(model["id"]) if model is not None else None,
         config=config,
         risk=max(scores) if scores else None,
         verdict=verdict,
         reasons=reasons,
+        dataset_id=model["dataset_id"] if model is not None else None,
+        thresholds=THRESHOLDS,
+        feature_version=model["feature_schema_version"] if model is not None else None,
+        model_link=model_link,
     )
 
     alerts = 0
@@ -253,32 +328,145 @@ def engine_from_model(name: str) -> str:
     return "unknown"
 
 
-def ingest_models(conn) -> int:
-    models = 0
+def manifest_provenance(conn, model_path: Path, manifest: dict | None) -> dict:
+    """Map a manifest onto columns in the ``models`` table."""
+    if not manifest:
+        return {}
+    dataset = manifest.get("dataset") if isinstance(manifest.get("dataset"), dict) else {}
+    features = manifest.get("features") if isinstance(manifest.get("features"), dict) else {}
+    split = manifest.get("split") if isinstance(manifest.get("split"), dict) else None
+    dataset_name = dataset.get("name")
+    dataset_id = None
+    if dataset_name:
+        row = store.get_dataset_by_name(conn, str(dataset_name))
+        if row:
+            dataset_id = int(row["id"])
+    fields = {
+        "dataset_id": dataset_id,
+        "dataset_name": dataset_name,
+        "dataset_sha256": dataset.get("sha256"),
+        "feature_schema_version": features.get("schema_version"),
+        "split": split,
+        "code_commit": manifest.get("code_commit"),
+        "train_rows": split.get("train_rows") if split else None,
+        "test_rows": split.get("test_rows") if split else None,
+        "manifest_path": relative(manifest_path_for(model_path)),
+        "provenance_source": manifest.get("provenance_source") or "training_run",
+        "params": manifest.get("params"),
+        "metrics": manifest.get("metrics"),
+    }
+    return {key: value for key, value in fields.items() if value is not None}
+
+
+def _json_value(value):
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
+def provenance_differs(existing, fields: dict) -> bool:
+    for key, value in fields.items():
+        column = store.MODEL_PROVENANCE_COLUMNS[key]
+        current = _json_value(existing[column])
+        wanted = _json_value(value)
+        if current != wanted:
+            return True
+    return False
+
+
+def ingest_model(
+    conn, path: Path, engine_hint: str | None = None
+) -> tuple[int, bool, bool]:
+    """Import one model artifact and its manifest. Returns (id, created, updated)."""
+    digest = sha256_file(path)
+    rel = relative(path)
+    manifest = read_manifest(path)
+    fields = manifest_provenance(conn, path, manifest)
+    engine = (
+        (manifest or {}).get("engine")
+        or (engine_hint if engine_hint and engine_hint != "unknown" else None)
+        or engine_from_model(path.name)
+    )
+    existing = conn.execute(
+        "SELECT * FROM models WHERE path = ? AND sha256 = ? ORDER BY id DESC LIMIT 1",
+        (rel, digest),
+    ).fetchone()
+    if existing:
+        model_id = int(existing["id"])
+        if fields and provenance_differs(existing, fields):
+            store.update_model_provenance(conn, model_id, **fields)
+            return model_id, False, True
+        return model_id, False, False
+
+    model_id = store.record_model(
+        conn,
+        engine=engine,
+        version=path.stem,
+        path=rel,
+        sha256=digest,
+        trained_at=datetime.fromtimestamp(path.stat().st_mtime).isoformat(
+            timespec="seconds"
+        ),
+        **fields,
+    )
+    return model_id, True, bool(fields)
+
+
+def ingest_models(conn) -> tuple[int, int]:
+    added = 0
+    updated = 0
     if not MODELS_DIR.exists():
-        return models
+        return added, updated
 
     for path in sorted(MODELS_DIR.glob("xgboost_*_model.json")):
-        digest = sha256_file(path)
-        rel = relative(path)
-        existing = conn.execute(
-            "SELECT id FROM models WHERE path = ? AND sha256 = ?", (rel, digest)
-        ).fetchone()
-        if existing:
-            continue
-        store.record_model(
-            conn,
-            engine=engine_from_model(path.name),
-            version=path.stem,
-            path=rel,
-            sha256=digest,
-            trained_at=datetime.fromtimestamp(path.stat().st_mtime).isoformat(
-                timespec="seconds"
-            ),
-        )
-        models += 1
+        _, created, changed = ingest_model(conn, path)
+        added += 1 if created else 0
+        updated += 1 if changed and not created else 0
 
-    return models
+    return added, updated
+
+
+def link_models_to_datasets(conn) -> int:
+    """Resolve dataset links once exported datasets have been imported.
+
+    Models are often ingested before ``data/results`` datasets during a sync,
+    so this second pass is what turns a recorded dataset name into a real FK.
+    """
+    cursor = conn.execute(
+        """
+        UPDATE models
+        SET dataset_id = (
+            SELECT d.id FROM datasets d
+            WHERE d.name = models.dataset_name
+            ORDER BY d.id LIMIT 1
+        )
+        WHERE dataset_id IS NULL AND dataset_name IS NOT NULL
+        """
+    )
+    models_updated = cursor.rowcount if cursor.rowcount and cursor.rowcount > 0 else 0
+    conn.execute(
+        """
+        UPDATE runs
+        SET dataset_id = (
+            SELECT m.dataset_id FROM models m WHERE m.id = runs.model_id
+        )
+        WHERE dataset_id IS NULL AND model_id IS NOT NULL
+        """
+    )
+    conn.execute(
+        """
+        UPDATE runs
+        SET feature_version = (
+            SELECT m.feature_schema_version FROM models m WHERE m.id = runs.model_id
+        )
+        WHERE feature_version IS NULL AND model_id IS NOT NULL
+        """
+    )
+    conn.commit()
+    return models_updated
 
 
 def _count_csv(path: Path) -> tuple[int, dict[str, int]]:
@@ -413,6 +601,7 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
         "runs": 0,
         "alerts": 0,
         "models": 0,
+        "models_updated": 0,
         "datasets_added": 0,
         "datasets_updated": 0,
     }
@@ -456,10 +645,14 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
                 counts["alerts"] += alerts
 
     if not skip_models:
-        counts["models"] = ingest_models(conn)
+        # Datasets first so a manifest's dataset name resolves to a real FK.
         added, updated = ingest_datasets(conn)
         counts["datasets_added"] = added
         counts["datasets_updated"] = updated
+        models_added, models_updated = ingest_models(conn)
+        counts["models"] = models_added
+        counts["models_updated"] = models_updated
+        link_models_to_datasets(conn)
     return counts
 
 
@@ -483,6 +676,7 @@ def main() -> None:
     print(f"Alerts added    : {counts['alerts']}")
     if not args.skip_models:
         print(f"Models added    : {counts['models']}")
+        print(f"Models updated  : {counts['models_updated']}")
         print(f"Datasets added  : {counts['datasets_added']}")
         print(f"Datasets updated: {counts['datasets_updated']}")
 

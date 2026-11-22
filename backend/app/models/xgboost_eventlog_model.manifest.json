@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "engine": "eventlog",
+  "provenance_source": "reconstructed_config",
+  "generated_at_utc": "2026-11-22T11:14:48Z",
+  "code_commit": "3014de3bf585204bb06e2f02bad4d72563847e56",
+  "model": {
+    "path": "backend/app/models/xgboost_eventlog_model.json",
+    "sha256": "2163e0d43d6ef0492febf5302a2c62a6f564afe86cff06748173886ca8714020",
+    "trained_at_utc": "2026-11-21T12:03:33+03:00"
+  },
+  "dataset": {
+    "name": "eventlog_training_data",
+    "path": "backend/app/models/eventlog_training_data.csv",
+    "sha256": "d8b9d8cafe2f0ce9fadffa8df0ea9942850faa04512b3b5f93a46d00123a9743",
+    "rows": 496,
+    "label_counts": {
+      "1": 346,
+      "0": 150
+    }
+  },
+  "features": {
+    "schema_version": "eventlog-proportion-v1",
+    "names": [
+      "auth",
+      "process",
+      "account",
+      "persistence",
+      "scripting",
+      "lateral",
+      "antiforensics"
+    ],
+    "mode": "proportion"
+  },
+  "split": {
+    "strategy": "random_stratified",
+    "train_rows": 396,
+    "test_rows": 100,
+    "test_size": 0.2,
+    "random_state": 42,
+    "stratified": true,
+    "fit_scope": "all_rows_refit",
+    "case_aware": false,
+    "notes": "Dataset carries host/source columns but the held-out split was row-level; recorded so same-host leakage can be checked."
+  },
+  "params": {
+    "n_estimators": 300,
+    "max_depth": 3,
+    "learning_rate": 0.05,
+    "subsample": 0.9,
+    "colsample_bytree": 0.9,
+    "min_child_weight": 1.0,
+    "scale_pos_weight": 1.0,
+    "random_state": 42,
+    "eval_metric": "logloss",
+    "tree_method": "hist",
+    "n_jobs": -1
+  },
+  "metrics": null,
+  "seed": 42,
+  "notes": "Model artifact predates manifest recording. Dataset hash/rows/labels, feature schema, split configuration and params were reconstructed from the training script and the current training file. Training metrics are unavailable; rerun scripts/train_eventlog_xgb.py to record them."
+}

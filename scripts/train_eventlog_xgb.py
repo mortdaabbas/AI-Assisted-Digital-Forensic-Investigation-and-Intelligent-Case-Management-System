@@ -25,6 +25,14 @@ from sklearn.model_selection import train_test_split
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+from model_manifest import (  # noqa: E402
+    classification_metrics,
+    label_counts,
+    split_record,
+    write_manifest,
+)
 
 INPUT_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_training_data.csv"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
@@ -46,6 +54,22 @@ def _as_model_features(df: pd.DataFrame) -> pd.DataFrame:
         return df[FEATURE_COLUMNS].fillna(0)
     totals = df["total_events"].replace(0, 1)
     return df[FEATURE_COLUMNS].div(totals, axis=0).fillna(0)
+
+
+def model_params() -> dict:
+    return dict(
+        n_estimators=300,
+        max_depth=3,
+        learning_rate=0.05,
+        subsample=0.9,
+        colsample_bytree=0.9,
+        min_child_weight=1.0,
+        scale_pos_weight=1.0,
+        random_state=42,
+        eval_metric="logloss",
+        tree_method="hist",
+        n_jobs=-1,
+    )
 
 
 def train():
@@ -70,24 +94,13 @@ def train():
         X, y, test_size=0.2, random_state=42, stratify=y
     )
 
-    params = dict(
-        n_estimators=300,
-        max_depth=3,
-        learning_rate=0.05,
-        subsample=0.9,
-        colsample_bytree=0.9,
-        min_child_weight=1.0,
-        scale_pos_weight=scale_pos_weight,
-        random_state=42,
-        eval_metric="logloss",
-        tree_method="hist",
-        n_jobs=-1,
-    )
+    params = model_params()
     eval_model = xgb.XGBClassifier(**params)
     eval_model.fit(X_train, y_train)
 
     probs = eval_model.predict_proba(X_test)[:, 1]
     preds = (probs >= 0.5).astype(int)
+    metrics = classification_metrics(y_test, preds, probs)
 
     print(f"\n=== Event Log XGBoost ({len(FEATURE_COLUMNS)} features: {', '.join(FEATURE_COLUMNS)})")
     print(classification_report(y_test, preds, digits=4))
@@ -130,6 +143,39 @@ def train():
         encoding="utf-8",
     )
     print(f"\nSaved {model_file} and {stats_file} to {MODELS_DIR}")
+
+    manifest = write_manifest(
+        MODELS_DIR / model_file,
+        engine="eventlog",
+        dataset_name="eventlog_training_data",
+        dataset_path=INPUT_CSV,
+        dataset_rows=len(df),
+        dataset_label_counts=label_counts(y),
+        feature_names=FEATURE_COLUMNS,
+        feature_schema_version="eventlog-proportion-v1",
+        features_mode=FEATURE_MODE,
+        split=split_record(
+            "random_stratified",
+            train_rows=len(X_train),
+            test_rows=len(X_test),
+            test_size=0.2,
+            random_state=42,
+            stratified=True,
+            fit_scope="all_rows_refit",
+            case_aware=False,
+            notes=(
+                "Dataset carries host/source columns but the held-out split is "
+                "row-level; recorded so same-host leakage can be checked."
+            ),
+        ),
+        params=params,
+        metrics=metrics,
+        seed=42,
+        notes=(
+            "Metrics are from the 20% hold-out; the saved model is refit on all rows."
+        ),
+    )
+    print(f"Saved provenance manifest: {manifest.name}")
 
 
 if __name__ == "__main__":

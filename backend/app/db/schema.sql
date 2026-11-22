@@ -74,15 +74,25 @@ CREATE INDEX IF NOT EXISTS idx_fv_name_num ON feature_values(name, value_num);
 -- Models and training runs
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS models (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    engine       TEXT NOT NULL,
-    version      TEXT,
-    path         TEXT,
-    sha256       TEXT,
-    params_json  TEXT,
-    metrics_json TEXT,
-    trained_at   TEXT,
-    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+    engine                 TEXT NOT NULL,
+    version                TEXT,
+    path                   TEXT,
+    sha256                 TEXT,
+    params_json            TEXT,
+    metrics_json           TEXT,
+    trained_at             TEXT,
+    dataset_id             INTEGER REFERENCES datasets(id) ON DELETE SET NULL,
+    dataset_name           TEXT,
+    dataset_sha256         TEXT,
+    feature_schema_version TEXT,
+    split_json             TEXT,
+    code_commit            TEXT,
+    train_rows             INTEGER,
+    test_rows              INTEGER,
+    manifest_path          TEXT,
+    provenance_source      TEXT,
+    created_at             TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_models_engine ON models(engine);
 
@@ -131,18 +141,23 @@ CREATE TABLE IF NOT EXISTS sync_state (
 -- Scoring runs, verdicts and rule flags
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id      INTEGER REFERENCES cases(id) ON DELETE SET NULL,
-    engine       TEXT,
-    model_id     INTEGER REFERENCES models(id) ON DELETE SET NULL,
-    config_json  TEXT,
-    risk         REAL,
-    verdict      TEXT,
-    reasons_json TEXT,
-    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id         INTEGER REFERENCES cases(id) ON DELETE SET NULL,
+    engine          TEXT,
+    model_id        INTEGER REFERENCES models(id) ON DELETE SET NULL,
+    dataset_id      INTEGER REFERENCES datasets(id) ON DELETE SET NULL,
+    config_json     TEXT,
+    thresholds_json TEXT,
+    feature_version TEXT,
+    model_link      TEXT,
+    risk            REAL,
+    verdict         TEXT,
+    reasons_json    TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_runs_case    ON runs(case_id);
 CREATE INDEX IF NOT EXISTS idx_runs_verdict ON runs(verdict);
+CREATE INDEX IF NOT EXISTS idx_runs_model   ON runs(model_id);
 
 CREATE TABLE IF NOT EXISTS alerts (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -185,3 +200,5 @@ END;
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (2);
 INSERT OR IGNORE INTO schema_migrations(version) VALUES (3);
+-- v4 (training/scoring provenance) is applied by backend/app/db/db.py so that
+-- databases created before the columns existed are migrated in place.

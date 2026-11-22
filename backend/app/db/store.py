@@ -170,12 +170,26 @@ def record_model(
     params: dict[str, Any] | None = None,
     metrics: dict[str, Any] | None = None,
     trained_at: str | None = None,
+    dataset_id: int | None = None,
+    dataset_name: str | None = None,
+    dataset_sha256: str | None = None,
+    feature_schema_version: str | None = None,
+    split: dict[str, Any] | None = None,
+    code_commit: str | None = None,
+    train_rows: int | None = None,
+    test_rows: int | None = None,
+    manifest_path: str | None = None,
+    provenance_source: str | None = None,
 ) -> int:
     cursor = conn.execute(
         """
-        INSERT INTO models(engine, version, path, sha256, params_json,
-                           metrics_json, trained_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO models(
+            engine, version, path, sha256, params_json, metrics_json,
+            trained_at, dataset_id, dataset_name, dataset_sha256,
+            feature_schema_version, split_json, code_commit, train_rows,
+            test_rows, manifest_path, provenance_source
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             engine,
@@ -185,10 +199,61 @@ def record_model(
             _json_dumps(params) if params is not None else None,
             _json_dumps(metrics) if metrics is not None else None,
             trained_at,
+            dataset_id,
+            dataset_name,
+            dataset_sha256,
+            feature_schema_version,
+            _json_dumps(split) if split is not None else None,
+            code_commit,
+            train_rows,
+            test_rows,
+            manifest_path,
+            provenance_source,
         ),
     )
     conn.commit()
     return int(cursor.lastrowid)
+
+
+MODEL_PROVENANCE_COLUMNS = {
+    "dataset_id": "dataset_id",
+    "dataset_name": "dataset_name",
+    "dataset_sha256": "dataset_sha256",
+    "feature_schema_version": "feature_schema_version",
+    "split": "split_json",
+    "code_commit": "code_commit",
+    "train_rows": "train_rows",
+    "test_rows": "test_rows",
+    "manifest_path": "manifest_path",
+    "provenance_source": "provenance_source",
+    "params": "params_json",
+    "metrics": "metrics_json",
+}
+_JSON_MODEL_FIELDS = {"split", "params", "metrics"}
+
+
+def update_model_provenance(
+    conn: sqlite3.Connection, model_id: int, **fields: Any
+) -> bool:
+    """Update only the provenance fields supplied (None values are skipped)."""
+    updates: list[str] = []
+    values: list[Any] = []
+    for key, value in fields.items():
+        column = MODEL_PROVENANCE_COLUMNS.get(key)
+        if column is None or value is None:
+            continue
+        if key in _JSON_MODEL_FIELDS and not isinstance(value, str):
+            value = _json_dumps(value)
+        updates.append(f"{column} = ?")
+        values.append(value)
+    if not updates:
+        return False
+    conn.execute(
+        "UPDATE models SET " + ", ".join(updates) + " WHERE id = ?",
+        values + [model_id],
+    )
+    conn.commit()
+    return True
 
 
 def record_run(
@@ -200,18 +265,29 @@ def record_run(
     risk: float | None = None,
     verdict: str | None = None,
     reasons: Any = None,
+    dataset_id: int | None = None,
+    thresholds: dict[str, Any] | None = None,
+    feature_version: str | None = None,
+    model_link: str | None = None,
 ) -> int:
     cursor = conn.execute(
         """
-        INSERT INTO runs(case_id, engine, model_id, config_json, risk, verdict,
-                         reasons_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO runs(
+            case_id, engine, model_id, dataset_id, config_json,
+            thresholds_json, feature_version, model_link, risk, verdict,
+            reasons_json
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             case_id,
             engine,
             model_id,
+            dataset_id,
             _json_dumps(config) if config is not None else None,
+            _json_dumps(thresholds) if thresholds is not None else None,
+            feature_version,
+            model_link,
             risk,
             verdict,
             _json_dumps(reasons) if reasons is not None else None,
@@ -219,6 +295,39 @@ def record_run(
     )
     conn.commit()
     return int(cursor.lastrowid)
+
+
+_RUN_PROVENANCE_COLUMNS = {
+    "model_id": "model_id",
+    "dataset_id": "dataset_id",
+    "thresholds": "thresholds_json",
+    "feature_version": "feature_version",
+    "model_link": "model_link",
+}
+
+
+def update_run_provenance(
+    conn: sqlite3.Connection, run_id: int, **fields: Any
+) -> bool:
+    """Link an existing run to its model/dataset without changing its verdict."""
+    updates: list[str] = []
+    values: list[Any] = []
+    for key, value in fields.items():
+        column = _RUN_PROVENANCE_COLUMNS.get(key)
+        if column is None or value is None:
+            continue
+        if key == "thresholds" and not isinstance(value, str):
+            value = _json_dumps(value)
+        updates.append(f"{column} = ?")
+        values.append(value)
+    if not updates:
+        return False
+    conn.execute(
+        "UPDATE runs SET " + ", ".join(updates) + " WHERE id = ?",
+        values + [run_id],
+    )
+    conn.commit()
+    return True
 
 
 def record_alert(
@@ -532,11 +641,15 @@ def search_runs(
         where.append("r.risk >= ?")
         params.append(min_risk)
 
-    base = " FROM runs r LEFT JOIN cases c ON c.id = r.case_id"
+    base = (
+        " FROM runs r LEFT JOIN cases c ON c.id = r.case_id "
+        "LEFT JOIN models m ON m.id = r.model_id"
+    )
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
     return _paged(
         conn,
-        "SELECT r.*, c.name AS case_name"
+        "SELECT r.*, c.name AS case_name, m.version AS model_version, "
+        "m.feature_schema_version AS model_feature_schema_version"
         + base
         + where_sql
         + " ORDER BY r.id DESC",
@@ -786,6 +899,18 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
         "models": count("models"),
         "datasets": count("datasets"),
         "results": count("documents"),
+        "models_with_manifest": int(conn.execute(
+            "SELECT COUNT(*) FROM models WHERE manifest_path IS NOT NULL"
+        ).fetchone()[0]),
+        "models_with_metrics": int(conn.execute(
+            "SELECT COUNT(*) FROM models WHERE metrics_json IS NOT NULL"
+        ).fetchone()[0]),
+        "runs_with_model": int(conn.execute(
+            "SELECT COUNT(*) FROM runs WHERE model_id IS NOT NULL"
+        ).fetchone()[0]),
+        "runs_with_thresholds": int(conn.execute(
+            "SELECT COUNT(*) FROM runs WHERE thresholds_json IS NOT NULL"
+        ).fetchone()[0]),
         "labels": labels,
         "verdicts": verdicts,
         "families": families,

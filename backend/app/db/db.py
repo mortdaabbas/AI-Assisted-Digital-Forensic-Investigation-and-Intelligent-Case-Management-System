@@ -36,10 +36,60 @@ def init_db(path: str | Path | None = None) -> Path:
     conn = connect(db_path)
     try:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        _apply_migrations(conn)
         conn.commit()
     finally:
         conn.close()
     return db_path
+
+
+# ---------------------------------------------------------------------------
+# Migrations
+# ---------------------------------------------------------------------------
+# SQLite has no "ADD COLUMN IF NOT EXISTS", so migrations inspect PRAGMA
+# table_info first. This keeps old databases working without a rebuild.
+_SCHEMA_V4 = {
+    "models": (
+        ("dataset_id", "INTEGER REFERENCES datasets(id) ON DELETE SET NULL"),
+        ("dataset_name", "TEXT"),
+        ("dataset_sha256", "TEXT"),
+        ("feature_schema_version", "TEXT"),
+        ("split_json", "TEXT"),
+        ("code_commit", "TEXT"),
+        ("train_rows", "INTEGER"),
+        ("test_rows", "INTEGER"),
+        ("manifest_path", "TEXT"),
+        ("provenance_source", "TEXT"),
+    ),
+    "runs": (
+        ("dataset_id", "INTEGER REFERENCES datasets(id) ON DELETE SET NULL"),
+        ("thresholds_json", "TEXT"),
+        ("feature_version", "TEXT"),
+        ("model_link", "TEXT"),
+    ),
+}
+
+_V4_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS idx_models_dataset ON models(dataset_id)",
+    "CREATE INDEX IF NOT EXISTS idx_runs_model ON runs(model_id)",
+    "CREATE INDEX IF NOT EXISTS idx_runs_dataset ON runs(dataset_id)",
+)
+
+
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _apply_migrations(conn: sqlite3.Connection) -> None:
+    """Apply additive schema migrations that SQL files cannot express."""
+    for table, columns in _SCHEMA_V4.items():
+        existing = _table_columns(conn, table)
+        for name, definition in columns:
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+    for statement in _V4_INDEXES:
+        conn.execute(statement)
+    conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)")
 
 
 def rebuild_fts(path: str | Path | None = None) -> None:

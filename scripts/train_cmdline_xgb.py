@@ -17,8 +17,15 @@ from sklearn.model_selection import train_test_split
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from app.engines.cmdline_engine import CommandLineEngine  # noqa: E402
+from model_manifest import (  # noqa: E402
+    classification_metrics,
+    label_counts,
+    split_record,
+    write_manifest,
+)
 
 ARCHIVE_PATH = PROJECT_ROOT / "ast_ps1_by_label.tar.gz"
 MODEL_PATH = PROJECT_ROOT / "backend" / "app" / "models" / "xgboost_cmdline_model.json"
@@ -179,18 +186,55 @@ def main() -> None:
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42, stratify=y
     )
-    model = xgb.XGBClassifier(
+    params = dict(
         n_estimators=400, max_depth=6, learning_rate=0.05, subsample=0.8,
         colsample_bytree=0.9, random_state=42, eval_metric="logloss",
         tree_method="hist",
     )
+    model = xgb.XGBClassifier(**params)
     model.fit(X_train, y_train)
     predictions = model.predict_proba(X_test)[:, 1]
+    metrics = classification_metrics(y_test, model.predict(X_test), predictions)
+    split = split_record(
+        "random_stratified",
+        train_rows=len(X_train),
+        test_rows=len(X_test),
+        test_size=0.2,
+        random_state=42,
+        stratified=True,
+        fit_scope="train_split_only",
+        case_aware=False,
+        notes=(
+            "Rows are synthetic system/app negatives, encoded positives and "
+            "labelled PowerShell archive scripts; there is no case grouping."
+        ),
+    )
     print(classification_report(y_test, model.predict(X_test), digits=4))
     print(f"Held-out ROC AUC: {roc_auc_score(y_test, predictions):.4f}")
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     model.save_model(MODEL_PATH)
+
+    manifest = write_manifest(
+        MODEL_PATH,
+        engine="cmdline",
+        dataset_name="cmdline_training_data",
+        dataset_path=ARCHIVE_PATH,
+        dataset_rows=len(X),
+        dataset_label_counts=label_counts(y),
+        feature_names=FEATURE_NAMES,
+        feature_schema_version="cmdline-10features-v1",
+        features_mode="command-line",
+        split=split,
+        params=params,
+        metrics=metrics,
+        seed=42,
+        notes=(
+            "Dataset hash covers the PowerShell archive only; synthetic rows "
+            "are generated deterministically from seed 42."
+        ),
+    )
     print(f"Saved {MODEL_PATH} ({len(X):,} records, {len(FEATURE_NAMES)} features)")
+    print(f"Saved provenance manifest: {manifest.name}")
 
 
 if __name__ == "__main__":

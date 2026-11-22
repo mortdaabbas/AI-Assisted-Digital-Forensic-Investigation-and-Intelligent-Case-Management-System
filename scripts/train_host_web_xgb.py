@@ -28,9 +28,17 @@ from sklearn.model_selection import train_test_split
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 INPUT_CSV = PROJECT_ROOT / "datasets" / "host_web" / "host_web_training_data.csv"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
+
+from model_manifest import (  # noqa: E402
+    classification_metrics,
+    label_counts,
+    split_record,
+    write_manifest,
+)
 
 # Import feature schema from parser
 sys.path.insert(0, str(PROJECT_ROOT / "backend" / "app" / "parsers"))
@@ -78,12 +86,35 @@ def train() -> None:
         test_mask = df["case_id"].isin(test_cases)
         X_train, X_test = X[train_mask], X[test_mask]
         y_train, y_test = y[train_mask], y[test_mask]
+        split = split_record(
+            "case_id",
+            train_rows=len(X_train),
+            test_rows=len(X_test),
+            test_size=0.2,
+            random_state=42,
+            stratified=True,
+            train_cases=train_cases,
+            test_cases=test_cases,
+            fit_scope="train_split_only",
+            case_aware=True,
+        )
     else:
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=42, stratify=y
         )
+        split = split_record(
+            "random_stratified",
+            train_rows=len(X_train),
+            test_rows=len(X_test),
+            test_size=0.2,
+            random_state=42,
+            stratified=True,
+            fit_scope="train_split_only",
+            case_aware=False,
+            notes="No case_id column was present, so rows were split directly.",
+        )
 
-    model = xgb.XGBClassifier(
+    params = dict(
         n_estimators=300,
         max_depth=6,
         learning_rate=0.05,
@@ -95,10 +126,12 @@ def train() -> None:
         tree_method="hist",
         n_jobs=-1,
     )
+    model = xgb.XGBClassifier(**params)
     model.fit(X_train, y_train)
 
     probs = model.predict_proba(X_test)[:, 1]
     preds = (probs >= 0.5).astype(int)
+    metrics = classification_metrics(y_test, preds, probs)
 
     print(f"\n=== Host & Web XGBoost ({len(FEATURE_COLUMNS)} features)")
     print(classification_report(y_test, preds, digits=4))
@@ -128,6 +161,24 @@ def train() -> None:
         encoding="utf-8",
     )
     print(f"\nSaved {model_file} and {stats_file} to {MODELS_DIR}")
+
+    manifest = write_manifest(
+        MODELS_DIR / model_file,
+        engine="host_web",
+        dataset_name="host_web_training_data",
+        dataset_path=INPUT_CSV,
+        dataset_rows=len(df),
+        dataset_label_counts=label_counts(y),
+        feature_names=FEATURE_COLUMNS,
+        feature_schema_version=f"host_web-{len(FEATURE_COLUMNS)}features-v1",
+        features_mode="count",
+        split=split,
+        params=params,
+        metrics=metrics,
+        seed=42,
+        notes="Metrics are from the 20% split used to fit the saved model.",
+    )
+    print(f"Saved provenance manifest: {manifest.name}")
 
 
 if __name__ == "__main__":

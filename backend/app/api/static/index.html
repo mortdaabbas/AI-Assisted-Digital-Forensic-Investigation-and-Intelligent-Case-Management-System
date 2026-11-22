@@ -403,9 +403,9 @@ const COLUMNS = {
   cases: ["ID", "Case", "Label", "OS", "Source", "Created"],
   artifacts: ["Name", "Family", "Ext", "Size", "Case", "Path"],
   features: ["ID", "Case", "Engine", "Completeness", "Created"],
-  runs: ["ID", "Case", "Engine", "Risk", "Verdict", "Created"],
+  runs: ["ID", "Case", "Engine", "Model", "Risk", "Verdict", "Created"],
   alerts: ["ID", "Severity", "Rule", "Message", "Created"],
-  models: ["ID", "Engine", "Version", "Path", "SHA-256", "Trained"],
+  models: ["ID", "Engine", "Version", "Dataset", "Split", "Path", "SHA-256", "Trained"],
   datasets: ["ID", "Name", "Rows", "Labels", "Status", "Origin", "Created"],
   results: ["ID", "Name", "Kind", "Engine", "Size", "Imported", "Path"],
   documents: ["Name", "Case", "Kind", "Size", "Modified", "Path"]
@@ -516,9 +516,9 @@ async function loadStats() {
       ["Cases", s.cases, `${s.labels.malicious} malicious · ${s.labels.benign} benign · ${s.labels.unlabeled} unlabeled`],
       ["Artifacts", s.artifacts, `${(s.families || []).length} families indexed`],
       ["Features", s.features, "JSON payloads stored"],
-      ["Runs", s.runs, verdictText],
+      ["Runs", s.runs, `${verdictText} · ${s.runs_with_model || 0} model-linked`],
       ["Alerts", s.alerts, "rule flags"],
-      ["Models", s.models, "versions tracked"],
+      ["Models", s.models, `${s.models_with_manifest || 0} manifest · ${s.models_with_metrics || 0} metrics`],
       ["Datasets", s.datasets, "training CSVs tracked"],
       ["Results", s.results, "imported JSON / files"]
     ];
@@ -583,6 +583,7 @@ function rowHTML(tab, item) {
         <td class="mono">${item.id}</td>
         <td>${esc(item.case_name || "—")}</td>
         <td>${esc(item.engine || "—")}</td>
+        <td class="mono">${esc(item.model_version || (item.model_id ? `#${item.model_id}` : "—"))}</td>
         <td class="mono">${item.risk === null || item.risk === undefined ? "—" : Number(item.risk).toFixed(1)}</td>
         <td>${verdictBadge(item.verdict)}</td>
         <td class="mono">${esc(item.created_at)}</td>
@@ -596,14 +597,22 @@ function rowHTML(tab, item) {
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
     case "models":
-      return `<tr class="clickable" data-model="${item.id}">
-        <td class="mono">${item.id}</td>
-        <td><span class="badge info">${esc(item.engine || "—")}</span></td>
-        <td class="mono">${esc(item.version || "—")}</td>
-        <td class="mono path">${esc(item.path || "—")}</td>
-        <td class="mono">${item.sha256 ? esc(item.sha256.slice(0, 12)) + "…" : "—"}</td>
-        <td class="mono">${esc(item.trained_at || "—")}</td>
-      </tr>`;
+      {
+        const split = safeJson(item.split_json) || {};
+        const splitText = split.strategy
+          ? `${split.strategy}${split.case_aware === false ? " (row)" : ""}`
+          : "—";
+        return `<tr class="clickable" data-model="${item.id}">
+          <td class="mono">${item.id}</td>
+          <td><span class="badge info">${esc(item.engine || "—")}</span></td>
+          <td class="mono">${esc(item.version || "—")}</td>
+          <td class="mono">${esc(item.dataset_name || (item.dataset_id ? `#${item.dataset_id}` : "—"))}</td>
+          <td class="mono">${esc(splitText)}</td>
+          <td class="mono path">${esc(item.path || "—")}</td>
+          <td class="mono">${item.sha256 ? esc(item.sha256.slice(0, 12)) + "…" : "—"}</td>
+          <td class="mono">${esc(item.trained_at || "—")}</td>
+        </tr>`;
+      }
     case "datasets": {
       const counts = parseLabelCounts(item.label_counts_json);
       const rowsText = item.rows === null || item.rows === undefined
@@ -812,8 +821,13 @@ async function openDetail(kind, id) {
       const { metadata_json, ...rest } = item;
       data = { ...rest, metadata: safeJson(metadata_json) };
     } else if (kind === "models") {
-      const { params_json, metrics_json, ...rest } = item;
-      data = { ...rest, params: safeJson(params_json), metrics: safeJson(metrics_json) };
+      const { params_json, metrics_json, split_json, ...rest } = item;
+      data = {
+        ...rest,
+        split: safeJson(split_json),
+        params: safeJson(params_json),
+        metrics: safeJson(metrics_json)
+      };
     } else if (kind === "datasets") {
       const { label_counts_json, ...rest } = item;
       const counts = parseLabelCounts(label_counts_json);

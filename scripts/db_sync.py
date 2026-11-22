@@ -310,24 +310,11 @@ def _record_result(
 
 
 def _import_model(conn, path: Path, digest: str, payload: Any, engine: str | None) -> dict:
-    rel = _relative(path)
-    engine = engine or _infer_engine(path.name) or "unknown"
-    existing = conn.execute(
-        "SELECT id FROM models WHERE path = ? AND sha256 = ?", (rel, digest)
-    ).fetchone()
-    created = False
-    if existing:
-        model_id = int(existing["id"])
-    else:
-        model_id = store.record_model(
-            conn,
-            engine=engine,
-            version=path.stem,
-            path=rel,
-            sha256=digest,
-            trained_at=_modified_at(path),
-        )
-        created = True
+    model_id, created, updated = db_backfill.ingest_model(
+        conn, path, engine_hint=engine
+    )
+    row = conn.execute("SELECT engine FROM models WHERE id = ?", (model_id,)).fetchone()
+    engine = (row["engine"] if row else None) or engine or "unknown"
     feature_count = None
     try:
         feature_count = len(payload["learner"].get("feature_names") or [])
@@ -337,7 +324,13 @@ def _import_model(conn, path: Path, digest: str, payload: Any, engine: str | Non
         conn, path, "model", digest, engine=engine,
         metadata={"model_id": model_id, "version": path.stem, "features": feature_count},
     )
-    return {"kind": "model", "created": created, "id": model_id, "count": 1}
+    return {
+        "kind": "model",
+        "created": created,
+        "updated": updated,
+        "id": model_id,
+        "count": 1,
+    }
 
 
 def _import_features(
@@ -425,6 +418,7 @@ def _import_summary(
                 evidence=item,
             )
             alerts += 1
+    db_backfill.link_run_model(conn, run_id, engine, items)
     _record_result(
         conn, path, "summary", digest, engine=engine, case_id=case_id,
         metadata={"run_id": run_id, "alerts": alerts},
@@ -684,6 +678,7 @@ def sync_once(
         if not skip_backfill:
             backfill_counts = db_backfill.run_backfill(conn)
         results = sync_results(conn, explicit=explicit, force=force)
+        db_backfill.link_models_to_datasets(conn)
     finally:
         conn.close()
 
@@ -696,7 +691,8 @@ def sync_once(
                 f"artifacts +{backfill_counts['artifacts']}, "
                 f"runs +{backfill_counts['runs']}, "
                 f"alerts +{backfill_counts['alerts']}, "
-                f"models +{backfill_counts['models']}, "
+                f"models +{backfill_counts['models']}"
+                f"~{backfill_counts.get('models_updated', 0)}, "
                 f"datasets +{backfill_counts['datasets_added']}/"
                 f"{backfill_counts['datasets_updated']}"
             )
