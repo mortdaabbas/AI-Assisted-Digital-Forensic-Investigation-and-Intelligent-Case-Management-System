@@ -280,9 +280,6 @@ class Handler(BaseHTTPRequestHandler):
                 200,
             )
 
-        if path in ("/api/scoring", "/api/scoring/summary"):
-            return store.evaluate_scoring(conn), 200
-
         if path == "/api/alerts":
             return (
                 store.search_alerts(

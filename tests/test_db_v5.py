@@ -396,81 +396,16 @@ class ScoringImportTests(TempDbTestCase):
             self.scoring_path.name,
         )
 
-    def test_evaluation_uses_thresholds_and_truth(self) -> None:
-        self.link_source_document()
-        db_backfill.ingest_scoring(self.conn, self.scoring_path)
-        summary = store.evaluate_scoring(self.conn)
-
-        sample = summary["sample"]
-        self.assertEqual(sample["labelled_runs"], 3)
-        self.assertEqual(sample["evaluated_runs"], 3)
-        self.assertEqual(sample["captures"], 2)
-        self.assertEqual(sample["engines"], ["eventlog", "host"])
-        self.assertEqual(sample["truth"], {"malicious": 2, "benign": 1})
-        self.assertEqual(sample["source_documents"], ["atomic_red_scoring.json"])
-        self.assertIn("small labelled benchmark", sample["note"])
-
-        overall = summary["overall"]
-        self.assertEqual(overall["n"], 3)
-        self.assertEqual(
-            overall["verdict_matrix"]["malicious"],
-            {"MALICIOUS": 1, "SUSPICIOUS": 1, "BENIGN": 0},
-        )
-        self.assertEqual(
-            overall["verdict_matrix"]["benign"],
-            {"MALICIOUS": 0, "SUSPICIOUS": 0, "BENIGN": 1},
-        )
-
-        strict = overall["strict"]
-        self.assertEqual((strict["tp"], strict["fp"], strict["tn"], strict["fn"]),
-                         (1, 0, 1, 1))
-        self.assertEqual(strict["precision"], 1.0)
-        self.assertEqual(strict["recall"], 0.5)
-        self.assertEqual(strict["f1"], 0.6667)
-
-        alert = overall["alert"]
-        self.assertEqual((alert["tp"], alert["fp"], alert["tn"], alert["fn"]),
-                         (2, 0, 1, 0))
-        self.assertEqual(alert["precision"], 1.0)
-        self.assertEqual(alert["recall"], 1.0)
-        self.assertEqual(alert["accuracy"], 1.0)
-
-        eventlog = summary["engines"]["eventlog"]
-        self.assertEqual(eventlog["n"], 1)
-        self.assertEqual(eventlog["strict"]["tp"], 1)
-        host = summary["engines"]["host"]
-        self.assertEqual(host["n"], 2)
-        self.assertEqual(host["alert"]["tp"], 1)
-        self.assertEqual(host["alert"]["tn"], 1)
-
-        self.assertEqual(summary["mismatches"], [])
-        items = {item["external_id"]: item for item in summary["items"]}
-        self.assertEqual(
-            items["host:Part1"]["threshold_verdict"], "SUSPICIOUS"
-        )
-        self.assertEqual(items["host:Benign_1_Busy"]["truth"], "benign")
-
         self.assertEqual(
             store.search_runs(self.conn, case_kind="capture")["total"], 3
         )
-        self.assertEqual(
-            store.search_runs(self.conn, truth_label=0)["total"], 1
-        )
+        self.assertEqual(store.search_runs(self.conn, truth_label=0)["total"], 1)
         self.assertEqual(
             store.search_runs(
                 self.conn, case_kind="capture", truth_label=1
             )["total"],
             2,
         )
-
-    def test_evaluation_without_scores_is_explicit(self) -> None:
-        summary = store.evaluate_scoring(self.conn)
-        self.assertEqual(summary["sample"]["labelled_runs"], 0)
-        self.assertEqual(summary["sample"]["evaluated_runs"], 0)
-        self.assertEqual(summary["sample"]["note"], "No labelled scoring runs imported yet.")
-        self.assertEqual(summary["overall"]["n"], 0)
-        self.assertIsNone(summary["overall"]["alert"]["precision"])
-        self.assertEqual(summary["engines"], {})
 
     def test_reimport_is_idempotent(self) -> None:
         db_backfill.ingest_scoring(self.conn, self.scoring_path)

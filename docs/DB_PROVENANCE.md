@@ -99,34 +99,6 @@ source JSON remains in `documents` for audit. Re-imports are idempotent on
 
 Scores are never used to change model metrics or training provenance.
 
-## Scoring evaluation
-
-`store.evaluate_scoring()` and `scripts/report_scoring.py` compare imported
-runs with their ground-truth labels using the actual project thresholds:
-
-- `MALICIOUS` at risk >= 80
-- `SUSPICIOUS` at risk >= 55
-- `BENIGN` below 55
-
-The report shows a per-engine and combined confusion matrix for both operating
-points:
-
-- **strict** — only `MALICIOUS` is treated as an alert
-- **alert** — `MALICIOUS` or `SUSPICIOUS` is treated as an alert
-
-The JSON also records stored-verdict versus threshold-verdict mismatches. This
-is a benchmark view of the imported captures, not training evidence, and the
-sample size is reported explicitly. Small capture sets must not be presented as
-general model quality.
-
-```powershell
-python scripts\report_scoring.py
-python scripts\report_scoring.py --json data\results\scoring_report.json
-```
-
-The same data is available at `/api/scoring/summary` and in the UI scoring
-panel.
-
 ## Regenerating
 
 ```powershell
