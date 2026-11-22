@@ -93,6 +93,63 @@
   .stat .v { font-size: 25px; font-weight: 700; margin-top: 5px; letter-spacing: -0.5px; }
   .stat .s { font-size: 11px; color: var(--muted); margin-top: 4px; }
 
+  .scoring-panel { margin-bottom: 20px; }
+  .scoring-panel.hidden { display: none; }
+  .scoring-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .scoring-head h2 { font-size: 15px; letter-spacing: -0.2px; }
+  .scoring-head p {
+    max-width: 820px; margin-top: 4px; font-size: 12px;
+    line-height: 1.55; color: var(--muted);
+  }
+  .scoring-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .scoring-card {
+    padding: 14px; border-radius: 12px;
+    background: rgba(255,255,255,0.025); border: 1px solid var(--border);
+  }
+  .scoring-card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px;
+  }
+  .scoring-card h3 { font-size: 13px; color: #7dd3fc; }
+  .scoring-metrics {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 7px; margin-bottom: 10px;
+  }
+  .scoring-metric {
+    padding: 8px; border-radius: 8px; text-align: center;
+    background: rgba(7,11,20,0.55); border: 1px solid var(--border);
+  }
+  .scoring-metric .k {
+    display: block; font-size: 9px; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .scoring-metric .v { display: block; margin-top: 2px; font-size: 17px; font-weight: 700; }
+  .scoring-line { font-size: 11px; line-height: 1.55; color: var(--muted); }
+  .scoring-line b { color: var(--text); font-weight: 600; }
+  .scoring-matrix {
+    width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11px;
+  }
+  .scoring-matrix th, .scoring-matrix td {
+    padding: 5px 6px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .scoring-matrix th:first-child, .scoring-matrix td:first-child { text-align: left; }
+  .scoring-matrix thead th {
+    font-size: 9px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted);
+    background: transparent; border-bottom: 1px solid var(--border); padding: 5px 6px;
+  }
+  .scoring-matrix tbody th { color: var(--muted); font-weight: 500; }
+  .scoring-warn {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 11px;
+    color: #fcd34d; background: rgba(251,191,36,0.08);
+    border: 1px solid rgba(251,191,36,0.25);
+  }
+
   .tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
   .tabs button {
     font: inherit; font-size: 13px; color: var(--muted); cursor: pointer;
@@ -266,6 +323,8 @@
 
   <section class="stats" id="stats"></section>
 
+  <section class="panel scoring-panel hidden" id="scoring-panel"></section>
+
   <nav class="tabs" id="tabs">
     <button data-tab="cases" class="active">Cases</button>
     <button data-tab="artifacts">Artifacts</button>
@@ -358,6 +417,16 @@ const FILTERS = {
     <select name="verdict">
       <option value="">all verdicts</option>
       ${VERDICTS.map(v => `<option value="${v}">${v}</option>`).join("")}
+    </select>
+    <select name="truth">
+      <option value="">all truth</option>
+      <option value="1">malicious</option>
+      <option value="0">benign</option>
+    </select>
+    <select name="kind">
+      <option value="">all case kinds</option>
+      <option value="capture">capture</option>
+      <option value="case">case</option>
     </select>
     <input name="min_risk" type="number" step="any" placeholder="min risk">`,
   alerts: `
@@ -545,6 +614,92 @@ async function loadStats() {
     setStatus("live", "ok");
   } catch (err) {
     setStatus("offline", "err");
+  }
+}
+
+function scoringMetric(label, value) {
+  return `<div class="scoring-metric">
+    <span class="k">${label}</span>
+    <span class="v">${num(value)}</span>
+  </div>`;
+}
+
+function scoringCard(title, scope) {
+  const alert = scope.alert || {};
+  const strict = scope.strict || {};
+  const matrix = scope.verdict_matrix || {};
+  const matrixRow = (label, key) => {
+    const counts = matrix[key] || {};
+    return `<tr>
+      <th>${label}</th>
+      <td>${num(counts.MALICIOUS)}</td>
+      <td>${num(counts.SUSPICIOUS)}</td>
+      <td>${num(counts.BENIGN)}</td>
+    </tr>`;
+  };
+  return `<div class="scoring-card">
+    <div class="scoring-card-head">
+      <h3>${esc(title)}</h3>
+      <span class="badge">${num(scope.n)} runs</span>
+    </div>
+    <div class="scoring-metrics">
+      ${scoringMetric("TP", alert.tp)}
+      ${scoringMetric("FP", alert.fp)}
+      ${scoringMetric("TN", alert.tn)}
+      ${scoringMetric("FN", alert.fn)}
+    </div>
+    <div class="scoring-line">
+      Alert (MAL/SUS): precision <b>${fmtPct(alert.precision)}</b> ·
+      recall <b>${fmtPct(alert.recall)}</b> · F1 <b>${fmtPct(alert.f1)}</b> ·
+      accuracy <b>${fmtPct(alert.accuracy)}</b>
+    </div>
+    <div class="scoring-line">
+      Strict (MAL only): precision <b>${fmtPct(strict.precision)}</b> ·
+      recall <b>${fmtPct(strict.recall)}</b> · F1 <b>${fmtPct(strict.f1)}</b>
+    </div>
+    <table class="scoring-matrix">
+      <thead><tr><th>truth</th><th>mal</th><th>sus</th><th>ben</th></tr></thead>
+      <tbody>
+        ${matrixRow("malicious", "malicious")}
+        ${matrixRow("benign", "benign")}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+async function loadScoring() {
+  const panel = document.getElementById("scoring-panel");
+  try {
+    const summary = await getJSON("/api/scoring/summary");
+    const sample = summary.sample || {};
+    if (!sample.labelled_runs) {
+      panel.classList.add("hidden");
+      return;
+    }
+    const engineCards = Object.entries(summary.engines || {})
+      .map(([engine, scope]) => scoringCard(engine, scope))
+      .join("");
+    const mismatchCount = (summary.mismatches || []).length;
+    panel.innerHTML = `
+      <div class="scoring-head">
+        <div>
+          <h2>Scoring evaluation</h2>
+          <p>${num(sample.labelled_runs)} labelled runs across ${num(sample.captures)} captures.
+             ${esc(sample.note)}</p>
+        </div>
+        <span class="badge info">threshold-derived</span>
+      </div>
+      <div class="scoring-grid">
+        ${scoringCard("Overall", summary.overall)}
+        ${engineCards}
+      </div>
+      ${mismatchCount
+        ? `<div class="scoring-warn">${num(mismatchCount)} stored verdict(s) differ
+             from the risk-derived threshold verdict.</div>`
+        : ""}`;
+    panel.classList.remove("hidden");
+  } catch (err) {
+    panel.classList.add("hidden");
   }
 }
 
@@ -931,6 +1086,7 @@ document.getElementById("next").addEventListener("click", () => {
 
 document.getElementById("refresh").addEventListener("click", () => {
   loadStats();
+  loadScoring();
   load();
 });
 
@@ -964,6 +1120,7 @@ document.addEventListener("keydown", (event) => {
 
 renderFilters();
 loadStats();
+loadScoring();
 load();
 </script>
 </body>

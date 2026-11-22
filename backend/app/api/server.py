@@ -59,8 +59,8 @@ def _float(query: dict[str, list[str]], key: str) -> float | None:
         return None
 
 
-def _label(query: dict[str, list[str]]) -> int | None:
-    value = _one(query, "label")
+def _label(query: dict[str, list[str]], key: str = "label") -> int | None:
+    value = _one(query, key)
     if value in ("0", "1"):
         return int(value)
     return None
@@ -272,11 +272,16 @@ class Handler(BaseHTTPRequestHandler):
                     engine=_one(query, "engine"),
                     verdict=_one(query, "verdict"),
                     min_risk=_float(query, "min_risk"),
+                    case_kind=_one(query, "kind"),
+                    truth_label=_label(query, "truth"),
                     limit=limit,
                     offset=offset,
                 ),
                 200,
             )
+
+        if path in ("/api/scoring", "/api/scoring/summary"):
+            return store.evaluate_scoring(conn), 200
 
         if path == "/api/alerts":
             return (
