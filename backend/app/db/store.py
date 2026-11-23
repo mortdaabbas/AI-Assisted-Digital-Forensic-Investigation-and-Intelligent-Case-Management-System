@@ -23,6 +23,20 @@ ARTIFACT_FIELDS = (
     "metadata_json",
 )
 
+# Fixed catalog used by the reader and the UI. Counts are always derived from
+# real artifact rows; a family with no rows is reported as not present rather
+# than being inserted as a placeholder.
+CANONICAL_FAMILIES = (
+    "eventlog",
+    "execution",
+    "registry",
+    "browser",
+    "file_activity",
+    "filesystem",
+    "analysis_output",
+    "other",
+)
+
 
 def _json_dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
@@ -968,12 +982,27 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
     ):
         verdicts[row["v"]] = int(row["n"])
 
-    families = [
-        {"family": row["family"] or "unknown", "count": int(row["n"])}
+    family_counts = {
+        row["family"]: int(row["n"])
         for row in conn.execute(
-            "SELECT family, COUNT(*) AS n FROM artifacts "
-            "GROUP BY family ORDER BY n DESC LIMIT 12"
+            "SELECT COALESCE(NULLIF(family, ''), 'unknown') AS family, "
+            "COUNT(*) AS n FROM artifacts GROUP BY 1"
         )
+    }
+    families = sorted(
+        (
+            {"family": name, "count": count}
+            for name, count in family_counts.items()
+        ),
+        key=lambda item: (-item["count"], item["family"]),
+    )[:12]
+    family_coverage = [
+        {
+            "family": family,
+            "count": family_counts.get(family, 0),
+            "present": family_counts.get(family, 0) > 0,
+        }
+        for family in CANONICAL_FAMILIES
     ]
 
     return {
@@ -1010,4 +1039,5 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
         "labels": labels,
         "verdicts": verdicts,
         "families": families,
+        "family_coverage": family_coverage,
     }

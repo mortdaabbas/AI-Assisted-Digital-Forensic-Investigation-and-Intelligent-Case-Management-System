@@ -517,5 +517,50 @@ class DerivedOutputIndexTests(TempDbTestCase):
         )
 
 
+class FamilyCoverageTests(TempDbTestCase):
+    def test_empty_database_reports_every_family_as_missing(self) -> None:
+        conn = self.init()
+
+        stats = store.stats(conn)
+        self.assertEqual(
+            [row["family"] for row in stats["family_coverage"]],
+            list(store.CANONICAL_FAMILIES),
+        )
+        self.assertTrue(
+            all(row["count"] == 0 and not row["present"] for row in stats["family_coverage"])
+        )
+        self.assertEqual(stats["families"], [])
+
+    def test_coverage_is_derived_from_real_artifact_rows(self) -> None:
+        conn = self.init()
+        case_id = store.upsert_case(conn, "LabX", label=1)
+        store.add_artifacts(
+            conn,
+            case_id,
+            [
+                {"family": "eventlog", "type": "evtx", "name": "Security.evtx", "path": "C/Security.evtx"},
+                {"family": "eventlog", "type": "evtx", "name": "System.evtx", "path": "C/System.evtx"},
+                {"family": "analysis_output", "type": "json", "name": "cmdline.json", "path": "cmdline.json"},
+                {"family": None, "type": "bin", "name": "mystery.bin", "path": "mystery.bin"},
+            ],
+        )
+
+        stats = store.stats(conn)
+        coverage = {row["family"]: row for row in stats["family_coverage"]}
+        self.assertEqual(len(stats["family_coverage"]), len(store.CANONICAL_FAMILIES))
+        self.assertEqual(coverage["eventlog"]["count"], 2)
+        self.assertTrue(coverage["eventlog"]["present"])
+        self.assertEqual(coverage["analysis_output"]["count"], 1)
+        self.assertTrue(coverage["analysis_output"]["present"])
+        self.assertEqual(coverage["registry"]["count"], 0)
+        self.assertFalse(coverage["registry"]["present"])
+
+        # Actual rows are still reported verbatim, including unclassified ones.
+        families = {row["family"]: row["count"] for row in stats["families"]}
+        self.assertEqual(families["eventlog"], 2)
+        self.assertEqual(families["unknown"], 1)
+        self.assertEqual(stats["artifacts"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()

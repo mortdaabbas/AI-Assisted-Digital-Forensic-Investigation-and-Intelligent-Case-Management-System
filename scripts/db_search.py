@@ -152,6 +152,13 @@ def main() -> None:
                 print(f"{key:<10}: {result[key]}")
             print(f"labels   : {result['labels']}")
             print(f"verdicts : {result['verdicts']}")
+            coverage = result.get("family_coverage") or []
+            if coverage:
+                covered = sum(1 for row in coverage if row["present"])
+                print(f"coverage : {covered}/{len(coverage)} families")
+                missing = [row["family"] for row in coverage if not row["present"]]
+                if missing:
+                    print(f"missing  : {', '.join(missing)}")
             if result["families"]:
                 print("families :")
                 for row in result["families"]:

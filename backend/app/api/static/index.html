@@ -319,6 +319,8 @@
 const state = { tab: "cases", offset: 0, limit: 50, total: 0, busy: false };
 
 const ENGINES = ["host_web", "host", "memory", "eventlog", "cmdline"];
+// Mirrors store.CANONICAL_FAMILIES in backend/app/db/store.py.
+const FAMILIES = ["eventlog", "execution", "registry", "browser", "file_activity", "filesystem", "analysis_output", "other"];
 const VERDICTS = ["MALICIOUS", "SUSPICIOUS", "BENIGN"];
 const SEVERITIES = ["HIGH", "MEDIUM", "LOW", "INFO"];
 
@@ -332,7 +334,10 @@ const FILTERS = {
     </select>`,
   artifacts: `
     <input name="q" placeholder="name or path (full-text)">
-    <input name="family" placeholder="family">
+    <select name="family">
+      <option value="">all families</option>
+      ${FAMILIES.map(f => `<option value="${f}">${f}</option>`).join("")}
+    </select>
     <input name="ext" placeholder="ext">
     <input name="case" placeholder="case">
     <select name="label">
@@ -536,9 +541,16 @@ async function loadStats() {
     document.getElementById("dbpath").textContent = s.db_path || "local forensic ledger";
     const verdictText = Object.entries(s.verdicts || {})
       .map(([k, v]) => `${v} ${k.toLowerCase()}`).join(" · ") || "no verdicts yet";
+    const coverage = s.family_coverage || [];
+    const covered = coverage.filter((f) => f.present).length;
+    const missingFamilies = coverage.filter((f) => !f.present).map((f) => f.family);
+    const familyText = coverage.length
+      ? `${covered} of ${coverage.length} families covered` +
+        (missingFamilies.length ? ` · missing ${missingFamilies.join(", ")}` : " · all present")
+      : `${(s.families || []).length} families indexed`;
     const cards = [
       ["Cases", s.cases, `${s.labels.malicious} malicious · ${s.labels.benign} benign · ${s.labels.unlabeled} unlabeled · ${s.captures || 0} captures`],
-      ["Artifacts", s.artifacts, `${(s.families || []).length} families indexed`],
+      ["Artifacts", s.artifacts, familyText],
       ["Features", s.features, "JSON payloads stored"],
       ["Runs", s.runs, `${verdictText} · ${s.runs_with_model || 0} model-linked · ${s.runs_with_external_id || 0} imported`],
       ["Alerts", s.alerts, "rule flags"],

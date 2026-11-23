@@ -99,6 +99,27 @@ source JSON remains in `documents` for audit. Re-imports are idempotent on
 
 Scores are never used to change model metrics or training provenance.
 
+## Artifact families
+
+The reader uses a fixed family catalog:
+
+| Family | Typical files |
+|---|---|
+| `eventlog` | `.evtx` |
+| `execution` | Prefetch `.pf`, Amcache |
+| `registry` | `NTUSER.DAT`, `SYSTEM`, `SOFTWARE`, `SAM`, `SECURITY`, `UsrClass.dat` |
+| `browser` | History, Cookies, WebCache, Login Data, `places.sqlite` |
+| `file_activity` | `.lnk`, Recent, Jump Lists |
+| `filesystem` | `$MFT`, `$UsnJrnl` |
+| `analysis_output` | derived JSON/CSV produced by this system |
+| `other` | files whose type could not be inferred |
+
+`/api/stats` exposes `family_coverage`: every canonical family with its real
+row count and a `present` flag. Families that have not been collected yet show
+`count=0, present=false`; they are never inserted as placeholder rows. The
+existing `families` list still reports only families that actually have rows,
+including `unknown` when an imported row has no family.
+
 ## Derived output indexing
 
 When raw host artifacts are unavailable, the case's top-level JSON outputs can
