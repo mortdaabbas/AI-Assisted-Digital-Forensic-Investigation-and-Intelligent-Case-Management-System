@@ -19,6 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from app.db import connect, init_db, store  # noqa: E402
 import db_backfill  # noqa: E402
+import db_index_outputs  # noqa: E402
 
 LEGACY_SCHEMA = """
 CREATE TABLE cases (
@@ -462,6 +463,57 @@ class ScoringImportTests(TempDbTestCase):
         self.assertEqual(
             counts,
             {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0},
+        )
+
+
+class DerivedOutputIndexTests(TempDbTestCase):
+    def test_indexes_top_level_json_as_analysis_output(self) -> None:
+        conn = self.init()
+        store.upsert_case(conn, "LabX", label=1)
+        case_dir = self.tmpdir / "LabX"
+        case_dir.mkdir()
+        (case_dir / "a.json").write_text('{"a": 1}', encoding="utf-8")
+        (case_dir / "b.json").write_text('{"b": 2}', encoding="utf-8")
+        (case_dir / "notes.txt").write_text("ignore", encoding="utf-8")
+
+        host_web = case_dir / "host_web"
+        host_web.mkdir()
+        (host_web / "Security.evtx").write_bytes(b"not really evtx")
+
+        result = db_index_outputs.index_case_outputs(
+            conn, case_dir, "LabX", hash_files=True
+        )
+        self.assertEqual(result, {"case": "LabX", "scanned": 2, "added": 2})
+
+        rows = conn.execute(
+            "SELECT family, type, name, path, ext, sha256, size_bytes, metadata_json "
+            "FROM artifacts ORDER BY path"
+        ).fetchall()
+        self.assertEqual([row["path"] for row in rows], ["a.json", "b.json"])
+        for row in rows:
+            self.assertEqual(row["family"], "analysis_output")
+            self.assertEqual(row["type"], "json")
+            self.assertEqual(row["ext"], "json")
+            self.assertEqual(len(row["sha256"]), 64)
+            metadata = json.loads(row["metadata_json"])
+            self.assertEqual(metadata["kind"], "derived_output")
+            self.assertIn("not a raw host artifact", metadata["note"])
+
+        again = db_index_outputs.index_case_outputs(
+            conn, case_dir, "LabX", hash_files=True
+        )
+        self.assertEqual(again, {"case": "LabX", "scanned": 2, "added": 0})
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0], 2
+        )
+
+    def test_missing_case_is_skipped(self) -> None:
+        conn = self.init()
+        case_dir = self.tmpdir / "Missing"
+        case_dir.mkdir()
+        (case_dir / "a.json").write_text("{}", encoding="utf-8")
+        self.assertIsNone(
+            db_index_outputs.index_case_outputs(conn, case_dir, "Missing")
         )
 
 

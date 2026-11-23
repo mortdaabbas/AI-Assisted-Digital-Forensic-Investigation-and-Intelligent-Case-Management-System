@@ -99,6 +99,22 @@ source JSON remains in `documents` for audit. Re-imports are idempotent on
 
 Scores are never used to change model metrics or training provenance.
 
+## Derived output indexing
+
+When raw host artifacts are unavailable, the case's top-level JSON outputs can
+be indexed as artifact metadata:
+
+```powershell
+python scripts\db_index_outputs.py --case Lab2 --case Lab3 --hash
+python scripts\db_index_outputs.py --all
+```
+
+These rows use `family=analysis_output` and a metadata note stating that they
+are derived analysis outputs, not raw host artifacts. Only metadata is stored;
+the JSON files themselves stay in `data/parsed_json/<case>/`. The command is
+idempotent on `(case_id, path)`, and it deliberately skips `host_web/` so real
+artifacts can still be ingested with their proper families.
+
 ## Regenerating
 
 ```powershell
