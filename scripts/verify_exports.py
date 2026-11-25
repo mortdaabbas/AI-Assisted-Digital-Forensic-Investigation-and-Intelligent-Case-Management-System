@@ -29,6 +29,7 @@ EXPECTED_FILES = {
     "manifest.json",
     "atomic_red_audit.json",
     "atomic_red_scoring.json",
+    "test_samples_results.json",
     "README.md",
 }
 EXPECTED_COLUMN_COUNTS = {

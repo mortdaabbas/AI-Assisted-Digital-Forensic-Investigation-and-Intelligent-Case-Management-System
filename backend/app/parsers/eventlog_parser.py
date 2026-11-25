@@ -218,6 +218,36 @@ def event_to_family(event_id: int, channel: str | None = None) -> str:
     return EVENT_TO_FAMILY.get(event_id, "other")
 
 
+def parse_event_time(value: Any) -> datetime | None:
+    """Parse a pyevtx-rs timestamp such as ``2026-11-23T19:05:06.3151065Z UTC``."""
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        text = value.strip()
+        if text.upper().endswith(" UTC"):
+            text = text[:-4].rstrip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def normalize_window_bound(value: Any, name: str) -> datetime | None:
+    if value is None or value == "":
+        return None
+    parsed = parse_event_time(value)
+    if parsed is None:
+        raise ValueError(f"Invalid {name}: {value!r}")
+    return parsed
+
+
 def _record_fields(xml_json: dict[str, Any]) -> tuple[int, str]:
     """Extract (event_id, channel) from a PyEvtxParser JSON record."""
     system = xml_json.get("Event", {}).get("System", {}) or {}
@@ -254,18 +284,47 @@ def parse_evtx_file(evtx_path: Path) -> list[dict[str, Any]]:
     return records
 
 
-def build_features_from_files(evtx_files: list[Path], case_label: str, source: str) -> dict[str, Any]:
-    """Count the 7 families across an explicit list of .evtx files."""
+def build_features_from_files(
+    evtx_files: list[Path],
+    case_label: str,
+    source: str,
+    start_utc: Any = None,
+    end_utc: Any = None,
+) -> dict[str, Any]:
+    """Count the 7 families across an explicit list of .evtx files.
+
+    ``start_utc``/``end_utc`` restrict the count to the capture window. Exported
+    EVTX files normally contain months of history, so counting every record
+    measures log age rather than the activity being investigated.
+    """
+    start = normalize_window_bound(start_utc, "start_utc")
+    end = normalize_window_bound(end_utc, "end_utc")
+    if start and end and start > end:
+        raise ValueError(f"start_utc ({start}) is after end_utc ({end})")
+    windowed = start is not None or end is not None
+
     counts: dict[str, int] = {fam: 0 for fam in FAMILIES}
     counts["other"] = 0
 
     total_events = 0
+    events_scanned = 0
+    unparsed_timestamps = 0
     failed_files: list[str] = []
     for evtx_file in sorted(evtx_files):
         fallback_channel = channel_for_file(evtx_file.name)
         try:
             parser = PyEvtxParser(str(evtx_file))
             for record in parser.records_json():
+                events_scanned += 1
+                if windowed:
+                    timestamp = parse_event_time(record.get("timestamp"))
+                    if timestamp is None:
+                        unparsed_timestamps += 1
+                        continue
+                    if start is not None and timestamp < start:
+                        continue
+                    if end is not None and timestamp > end:
+                        continue
                 try:
                     payload = json.loads(record["data"])
                 except (KeyError, TypeError, json.JSONDecodeError):
@@ -283,6 +342,11 @@ def build_features_from_files(evtx_files: list[Path], case_label: str, source: s
         "case": case_label,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": source,
+        "window_start": start.isoformat() if start else None,
+        "window_end": end.isoformat() if end else None,
+        "windowed": windowed,
+        "events_scanned": events_scanned,
+        "unparsed_timestamps": unparsed_timestamps,
         "total_events": total_events,
         "evtx_files": [f.name for f in sorted(evtx_files)],
         "failed_files": failed_files,
@@ -294,10 +358,19 @@ def build_features_from_files(evtx_files: list[Path], case_label: str, source: s
     }
 
 
-def build_features(evtx_dir: Path) -> dict[str, Any]:
+def build_features(
+    evtx_dir: Path,
+    start_utc: Any = None,
+    end_utc: Any = None,
+    case_label: str | None = None,
+) -> dict[str, Any]:
     """Scan all .evtx files in a directory and return per-category counts."""
     return build_features_from_files(
-        sorted(evtx_dir.glob("*.evtx")), evtx_dir.name, str(evtx_dir)
+        sorted(evtx_dir.glob("*.evtx")),
+        case_label or evtx_dir.name,
+        str(evtx_dir),
+        start_utc=start_utc,
+        end_utc=end_utc,
     )
 
 

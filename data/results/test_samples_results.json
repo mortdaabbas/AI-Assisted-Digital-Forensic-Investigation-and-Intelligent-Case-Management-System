@@ -1,0 +1,1050 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-11-24T09:05:45+00:00",
+  "source_root": "E:\\test_sampiles",
+  "models_dir": "E:\\AI-test\\backend\\app\\models",
+  "notes": "Each capture is scored by the Event Log model (7 proportion features), the Host model (15 features) and the Memory dump model (Volatility-derived features). SUSPICIOUS is treated as a detection for engine_match/summary. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window; the exported EVTX files contain months of unrelated history.",
+  "known_limitations": [
+    "The Event Log model still flags TestBenign: 38% of its in-window events are auth (4624/4648/4672), while the benign training rows top out at 6%. The model has not seen a busy benign logon window.",
+    "The Host model cannot separate captures from the same machine: scheduled_tasks_count and srum_size_mb dominate its SHAP output and are machine configuration, not attack evidence.",
+    "Test3 memory could not be parsed by Volatility 3 2.28.0 (no kernel layer found); its SHA-256 matches test_meta.json, so the image needs to be re-acquired."
+  ],
+  "summary": {
+    "eventlog": {
+      "scored": 5,
+      "true_positive": 4,
+      "false_negative": 0,
+      "false_positive": 1,
+      "true_negative": 0,
+      "accuracy": 0.8,
+      "flagged_cases": [
+        "Test1",
+        "Test2",
+        "Test3",
+        "Test4",
+        "TestBenign"
+      ]
+    },
+    "host": {
+      "scored": 5,
+      "true_positive": 4,
+      "false_negative": 0,
+      "false_positive": 1,
+      "true_negative": 0,
+      "accuracy": 0.8,
+      "flagged_cases": [
+        "Test1",
+        "Test2",
+        "Test3",
+        "Test4",
+        "TestBenign"
+      ]
+    },
+    "memory": {
+      "scored": 4,
+      "true_positive": 0,
+      "false_negative": 3,
+      "false_positive": 0,
+      "true_negative": 1,
+      "accuracy": 0.25,
+      "flagged_cases": []
+    }
+  },
+  "cases": {
+    "Test1": {
+      "capture": {
+        "label": "malicious",
+        "expected_class": 1,
+        "hostname": "MOMO",
+        "start_utc": "2026-11-23T19:05:06.3151065Z",
+        "end_utc": "2026-11-23T19:15:36.7098407Z",
+        "memory_sha256": "CC91D513865C00F4DE09CDA1A0C6319B046BB533038F1B8913C1DCB4506D31B6",
+        "kape_files": 1392,
+        "kape_mb": 1212.7,
+        "plan": [
+          {
+            "technique": "T1055.012",
+            "tests": "1"
+          },
+          {
+            "technique": "T1055.002",
+            "tests": "1"
+          },
+          {
+            "technique": "T1055.003",
+            "tests": "1"
+          },
+          {
+            "technique": "T1106",
+            "tests": "1"
+          }
+        ]
+      },
+      "eventlog": {
+        "available": true,
+        "total_events": 216,
+        "events_scanned": 80339,
+        "windowed": true,
+        "window_start": "2026-11-23T19:05:06.315106+00:00",
+        "window_end": "2026-11-23T19:15:36.709840+00:00",
+        "coverage": "4/7",
+        "missing_families": [
+          "auth",
+          "account",
+          "lateral"
+        ],
+        "features": {
+          "auth": 0,
+          "process": 93,
+          "account": 0,
+          "persistence": 12,
+          "scripting": 80,
+          "lateral": 0,
+          "antiforensics": 11
+        },
+        "probabilities": {
+          "malicious": 0.9967
+        },
+        "risk_score": 99.67,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_eventlog_model.json"
+      },
+      "host": {
+        "available": true,
+        "features": {
+          "evtx_count": 140,
+          "prefetch_count": 337,
+          "registry_count": 29,
+          "browser_count": 11,
+          "ntfs_metadata_count": 6,
+          "total_files": 1389,
+          "total_size_mb": 1212.11,
+          "lolbin_prefetch_count": 9,
+          "evtx_total_size_mb": 199.55,
+          "security_evtx_size_mb": 39.07,
+          "powershell_evtx_size_mb": 53.07,
+          "scheduled_tasks_count": 255,
+          "lnk_jumplist_count": 52,
+          "srum_size_mb": 4.44,
+          "amcache_size_mb": 2.25
+        },
+        "probabilities": {
+          "malicious": 0.995139
+        },
+        "risk_score": 99.51,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_host_model.json (15 features)"
+      },
+      "memory": {
+        "available": true,
+        "dump_probability": 0.077268,
+        "risk_score": 7.73,
+        "verdict": "BENIGN",
+        "threat_level": "LOW",
+        "feature_coverage": "57/63",
+        "missing_features": [
+          "psxview.not_in_pspcid_list",
+          "psxview.not_in_session",
+          "psxview.not_in_deskthrd",
+          "psxview.not_in_pspcid_list_false_avg",
+          "psxview.not_in_session_false_avg",
+          "psxview.not_in_deskthrd_false_avg"
+        ],
+        "clamped_features": [
+          "pslist.nproc",
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "dlllist.ndlls",
+          "handles.nhandles",
+          "handles.avg_handles_per_proc",
+          "handles.nport",
+          "handles.nfile",
+          "handles.nevent",
+          "handles.ndesktop",
+          "handles.nkey",
+          "handles.ndirectory",
+          "handles.nsemaphore",
+          "ldrmodules.not_in_load",
+          "ldrmodules.not_in_init",
+          "ldrmodules.not_in_mem",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "malfind.protection",
+          "psxview.not_in_eprocess_pool",
+          "psxview.not_in_eprocess_pool_false_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "process_count": 78,
+        "malfind_process_count": 2,
+        "top_process_anomalies": [
+          {
+            "pid": 4856,
+            "process": "powershell.exe",
+            "memory_risk_score": 65.14,
+            "verdict": "SUSPICIOUS",
+            "rwx_regions": 3,
+            "artifact_score": 0.45
+          },
+          {
+            "pid": 4,
+            "process": "System",
+            "memory_risk_score": 36.62,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3332,
+            "process": "MsMpEng.exe",
+            "memory_risk_score": 36.62,
+            "verdict": "BENIGN",
+            "rwx_regions": 2,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1260,
+            "process": "svchost.exe",
+            "memory_risk_score": 31.21,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3360,
+            "process": "wazuh-agent.ex",
+            "memory_risk_score": 12.63,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3900,
+            "process": "svchost.exe",
+            "memory_risk_score": 11.88,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1156,
+            "process": "dwm.exe",
+            "memory_risk_score": 6.67,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 124,
+            "process": "Registry",
+            "memory_risk_score": 3.94,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 552,
+            "process": "smss.exe",
+            "memory_risk_score": 3.94,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 736,
+            "process": "csrss.exe",
+            "memory_risk_score": 3.94,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          }
+        ],
+        "model_used": "full (49 features, xgboost_memory_full_model.json)"
+      },
+      "engine_match": {
+        "eventlog": true,
+        "host": true,
+        "memory": false
+      }
+    },
+    "Test2": {
+      "capture": {
+        "label": "malicious",
+        "expected_class": 1,
+        "hostname": "MOMO",
+        "start_utc": "2026-11-23T19:26:39.9283636Z",
+        "end_utc": "2026-11-23T19:40:29.5689202Z",
+        "memory_sha256": "C62C8B8B0282C9ABD4D17B792BC12B9DFB60D278057B1A5998BFFAB47D6D7B48",
+        "kape_files": 1393,
+        "kape_mb": 1223.5,
+        "plan": [
+          {
+            "technique": "T1003.003",
+            "tests": "7,9"
+          },
+          {
+            "technique": "T1003.005",
+            "tests": "1"
+          },
+          {
+            "technique": "T1552.004",
+            "tests": "1"
+          },
+          {
+            "technique": "T1003.004",
+            "tests": "1"
+          }
+        ]
+      },
+      "eventlog": {
+        "available": true,
+        "total_events": 178,
+        "events_scanned": 80931,
+        "windowed": true,
+        "window_start": "2026-11-23T19:26:39.928363+00:00",
+        "window_end": "2026-11-23T19:40:29.568920+00:00",
+        "coverage": "6/7",
+        "missing_families": [
+          "account"
+        ],
+        "features": {
+          "auth": 6,
+          "process": 84,
+          "account": 0,
+          "persistence": 18,
+          "scripting": 45,
+          "lateral": 2,
+          "antiforensics": 4
+        },
+        "probabilities": {
+          "malicious": 0.9842
+        },
+        "risk_score": 98.42,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_eventlog_model.json"
+      },
+      "host": {
+        "available": true,
+        "features": {
+          "evtx_count": 140,
+          "prefetch_count": 338,
+          "registry_count": 29,
+          "browser_count": 11,
+          "ntfs_metadata_count": 6,
+          "total_files": 1390,
+          "total_size_mb": 1222.86,
+          "lolbin_prefetch_count": 9,
+          "evtx_total_size_mb": 203.55,
+          "security_evtx_size_mb": 39.07,
+          "powershell_evtx_size_mb": 56.07,
+          "scheduled_tasks_count": 255,
+          "lnk_jumplist_count": 52,
+          "srum_size_mb": 4.44,
+          "amcache_size_mb": 2.25
+        },
+        "probabilities": {
+          "malicious": 0.995139
+        },
+        "risk_score": 99.51,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_host_model.json (15 features)"
+      },
+      "memory": {
+        "available": true,
+        "dump_probability": 0.134211,
+        "risk_score": 13.42,
+        "verdict": "BENIGN",
+        "threat_level": "LOW",
+        "feature_coverage": "57/63",
+        "missing_features": [
+          "psxview.not_in_pspcid_list",
+          "psxview.not_in_session",
+          "psxview.not_in_deskthrd",
+          "psxview.not_in_pspcid_list_false_avg",
+          "psxview.not_in_session_false_avg",
+          "psxview.not_in_deskthrd_false_avg"
+        ],
+        "clamped_features": [
+          "pslist.nproc",
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "dlllist.ndlls",
+          "handles.nhandles",
+          "handles.avg_handles_per_proc",
+          "handles.nport",
+          "handles.nfile",
+          "handles.nevent",
+          "handles.ndesktop",
+          "handles.nkey",
+          "handles.ndirectory",
+          "handles.nsemaphore",
+          "ldrmodules.not_in_load",
+          "ldrmodules.not_in_init",
+          "ldrmodules.not_in_mem",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "malfind.protection",
+          "psxview.not_in_eprocess_pool",
+          "psxview.not_in_eprocess_pool_false_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "process_count": 76,
+        "malfind_process_count": 2,
+        "top_process_anomalies": [
+          {
+            "pid": 5604,
+            "process": "powershell.exe",
+            "memory_risk_score": 66.24,
+            "verdict": "SUSPICIOUS",
+            "rwx_regions": 1,
+            "artifact_score": 0.45
+          },
+          {
+            "pid": 4,
+            "process": "System",
+            "memory_risk_score": 38.61,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3332,
+            "process": "MsMpEng.exe",
+            "memory_risk_score": 38.61,
+            "verdict": "BENIGN",
+            "rwx_regions": 2,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1260,
+            "process": "svchost.exe",
+            "memory_risk_score": 30.06,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3360,
+            "process": "wazuh-agent.ex",
+            "memory_risk_score": 18.57,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1156,
+            "process": "dwm.exe",
+            "memory_risk_score": 9.19,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 124,
+            "process": "Registry",
+            "memory_risk_score": 6.95,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 552,
+            "process": "smss.exe",
+            "memory_risk_score": 6.95,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 736,
+            "process": "csrss.exe",
+            "memory_risk_score": 6.95,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 808,
+            "process": "wininit.exe",
+            "memory_risk_score": 6.95,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          }
+        ],
+        "model_used": "full (49 features, xgboost_memory_full_model.json)"
+      },
+      "engine_match": {
+        "eventlog": true,
+        "host": true,
+        "memory": false
+      }
+    },
+    "Test3": {
+      "capture": {
+        "label": "malicious",
+        "expected_class": 1,
+        "hostname": "MOMO",
+        "start_utc": "2026-11-23T20:13:32.2340216Z",
+        "end_utc": "2026-11-23T20:28:24.4121440Z",
+        "memory_sha256": "8C940EF4B278F34A54486F019B0493C17BB3CC27FDE992F13F3D994E505D0ED0",
+        "kape_files": 1400,
+        "kape_mb": 1239.3,
+        "plan": [
+          {
+            "technique": "T1546.003",
+            "tests": "1"
+          },
+          {
+            "technique": "T1547.005",
+            "tests": "1"
+          },
+          {
+            "technique": "T1546.010",
+            "tests": "1"
+          },
+          {
+            "technique": "T1547.014",
+            "tests": "1"
+          }
+        ]
+      },
+      "eventlog": {
+        "available": true,
+        "total_events": 180,
+        "events_scanned": 82106,
+        "windowed": true,
+        "window_start": "2026-11-23T20:13:32.234021+00:00",
+        "window_end": "2026-11-23T20:28:24.412144+00:00",
+        "coverage": "4/7",
+        "missing_families": [
+          "auth",
+          "account",
+          "lateral"
+        ],
+        "features": {
+          "auth": 0,
+          "process": 69,
+          "account": 0,
+          "persistence": 15,
+          "scripting": 72,
+          "lateral": 0,
+          "antiforensics": 6
+        },
+        "probabilities": {
+          "malicious": 0.7387
+        },
+        "risk_score": 73.87,
+        "verdict": "SUSPICIOUS",
+        "threat_level": "HIGH",
+        "model_used": "xgboost_eventlog_model.json"
+      },
+      "host": {
+        "available": true,
+        "features": {
+          "evtx_count": 140,
+          "prefetch_count": 339,
+          "registry_count": 29,
+          "browser_count": 10,
+          "ntfs_metadata_count": 6,
+          "total_files": 1397,
+          "total_size_mb": 1238.67,
+          "lolbin_prefetch_count": 9,
+          "evtx_total_size_mb": 208.55,
+          "security_evtx_size_mb": 39.07,
+          "powershell_evtx_size_mb": 61.07,
+          "scheduled_tasks_count": 255,
+          "lnk_jumplist_count": 52,
+          "srum_size_mb": 4.44,
+          "amcache_size_mb": 2.25
+        },
+        "probabilities": {
+          "malicious": 0.995139
+        },
+        "risk_score": 99.51,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_host_model.json (15 features)"
+      },
+      "memory": {
+        "available": false,
+        "reason": "Volatility artifacts incomplete (0/11); run scripts/run_volatility.py",
+        "plugins_present": []
+      },
+      "engine_match": {
+        "eventlog": true,
+        "host": true
+      }
+    },
+    "Test4": {
+      "capture": {
+        "label": "malicious",
+        "expected_class": 1,
+        "hostname": "MOMO",
+        "start_utc": "2026-11-23T19:50:34.5599883Z",
+        "end_utc": "2026-11-23T20:12:09.1592644Z",
+        "memory_sha256": "00E62DCF3E6B7C177BE35E0567D14F0E6F6ECD8C47C8F78E17E89A1E27F7060E",
+        "kape_files": 1400,
+        "kape_mb": 1234.5,
+        "plan": [
+          {
+            "technique": "T1218.001",
+            "tests": "1"
+          },
+          {
+            "technique": "T1218.004",
+            "tests": "4"
+          },
+          {
+            "technique": "T1218.007",
+            "tests": "10"
+          },
+          {
+            "technique": "T1218.009",
+            "tests": "1"
+          },
+          {
+            "technique": "T1220",
+            "tests": "1"
+          },
+          {
+            "technique": "T1070.003",
+            "tests": "12"
+          }
+        ]
+      },
+      "eventlog": {
+        "available": true,
+        "total_events": 283,
+        "events_scanned": 81751,
+        "windowed": true,
+        "window_start": "2026-11-23T19:50:34.559988+00:00",
+        "window_end": "2026-11-23T20:12:09.159264+00:00",
+        "coverage": "5/7",
+        "missing_families": [
+          "auth",
+          "account"
+        ],
+        "features": {
+          "auth": 0,
+          "process": 124,
+          "account": 0,
+          "persistence": 12,
+          "scripting": 86,
+          "lateral": 2,
+          "antiforensics": 20
+        },
+        "probabilities": {
+          "malicious": 0.993
+        },
+        "risk_score": 99.3,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_eventlog_model.json"
+      },
+      "host": {
+        "available": true,
+        "features": {
+          "evtx_count": 140,
+          "prefetch_count": 339,
+          "registry_count": 29,
+          "browser_count": 10,
+          "ntfs_metadata_count": 6,
+          "total_files": 1397,
+          "total_size_mb": 1233.86,
+          "lolbin_prefetch_count": 9,
+          "evtx_total_size_mb": 207.55,
+          "security_evtx_size_mb": 39.07,
+          "powershell_evtx_size_mb": 60.07,
+          "scheduled_tasks_count": 255,
+          "lnk_jumplist_count": 52,
+          "srum_size_mb": 4.44,
+          "amcache_size_mb": 2.25
+        },
+        "probabilities": {
+          "malicious": 0.995139
+        },
+        "risk_score": 99.51,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_host_model.json (15 features)"
+      },
+      "memory": {
+        "available": true,
+        "dump_probability": 0.086597,
+        "risk_score": 8.66,
+        "verdict": "BENIGN",
+        "threat_level": "LOW",
+        "feature_coverage": "57/63",
+        "missing_features": [
+          "psxview.not_in_pspcid_list",
+          "psxview.not_in_session",
+          "psxview.not_in_deskthrd",
+          "psxview.not_in_pspcid_list_false_avg",
+          "psxview.not_in_session_false_avg",
+          "psxview.not_in_deskthrd_false_avg"
+        ],
+        "clamped_features": [
+          "pslist.nproc",
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "dlllist.ndlls",
+          "handles.nhandles",
+          "handles.avg_handles_per_proc",
+          "handles.nport",
+          "handles.nfile",
+          "handles.nevent",
+          "handles.ndesktop",
+          "handles.nkey",
+          "handles.ndirectory",
+          "handles.nsemaphore",
+          "ldrmodules.not_in_load",
+          "ldrmodules.not_in_init",
+          "ldrmodules.not_in_mem",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "malfind.protection",
+          "psxview.not_in_eprocess_pool",
+          "psxview.not_in_eprocess_pool_false_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "process_count": 76,
+        "malfind_process_count": 2,
+        "top_process_anomalies": [
+          {
+            "pid": 2228,
+            "process": "powershell.exe",
+            "memory_risk_score": 65.32,
+            "verdict": "SUSPICIOUS",
+            "rwx_regions": 3,
+            "artifact_score": 0.45
+          },
+          {
+            "pid": 4,
+            "process": "System",
+            "memory_risk_score": 36.95,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3332,
+            "process": "MsMpEng.exe",
+            "memory_risk_score": 36.95,
+            "verdict": "BENIGN",
+            "rwx_regions": 2,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1260,
+            "process": "svchost.exe",
+            "memory_risk_score": 30.53,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3360,
+            "process": "wazuh-agent.ex",
+            "memory_risk_score": 18.39,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1764,
+            "process": "VBoxService.ex",
+            "memory_risk_score": 5.05,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 5392,
+            "process": "VBoxService.ex",
+            "memory_risk_score": 5.05,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1392,
+            "process": "svchost.exe",
+            "memory_risk_score": 4.59,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1156,
+            "process": "dwm.exe",
+            "memory_risk_score": 4.54,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1296,
+            "process": "svchost.exe",
+            "memory_risk_score": 4.54,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          }
+        ],
+        "model_used": "full (49 features, xgboost_memory_full_model.json)"
+      },
+      "engine_match": {
+        "eventlog": true,
+        "host": true,
+        "memory": false
+      }
+    },
+    "TestBenign": {
+      "capture": {
+        "label": "benign",
+        "expected_class": 0,
+        "hostname": "MOMO",
+        "start_utc": "2026-11-21T10:13:24.8045738Z",
+        "end_utc": "2026-11-21T10:47:08.4333510Z",
+        "memory_sha256": "74FC640CFA3FFDD8765861AA761D8518E36332A3E7D4B9A022358B692D1C2978",
+        "kape_files": 1354,
+        "kape_mb": 1159,
+        "plan": []
+      },
+      "eventlog": {
+        "available": true,
+        "total_events": 214,
+        "events_scanned": 70603,
+        "windowed": true,
+        "window_start": "2026-11-21T10:13:24.804573+00:00",
+        "window_end": "2026-11-21T10:47:08.433351+00:00",
+        "coverage": "5/7",
+        "missing_families": [
+          "account",
+          "lateral"
+        ],
+        "features": {
+          "auth": 82,
+          "process": 42,
+          "account": 0,
+          "persistence": 12,
+          "scripting": 2,
+          "lateral": 0,
+          "antiforensics": 14
+        },
+        "probabilities": {
+          "malicious": 0.9987
+        },
+        "risk_score": 99.87,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_eventlog_model.json"
+      },
+      "host": {
+        "available": true,
+        "features": {
+          "evtx_count": 139,
+          "prefetch_count": 328,
+          "registry_count": 28,
+          "browser_count": 11,
+          "ntfs_metadata_count": 6,
+          "total_files": 1351,
+          "total_size_mb": 1158.44,
+          "lolbin_prefetch_count": 9,
+          "evtx_total_size_mb": 173.54,
+          "security_evtx_size_mb": 35.07,
+          "powershell_evtx_size_mb": 40.07,
+          "scheduled_tasks_count": 254,
+          "lnk_jumplist_count": 52,
+          "srum_size_mb": 4.44,
+          "amcache_size_mb": 2.25
+        },
+        "probabilities": {
+          "malicious": 0.995139
+        },
+        "risk_score": 99.51,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "model_used": "xgboost_host_model.json (15 features)"
+      },
+      "memory": {
+        "available": true,
+        "dump_probability": 0.339367,
+        "risk_score": 33.94,
+        "verdict": "BENIGN",
+        "threat_level": "LOW",
+        "feature_coverage": "57/63",
+        "missing_features": [
+          "psxview.not_in_pspcid_list",
+          "psxview.not_in_session",
+          "psxview.not_in_deskthrd",
+          "psxview.not_in_pspcid_list_false_avg",
+          "psxview.not_in_session_false_avg",
+          "psxview.not_in_deskthrd_false_avg"
+        ],
+        "clamped_features": [
+          "pslist.nproc",
+          "pslist.avg_threads",
+          "pslist.nprocs64bit",
+          "pslist.avg_handlers",
+          "dlllist.ndlls",
+          "handles.nhandles",
+          "handles.nport",
+          "handles.nfile",
+          "handles.nevent",
+          "handles.ndesktop",
+          "handles.nkey",
+          "handles.ndirectory",
+          "handles.nsemaphore",
+          "ldrmodules.not_in_load",
+          "ldrmodules.not_in_init",
+          "ldrmodules.not_in_mem",
+          "ldrmodules.not_in_load_avg",
+          "ldrmodules.not_in_init_avg",
+          "ldrmodules.not_in_mem_avg",
+          "malfind.protection",
+          "psxview.not_in_eprocess_pool",
+          "psxview.not_in_eprocess_pool_false_avg",
+          "modules.nmodules",
+          "svcscan.nservices",
+          "svcscan.kernel_drivers",
+          "svcscan.fs_drivers",
+          "svcscan.process_services",
+          "svcscan.shared_process_services",
+          "svcscan.interactive_process_services",
+          "svcscan.nactive",
+          "callbacks.ncallbacks",
+          "callbacks.nanonymous",
+          "callbacks.ngeneric"
+        ],
+        "process_count": 115,
+        "malfind_process_count": 2,
+        "top_process_anomalies": [
+          {
+            "pid": 4440,
+            "process": "powershell.exe",
+            "memory_risk_score": 70.51,
+            "verdict": "SUSPICIOUS",
+            "rwx_regions": 3,
+            "artifact_score": 0.45
+          },
+          {
+            "pid": 4,
+            "process": "System",
+            "memory_risk_score": 46.38,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3864,
+            "process": "MsMpEng.exe",
+            "memory_risk_score": 46.38,
+            "verdict": "BENIGN",
+            "rwx_regions": 2,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 4508,
+            "process": "svchost.exe",
+            "memory_risk_score": 33.33,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3824,
+            "process": "wazuh-agent.ex",
+            "memory_risk_score": 31.31,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 1132,
+            "process": "dwm.exe",
+            "memory_risk_score": 25.08,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 4636,
+            "process": "VBoxService.ex",
+            "memory_risk_score": 22.5,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 5452,
+            "process": "svchost.exe",
+            "memory_risk_score": 22.5,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 4996,
+            "process": "UsoClient.exe",
+            "memory_risk_score": 22.5,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          },
+          {
+            "pid": 3564,
+            "process": "svchost.exe",
+            "memory_risk_score": 22.17,
+            "verdict": "BENIGN",
+            "rwx_regions": 0,
+            "artifact_score": 0.0
+          }
+        ],
+        "model_used": "full (49 features, xgboost_memory_full_model.json)"
+      },
+      "engine_match": {
+        "eventlog": false,
+        "host": false,
+        "memory": true
+      }
+    }
+  }
+}

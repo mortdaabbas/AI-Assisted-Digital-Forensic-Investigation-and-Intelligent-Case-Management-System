@@ -44,6 +44,7 @@ def score_eventlog(path: Path) -> dict[str, dict]:
             results[row["case"]] = {
                 "label": int(row["label"]),
                 "total_events": int(row["total_events"]),
+                "window_start": row.get("window_start", ""),
                 "features": {family: features[family] for family in FAMILIES},
                 **result,
             }

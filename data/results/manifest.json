@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-11-21T08:59:13Z",
+  "generated_at_utc": "2026-11-24T09:04:30Z",
   "generator": "scripts/export_training_datasets.py",
   "raw_source_root": "E:\\AI-dataset",
   "output_directory": "E:\\AI-test\\data\\results",
@@ -473,9 +473,9 @@
     {
       "dataset": "eventlog_training_data",
       "filename": "eventlog_training_data.csv.gz",
-      "size_bytes": 4619,
+      "size_bytes": 4555,
       "source_path": "E:\\AI-test\\backend\\app\\models\\eventlog_training_data.csv",
-      "export_timestamp_utc": "2026-11-21T08:59:13Z",
+      "export_timestamp_utc": "2026-11-24T09:04:30Z",
       "row_count": 496,
       "label_counts": {
         "0": 150,
@@ -496,10 +496,10 @@
         "source"
       ],
       "empty_cells": {
-        "total": 2,
+        "total": 0,
         "per_column": {
           "host": 0,
-          "window_start": 2,
+          "window_start": 0,
           "auth": 0,
           "process": 0,
           "account": 0,
@@ -512,7 +512,7 @@
           "source": 0
         }
       },
-      "sha256": "51eadf1233ae8075e5fcdc41b94290f4b35384b4054a39f5766b92a98a825cb1",
+      "sha256": "368f6f437a0bcd7b9dace73ce91d4aa08c856f3b42e3f3d1270895eb96908312",
       "label_normalization": "labels are already 0/1; nothing was remapped",
       "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, plus the 8 Atomic Red Team captures. Labels: 1 = window/capture has a MITRE-tagged event, 0 = no tag. Stored as raw family counts + total_events; the trainer converts them to proportions (feature_mode=proportion)."
     },
@@ -521,7 +521,7 @@
       "filename": "host_training_data.csv.gz",
       "size_bytes": 766,
       "source_path": "E:\\AI-test\\backend\\app\\models\\host_training_data.csv",
-      "export_timestamp_utc": "2026-11-21T08:59:13Z",
+      "export_timestamp_utc": "2026-11-24T09:04:30Z",
       "row_count": 15,
       "label_counts": {
         "0": 3,

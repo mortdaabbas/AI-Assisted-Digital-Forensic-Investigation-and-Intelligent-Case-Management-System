@@ -55,6 +55,10 @@ def run_eventlog_pipeline(case: str) -> dict:
         "risk_score": result["risk_score"],
         "eventlog_probability": result["eventlog_probability"],
         "total_events": payload["total_events"],
+        "events_scanned": payload.get("events_scanned"),
+        "windowed": payload.get("windowed", False),
+        "window_start": payload.get("window_start"),
+        "window_end": payload.get("window_end"),
         "coverage": payload["coverage"],
         "missing_families": payload.get("missing_families", []),
         "model_used": result["model_used"],
@@ -68,6 +72,8 @@ def run_eventlog_pipeline(case: str) -> dict:
     print("=" * 80)
     print("Windows & Event Log Forensic Pipeline (standalone)")
     print(f"Case: {case} | Total events: {payload['total_events']} | Coverage: {payload['coverage']}")
+    print(f"Window: {payload.get('window_start')} .. {payload.get('window_end')} "
+          f"({payload.get('events_scanned', payload['total_events'])} records scanned)")
     print(f"Model: {result['model_used']} | Features scored: {result['features_scored']}")
     print("-" * 80)
     print(f"Verdict: {verdict} ({level}) | Risk score: {result['risk_score']}")

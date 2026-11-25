@@ -28,6 +28,7 @@ import csv
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -150,6 +151,7 @@ def case_paths(case: str) -> dict[str, Path]:
         "kape_c": kape_c,
         "winevt": kape_c / "Windows" / "System32" / "winevt" / "Logs",
         "meta": root / "part_meta.json",
+        "test_meta": root / "test_meta.json",
     }
 
 
@@ -157,6 +159,36 @@ def load_meta(path: Path) -> dict:
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+KAPE_LOG_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2})_(\d{2})_(\d{2})")
+
+
+def infer_kape_end(root: Path) -> datetime | None:
+    """Read the acquisition time from a KAPE console-log filename.
+
+    The embedded timestamp uses the same wall clock as the exported EVTX
+    records, so it can close a capture window when the run metadata is
+    truncated (Part 5) or absent (benign captures).
+    """
+    kape = root / "KAPE_Out"
+    if not kape.is_dir():
+        return None
+    candidates = []
+    for pattern in ("*ConsoleLog.txt", "*CopyLog.csv"):
+        candidates.extend(sorted(kape.glob(pattern)))
+    for path in candidates:
+        match = KAPE_LOG_RE.match(path.name)
+        if not match:
+            continue
+        date, hour, minute, second = match.groups()
+        try:
+            return datetime.fromisoformat(
+                f"{date}T{hour}:{minute}:{second}+00:00"
+            )
+        except ValueError:
+            continue
+    return None
 
 
 def validate_plan(meta: dict, reference: dict, batch_number: int | None) -> dict:
@@ -219,6 +251,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Validate Atomic Red captures and build rows.")
     parser.add_argument("--dataset-root", default=str(DATASET_ROOT))
     parser.add_argument("--include-incomplete-host", action="store_true")
+    parser.add_argument(
+        "--include-unwindowed-eventlog",
+        action="store_true",
+        help="also train on captures that have no complete start/end window",
+    )
+    parser.add_argument(
+        "--benign-window-hours",
+        type=float,
+        default=4.0,
+        help="pre-acquisition baseline window for benign captures without metadata",
+    )
     parser.add_argument("--skip-eventlog", action="store_true")
     parser.add_argument("--skip-host", action="store_true")
     args = parser.parse_args()
@@ -243,6 +286,27 @@ def main() -> None:
     for index, case in enumerate(CASES, start=1):
         paths = case_paths(case)
         meta = load_meta(paths["meta"])
+        # Malicious parts use part_meta.json; newly captured benign samples use
+        # test_meta.json. Either one supplies the capture window.
+        window_meta = meta or load_meta(paths["test_meta"])
+        window_start = window_meta.get("start_utc")
+        window_end = window_meta.get("end_utc")
+        window_source = "metadata" if window_start and window_end else None
+        if not (window_start and window_end):
+            kape_end = infer_kape_end(paths["root"])
+            if kape_end is not None:
+                if case in BENIGN:
+                    window_end = kape_end.isoformat()
+                    window_start = (
+                        kape_end - timedelta(hours=args.benign_window_hours)
+                    ).isoformat()
+                    window_source = (
+                        f"KAPE acquisition timestamp minus "
+                        f"{args.benign_window_hours:g}h"
+                    )
+                elif window_start:
+                    window_end = kape_end.isoformat()
+                    window_source = "KAPE acquisition timestamp (metadata end missing)"
         label = 0 if case in BENIGN else 1
         print(f"\n=== {case} (label={label}) ===")
 
@@ -294,25 +358,51 @@ def main() -> None:
         case_audit["capture_complete"] = complete
 
         if not args.skip_eventlog:
-            features = build_features_from_files(evtx_files, case, evtx_source)
-            print(f"  EVTX: {features['total_events']:,} events from {len(evtx_files)} files")
+            has_window = bool(window_start and window_end)
+            features = build_features_from_files(
+                evtx_files, case, evtx_source,
+                start_utc=window_start if has_window else None,
+                end_utc=window_end if has_window else None,
+            )
+            window_note = (
+                f"{features['window_start']} .. {features['window_end']} "
+                f"[{window_source or 'metadata'}]"
+                if features["windowed"] else "FULL LOG (no capture window)"
+            )
+            print(f"  EVTX: {features['events_scanned']:,} scanned, "
+                  f"{features['total_events']:,} in window [{window_note}]")
             print(f"  Families: {features['family_totals']}")
+            training_row = has_window or args.include_unwindowed_eventlog
             case_audit["eventlog"] = {
                 "total_events": features["total_events"],
+                "events_scanned": features["events_scanned"],
+                "windowed": features["windowed"],
+                "window_start": features["window_start"],
+                "window_end": features["window_end"],
+                "window_source": window_source,
+                "unparsed_timestamps": features["unparsed_timestamps"],
+                "training_row": training_row,
                 "evtx_file_count": len(evtx_files),
                 "failed_files": features["failed_files"],
                 "family_totals": features["family_totals"],
                 "missing_families": features["missing_families"],
             }
-            eventlog_rows.append({
-                "case": case,
-                "window_start": meta.get("start_utc", ""),
-                **features["family_totals"],
-                "label": label,
-                "total_events": features["total_events"],
-                "source": evtx_source,
-                "evtx_files": len(evtx_files),
-            })
+            if not training_row:
+                case_audit["eventlog"]["exclusion_reason"] = (
+                    "start_utc/end_utc missing; a full-log row is not comparable "
+                    "with the windowed training rows"
+                )
+                print("  EVTX: excluded from training (no complete capture window)")
+            else:
+                eventlog_rows.append({
+                    "case": case,
+                    "window_start": window_start or "",
+                    **features["family_totals"],
+                    "label": label,
+                    "total_events": features["total_events"],
+                    "source": evtx_source,
+                    "evtx_files": len(evtx_files),
+                })
 
         if not args.skip_host and paths["kape_c"].exists():
             host = extract_features(paths["kape_c"], label, case)
