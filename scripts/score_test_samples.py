@@ -32,6 +32,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from app.engines.eventlog_engine import EventLogAnomalyEngine  # noqa: E402
 from app.engines.memory_engine import MemoryAnomalyEngine, verdict_for  # noqa: E402
+from app.engines.policy import assess_case  # noqa: E402
 from app.parsers.memory_parser import MemoryParser  # noqa: E402
 from build_host_features import extract_features  # noqa: E402
 
@@ -68,9 +69,9 @@ def score_eventlog(case: str) -> dict:
     if not path.exists():
         return {"available": False, "reason": f"missing {path}"}
     payload = json.loads(path.read_text(encoding="utf-8-sig"))
-    totals = payload.get("family_totals", {})
     engine = EventLogAnomalyEngine()
-    result = engine.score({**totals, "total_events": int(payload.get("total_events", 0))})
+    result = engine.score(payload)
+    totals = payload.get("family_totals", {})
     return {
         "available": True,
         "total_events": int(payload.get("total_events", 0)),
@@ -78,6 +79,13 @@ def score_eventlog(case: str) -> dict:
         "windowed": payload.get("windowed", False),
         "window_start": payload.get("window_start"),
         "window_end": payload.get("window_end"),
+        "window_minutes": payload.get("window_minutes"),
+        "signals": payload.get("signals", {}),
+        "baseline_start": payload.get("baseline_start"),
+        "baseline_end": payload.get("baseline_end"),
+        "baseline_total_events": payload.get("baseline_total_events"),
+        "baseline_family_totals": payload.get("baseline_family_totals", {}),
+        "baseline_signals": payload.get("baseline_signals", {}),
         "coverage": payload.get("coverage"),
         "missing_families": payload.get("missing_families", []),
         "features": totals,
@@ -85,6 +93,10 @@ def score_eventlog(case: str) -> dict:
         "risk_score": result["risk_score"],
         "verdict": result["verdict"],
         "threat_level": result["threat_level"],
+        "raw_verdict": result.get("raw_verdict"),
+        "corroborated": result.get("corroborated"),
+        "corroboration_reasons": result.get("corroboration_reasons", []),
+        "policy_adjustment": result.get("policy_adjustment"),
         "model_used": result.get("model_used"),
     }
 
@@ -159,6 +171,11 @@ def score_memory(case: str) -> dict:
             "artifact_score": injection.get("artifact_score", 0.0),
         })
     process_alerts.sort(key=lambda item: item["memory_risk_score"], reverse=True)
+    corroboration = [
+        f"{item['process']} pid={item['pid']} rwx_regions={item['rwx_regions']}"
+        for item in process_alerts
+        if item["rwx_regions"] > 0
+    ]
 
     risk = round(dump_probability * 100.0, 2)
     verdict, level = verdict_for(risk)
@@ -168,6 +185,8 @@ def score_memory(case: str) -> dict:
         "risk_score": risk,
         "verdict": verdict,
         "threat_level": level,
+        "corroborated": bool(corroboration),
+        "corroboration_reasons": corroboration[:5],
         "feature_coverage": diagnostics.get("feature_coverage"),
         "missing_features": diagnostics.get("missing_features", []),
         "clamped_features": diagnostics.get("clamped_features", []),
@@ -252,6 +271,9 @@ def main() -> None:
             if args.skip_memory else score_memory(case_dir.name)
         )
 
+        assessment = assess_case({
+            "eventlog": eventlog, "host": host, "memory": memory,
+        })
         cases[case_dir.name] = {
             "capture": {
                 "label": label_text,
@@ -267,6 +289,7 @@ def main() -> None:
             "eventlog": eventlog,
             "host": host,
             "memory": memory,
+            "case_assessment": assessment,
             "engine_match": {
                 name: matches(label, data["verdict"])
                 for name, data in (("eventlog", eventlog), ("host", host), ("memory", memory))
@@ -284,20 +307,48 @@ def main() -> None:
                       f"{data['verdict']} ({data['threat_level']})")
             else:
                 print(f"  {name:8} unavailable: {data.get('reason')}")
+        print(f"  case     {assessment['verdict']} ({assessment['threat_level']}) "
+              f"— {assessment['reason']}")
 
     summary = summarize(cases)
+    case_summary = {
+        "malicious": sum(
+            1 for data in cases.values()
+            if data["case_assessment"]["verdict"] == "MALICIOUS"
+        ),
+        "suspicious": sum(
+            1 for data in cases.values()
+            if data["case_assessment"]["verdict"] == "SUSPICIOUS"
+        ),
+        "benign": sum(
+            1 for data in cases.values()
+            if data["case_assessment"]["verdict"] == "BENIGN"
+        ),
+        "false_positive": [
+            name for name, data in cases.items()
+            if data["case_assessment"]["verdict"] != "BENIGN"
+            and data["capture"]["expected_class"] == 0
+        ],
+        "missed": [
+            name for name, data in cases.items()
+            if data["case_assessment"]["verdict"] == "BENIGN"
+            and data["capture"]["expected_class"] == 1
+        ],
+    }
     payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "generated_at_utc": utc_now(),
         "source_root": str(root),
         "models_dir": str(MODELS_DIR),
         "notes": (
-            "Each capture is scored by the Event Log model (7 proportion features), "
-            "the Host model (15 features) and the Memory dump model (Volatility-derived "
-            "features). SUSPICIOUS is treated as a detection for engine_match/summary. "
-            "Raw memory images are never copied; only Volatility JSON is read. "
-            "Event Log features are counted only inside each capture's start_utc/end_utc "
-            "window; the exported EVTX files contain months of unrelated history."
+            "Each capture is scored by the Event Log model (derived v2 features: "
+            "family shares, rates, high-signal shares and pre-window deltas), the "
+            "Host model (15 aggregate features) and the Memory dump model. "
+            "Per-engine SUSPICIOUS counts as a detection; the case_assessment applies "
+            "the corroboration policy, so an aggregate-only high score is SUSPICIOUS "
+            "rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only "
+            "Volatility JSON is read. Event Log features are counted only inside each "
+            "capture's start_utc/end_utc window, with an equal-length pre-window baseline."
         ),
         "known_limitations": [
             "The Event Log model still flags TestBenign: 38% of its in-window events "
@@ -311,6 +362,7 @@ def main() -> None:
             "image needs to be re-acquired.",
         ],
         "summary": summary,
+        "case_summary": case_summary,
         "cases": cases,
     }
 
@@ -324,6 +376,9 @@ def main() -> None:
         print(f"{name:8} scored={stats['scored']} TP={stats['true_positive']} "
               f"FN={stats['false_negative']} FP={stats['false_positive']} "
               f"TN={stats['true_negative']} accuracy={stats['accuracy']}")
+    print(f"case     malicious={case_summary['malicious']} "
+          f"suspicious={case_summary['suspicious']} benign={case_summary['benign']} "
+          f"FP={case_summary['false_positive']} missed={case_summary['missed']}")
     print("Note: with such a small sample these counts are illustrative, not a benchmark.")
 
 

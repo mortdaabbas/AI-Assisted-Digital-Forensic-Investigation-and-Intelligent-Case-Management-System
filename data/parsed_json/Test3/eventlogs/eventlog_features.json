@@ -1,0 +1,73 @@
+{
+  "case": "Test3",
+  "generated_at": "2026-11-25T17:56:28+00:00",
+  "source": "E:\\test_sampiles\\Test3\\EvtxExport",
+  "window_start": "2026-11-23T20:13:32.234021+00:00",
+  "window_end": "2026-11-23T20:28:24.412144+00:00",
+  "window_minutes": 14.87,
+  "windowed": true,
+  "events_scanned": 82106,
+  "unparsed_timestamps": 0,
+  "total_events": 180,
+  "evtx_files": [
+    "Application.evtx",
+    "Defender-Operational.evtx",
+    "PowerShell-Operational.evtx",
+    "Security.evtx",
+    "Sysmon-Operational.evtx",
+    "System.evtx",
+    "TaskScheduler-Operational.evtx"
+  ],
+  "failed_files": [],
+  "family_totals": {
+    "auth": 0,
+    "process": 69,
+    "account": 0,
+    "persistence": 15,
+    "scripting": 72,
+    "lateral": 0,
+    "antiforensics": 6
+  },
+  "signals": {
+    "injection": 0,
+    "process_access": 0,
+    "script_block": 72,
+    "service_install": 1,
+    "task_register": 0,
+    "defender": 0,
+    "defender_config": 0,
+    "wmi": 0,
+    "log_clear": 0
+  },
+  "baseline_start": "2026-11-23T19:58:40.055898+00:00",
+  "baseline_end": "2026-11-23T20:13:32.234021+00:00",
+  "baseline_minutes": 14.87,
+  "baseline_total_events": 156,
+  "baseline_family_totals": {
+    "auth": 20,
+    "process": 46,
+    "account": 0,
+    "persistence": 1,
+    "scripting": 66,
+    "lateral": 2,
+    "antiforensics": 1
+  },
+  "baseline_signals": {
+    "injection": 0,
+    "process_access": 0,
+    "script_block": 66,
+    "service_install": 0,
+    "task_register": 0,
+    "defender": 0,
+    "defender_config": 0,
+    "wmi": 0,
+    "log_clear": 0
+  },
+  "baseline_available": true,
+  "coverage": "4/7",
+  "missing_families": [
+    "auth",
+    "account",
+    "lateral"
+  ]
+}

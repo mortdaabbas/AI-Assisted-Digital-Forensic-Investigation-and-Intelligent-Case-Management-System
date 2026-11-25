@@ -1,0 +1,2146 @@
+[
+  {
+    "Callback": 272701148454288,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "PspLoadImageNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701162458096,
+    "Detail": null,
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "PspLoadImageNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701197175840,
+    "Detail": null,
+    "Module": "ahcache",
+    "Symbol": null,
+    "Type": "PspLoadImageNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701086211872,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": "PiDriverRegKeyUniqueStateRoot",
+    "Type": "PspLoadImageNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701148417072,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "PspCreateThreadNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701148609168,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "PspCreateThreadNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701162434240,
+    "Detail": null,
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "PspCreateThreadNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701080877664,
+    "Detail": null,
+    "Module": "mmcss",
+    "Symbol": null,
+    "Type": "PspCreateThreadNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701086212032,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "PspCreateThreadNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701086212192,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "PspCreateThreadNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701114328240,
+    "Detail": null,
+    "Module": "cng",
+    "Symbol": "POP_ETW_EVENT_DEVICE_RUNDOWN",
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701148424912,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701117675008,
+    "Detail": null,
+    "Module": "ksecdd",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701119811056,
+    "Detail": null,
+    "Module": "dxgkrnl",
+    "Symbol": "??_C@_1DA@GNCKFALL@?$AAM?$AAi?$AAn?$AAi?$AAm?$AAu?$AAm?$AAM?$AAa?$AAp?$AAR?$AAe?$AAg?$AAi?$AAs@",
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701156552192,
+    "Detail": null,
+    "Module": "tcpip",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701162429152,
+    "Detail": null,
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701163501328,
+    "Detail": null,
+    "Module": "iorate",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701125823424,
+    "Detail": null,
+    "Module": "CI",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701190599872,
+    "Detail": null,
+    "Module": "UCPD",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701085196848,
+    "Detail": null,
+    "Module": "peauth",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701086212352,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701085981568,
+    "Detail": null,
+    "Module": "wtd",
+    "Symbol": null,
+    "Type": "PspCreateProcessNotifyRoutine",
+    "__children": []
+  },
+  {
+    "Callback": 272701153733904,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701160746672,
+    "Detail": null,
+    "Module": "fvevol",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701152568720,
+    "Detail": null,
+    "Module": "VBoxGuest",
+    "Symbol": null,
+    "Type": "KeBugCheckCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701192919808,
+    "Detail": null,
+    "Module": "crashdmp",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701192869408,
+    "Detail": null,
+    "Module": "crashdmp",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701195960368,
+    "Detail": null,
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701195960288,
+    "Detail": null,
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701195960128,
+    "Detail": null,
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701195960048,
+    "Detail": null,
+    "Module": "mssmbios",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701141107968,
+    "Detail": null,
+    "Module": "storport",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971129840,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "IoBugCheckDriverDataCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701141106688,
+    "Detail": null,
+    "Module": "storport",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701164134736,
+    "Detail": null,
+    "Module": "CLASSPNP",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701160812704,
+    "Detail": null,
+    "Module": "fvevol",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701120184752,
+    "Detail": null,
+    "Module": "dxgkrnl",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701136797872,
+    "Detail": null,
+    "Module": "pci",
+    "Symbol": "DEVPKEY_Device_Manufacturer",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127308912,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127309280,
+    "Detail": null,
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799504,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701127799424,
+    "Detail": null,
+    "Module": "WppRecorder",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971950000,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "EtwpBugCheckMultiPartCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971679152,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "?SmBugcheckCallback@@YAXW4_KBUGCHECK_CALLBACK_REASON@@PEAU_KBUGCHECK_REASON_CALLBACK_RECORD@@PEAXK@Z",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971425952,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopBlackBoxBugcheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971075344,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "HvlpHvIdentityInfoCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702972053120,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "CmFcpSecondaryMultiPartDumpDataCallback2",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702970855424,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "HalpMiscBugCheckCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971449584,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "PopWatchdogDumpControlRoutine",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701128767168,
+    "Detail": null,
+    "Module": "ACPI",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701137495056,
+    "Detail": null,
+    "Module": "pdc",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701137494912,
+    "Detail": null,
+    "Module": "pdc",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701120184640,
+    "Detail": null,
+    "Module": "dxgkrnl",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272702971129936,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": "IoBugCheckTriageDumpDataCallback",
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701074161904,
+    "Detail": null,
+    "Module": "dxgmms2",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701154095936,
+    "Detail": null,
+    "Module": "ndis",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701086216304,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "KeBugCheckReasonCallbackListHead",
+    "__children": []
+  },
+  {
+    "Callback": 272701148518496,
+    "Detail": "Altitude: 425000",
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "CmRegisterCallbackEx",
+    "__children": []
+  },
+  {
+    "Callback": 272701162440048,
+    "Detail": "Altitude: 425000",
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "CmRegisterCallbackEx",
+    "__children": []
+  },
+  {
+    "Callback": 272701190643472,
+    "Detail": "Altitude: 385250.8",
+    "Module": "UCPD",
+    "Symbol": "THREATINT_QUEUEUSERAPC_REMOTE_KERNEL_CALLER",
+    "Type": "CmRegisterCallbackEx",
+    "__children": []
+  },
+  {
+    "Callback": 272702974152704,
+    "Detail": "Altitude: 189900",
+    "Module": "ntoskrnl",
+    "Symbol": "VrpRegistryCallback",
+    "Type": "CmRegisterCallbackEx",
+    "__children": []
+  },
+  {
+    "Callback": 272701075493104,
+    "Detail": "Altitude: 150000",
+    "Module": "bfs",
+    "Symbol": null,
+    "Type": "CmRegisterCallbackEx",
+    "__children": []
+  },
+  {
+    "Callback": 272701114328240,
+    "Detail": null,
+    "Module": "cng",
+    "Symbol": "POP_ETW_EVENT_DEVICE_RUNDOWN",
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272702968196656,
+    "Detail": "\\Driver\\WMIxWDM",
+    "Module": "ntoskrnl",
+    "Symbol": "IopInvalidDeviceRequest",
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701139910800,
+    "Detail": "\\Driver\\mountmgr",
+    "Module": "mountmgr",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701138237648,
+    "Detail": "\\Driver\\spaceport",
+    "Module": "spaceport",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701139210912,
+    "Detail": "\\Driver\\volmgr",
+    "Module": "volmgr",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272702973234128,
+    "Detail": "\\FileSystem\\RAW",
+    "Module": "ntoskrnl",
+    "Symbol": "RawShutdown",
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701148417072,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701148424912,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701148454288,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701148609168,
+    "Detail": null,
+    "Module": "WdFilter",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701121680240,
+    "Detail": "\\Driver\\DXGKrnl",
+    "Module": "dxgkrnl",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701117662656,
+    "Detail": "\\Driver\\KSecDD",
+    "Module": "ksecdd",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701119811056,
+    "Detail": null,
+    "Module": "dxgkrnl",
+    "Symbol": "??_C@_1DA@GNCKFALL@?$AAM?$AAi?$AAn?$AAi?$AAm?$AAu?$AAm?$AAM?$AAa?$AAp?$AAR?$AAe?$AAg?$AAi?$AAs@",
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701117675008,
+    "Detail": null,
+    "Module": "ksecdd",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701156552192,
+    "Detail": null,
+    "Module": "tcpip",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701162458096,
+    "Detail": null,
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701162429152,
+    "Detail": null,
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701162434240,
+    "Detail": null,
+    "Module": "SysmonDrv",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701163501328,
+    "Detail": null,
+    "Module": "iorate",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701125823424,
+    "Detail": null,
+    "Module": "CI",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701190599872,
+    "Detail": null,
+    "Module": "UCPD",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701197040640,
+    "Detail": "\\Driver\\ahcache",
+    "Module": "ahcache",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701195554880,
+    "Detail": "\\Driver\\CSC",
+    "Module": "csc",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701197175840,
+    "Detail": null,
+    "Module": "ahcache",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701126932016,
+    "Detail": "\\Driver\\USBHUB3",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701118697296,
+    "Detail": null,
+    "Module": "win32k",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701051897088,
+    "Detail": null,
+    "Module": "win32kbase",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701080877664,
+    "Detail": null,
+    "Module": "mmcss",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701085196848,
+    "Detail": null,
+    "Module": "peauth",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701086211872,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": "PiDriverRegKeyUniqueStateRoot",
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701126932016,
+    "Detail": "\\Driver\\KslD",
+    "Module": "Wdf01000",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272701086212352,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701086212032,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701086212192,
+    "Detail": null,
+    "Module": "KslD",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701085981568,
+    "Detail": null,
+    "Module": "wtd",
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  },
+  {
+    "Callback": 272701117150352,
+    "Detail": null,
+    "Module": "FLTMGR",
+    "Symbol": null,
+    "Type": "IoRegisterFsRegistrationChange",
+    "__children": []
+  },
+  {
+    "Callback": 132531013812224,
+    "Detail": null,
+    "Module": null,
+    "Symbol": null,
+    "Type": "IoRegisterFsRegistrationChange",
+    "__children": []
+  },
+  {
+    "Callback": 272702972787520,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 272702972787648,
+    "Detail": null,
+    "Module": "ntoskrnl",
+    "Symbol": null,
+    "Type": "IoRegisterShutdownNotification",
+    "__children": []
+  },
+  {
+    "Callback": 79201219201024,
+    "Detail": null,
+    "Module": null,
+    "Symbol": null,
+    "Type": "GenericKernelCallback",
+    "__children": []
+  }
+]

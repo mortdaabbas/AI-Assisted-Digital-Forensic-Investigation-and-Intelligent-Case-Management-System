@@ -1,0 +1,47 @@
+[
+  {
+    "CommitCharge": 512,
+    "Disasm": "\"00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\"",
+    "End VPN": 2622389813247,
+    "File output": "Disabled",
+    "Hexdump": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "Notes": null,
+    "PID": 3332,
+    "PrivateMemory": 1,
+    "Process": "MsMpEng.exe",
+    "Protection": "PAGE_EXECUTE_READWRITE",
+    "Start VPN": 2622387716096,
+    "Tag": "VadS",
+    "__children": []
+  },
+  {
+    "CommitCharge": 256,
+    "Disasm": "\"00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\"",
+    "End VPN": 2622387716095,
+    "File output": "Disabled",
+    "Hexdump": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "Notes": null,
+    "PID": 3332,
+    "PrivateMemory": 1,
+    "Process": "MsMpEng.exe",
+    "Protection": "PAGE_EXECUTE_READWRITE",
+    "Start VPN": 2622386667520,
+    "Tag": "VadS",
+    "__children": []
+  },
+  {
+    "CommitCharge": 1,
+    "Disasm": "\"00 00 00 00 00 00 00 00 d0 78 fa 9d f8 01 00 00 d0 78 fa 9d f8 01 00 00 00 00 fa 9d f8 01 00 00 00 0f 5d b6 f8 01 00 00 00 10 5d b6 f8 01 00 00 00 a0 5e b6 f8 01 00 00 03 00 00 00 00 00 00 00\"",
+    "End VPN": 2167723171839,
+    "File output": "Disabled",
+    "Hexdump": "00 00 00 00 00 00 00 00 d0 78 fa 9d f8 01 00 00 d0 78 fa 9d f8 01 00 00 00 00 fa 9d f8 01 00 00 00 0f 5d b6 f8 01 00 00 00 10 5d b6 f8 01 00 00 00 a0 5e b6 f8 01 00 00 03 00 00 00 00 00 00 00",
+    "Notes": null,
+    "PID": 5604,
+    "PrivateMemory": 1,
+    "Process": "powershell.exe",
+    "Protection": "PAGE_EXECUTE_READWRITE",
+    "Start VPN": 2167723065344,
+    "Tag": "VadS",
+    "__children": []
+  }
+]

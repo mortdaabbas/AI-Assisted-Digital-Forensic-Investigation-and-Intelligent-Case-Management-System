@@ -1,63 +1,238 @@
 {
   "feature_names": [
-    "auth",
-    "process",
-    "account",
-    "persistence",
-    "scripting",
-    "lateral",
-    "antiforensics"
+    "auth_share",
+    "process_share",
+    "account_share",
+    "persistence_share",
+    "scripting_share",
+    "lateral_share",
+    "antiforensics_share",
+    "log_events_per_minute",
+    "injection_share",
+    "process_access_share",
+    "script_block_share",
+    "service_install_share",
+    "task_register_share",
+    "defender_share",
+    "defender_config_share",
+    "wmi_share",
+    "log_clear_share",
+    "log_signal_per_minute",
+    "baseline_available",
+    "log_baseline_events_per_minute",
+    "rate_log_ratio",
+    "auth_delta",
+    "process_delta",
+    "scripting_delta",
+    "antiforensics_delta",
+    "signal_rate_log_ratio"
   ],
-  "feature_mode": "proportion",
+  "feature_mode": "derived-v2",
+  "decision_thresholds": {
+    "malicious": 80.0,
+    "suspicious": 65.0,
+    "medium": 55.0,
+    "source": "legacy+corroboration",
+    "calibration": {
+      "benign_p95_pct": 98.44,
+      "benign_p99_pct": 99.59,
+      "threshold_at_1pct_fpr_pct": 99.59,
+      "recall_at_1pct_fpr": 0.2341,
+      "fpr_at_80_pct": 17.33,
+      "f1_optimal_threshold_pct": 32.5,
+      "f1_at_optimal": 0.8511,
+      "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+    }
+  },
+  "benign_out_of_fold": {
+    "p50": 0.38695134222507477,
+    "p90": 0.9541962444782257,
+    "p95": 0.9843714654445648,
+    "p99": 0.9958629435300826,
+    "max": 0.9992456436157227
+  },
   "stats": {
-    "auth": {
+    "auth_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.40922459893048135,
       "min": 0.0,
       "max": 0.5789473684210527
     },
-    "process": {
+    "process_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.6331250000000003,
       "min": 0.0,
       "max": 0.739906103286385
     },
-    "account": {
+    "account_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.0074977155041121004,
       "min": 0.0,
       "max": 0.0425531914893617
     },
-    "persistence": {
+    "persistence_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.14299276672694397,
       "min": 0.0,
       "max": 0.6666666666666666
     },
-    "scripting": {
+    "scripting_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.16096273291925475,
       "min": 0.0,
       "max": 0.48156182212581344
     },
-    "lateral": {
+    "lateral_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.07494960601062858,
       "min": 0.0,
       "max": 0.21052631578947367
     },
-    "antiforensics": {
+    "antiforensics_share": {
       "p01": 0.0,
       "median": 0.0,
       "p99": 0.6740646906258221,
       "min": 0.0,
       "max": 0.8313953488372093
+    },
+    "log_events_per_minute": {
+      "p01": 0.004158010148663692,
+      "median": 0.20802848198994878,
+      "p99": 3.4376129492759553,
+      "min": 0.004158010148663692,
+      "max": 4.993185452383673
+    },
+    "injection_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0022644035148950297,
+      "min": 0.0,
+      "max": 0.006349206349206349
+    },
+    "process_access_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.09573934837092743,
+      "min": 0.0,
+      "max": 0.6150234741784038
+    },
+    "script_block_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.16096273291925475,
+      "min": 0.0,
+      "max": 0.48156182212581344
+    },
+    "service_install_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.13446244477172323,
+      "min": 0.0,
+      "max": 0.6666666666666666
+    },
+    "task_register_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "defender_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "defender_config_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": 0.0,
+      "max": 0.009009009009009009
+    },
+    "wmi_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.002179785146162589,
+      "min": 0.0,
+      "max": 0.013513513513513514
+    },
+    "log_clear_share": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.010676514567946025,
+      "min": 0.0,
+      "max": 0.047619047619047616
+    },
+    "log_signal_per_minute": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 1.6036151920492447,
+      "min": 0.0,
+      "max": 3.707175115416415
+    },
+    "baseline_available": {
+      "p01": 0.0,
+      "median": 1.0,
+      "p99": 1.0,
+      "min": 0.0,
+      "max": 1.0
+    },
+    "log_baseline_events_per_minute": {
+      "p01": 0.0,
+      "median": 0.05669534367654528,
+      "p99": 3.345948506066288,
+      "min": 0.0,
+      "max": 4.210722592923633
+    },
+    "rate_log_ratio": {
+      "p01": -2.8753770542499337,
+      "median": 0.0,
+      "p99": 2.2096827908793304,
+      "min": -4.8212685701266835,
+      "max": 3.6892083473910335
+    },
+    "auth_delta": {
+      "p01": -0.16066665953165804,
+      "median": 0.0,
+      "p99": 0.20625224520357255,
+      "min": -0.3286775106082037,
+      "max": 0.48519736842105265
+    },
+    "process_delta": {
+      "p01": -0.4222711391553308,
+      "median": 0.0,
+      "p99": 0.3955491417412648,
+      "min": -0.5291828793774319,
+      "max": 0.5692307692307692
+    },
+    "scripting_delta": {
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "min": -0.12620922384701916,
+      "max": 0.30492364548763684
+    },
+    "antiforensics_delta": {
+      "p01": -0.5105128175901336,
+      "median": 0.0,
+      "p99": 0.39004700660538916,
+      "min": -0.7,
+      "max": 0.684981684981685
+    },
+    "signal_rate_log_ratio": {
+      "p01": -2.3630701286390674,
+      "median": 0.0,
+      "p99": 1.819290766748043,
+      "min": -5.052765523413169,
+      "max": 5.020285549928417
     }
   }
 }

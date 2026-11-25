@@ -1,0 +1,97 @@
+{
+  "case": "TestBenign",
+  "verdict": "SUSPICIOUS",
+  "threat_level": "HIGH",
+  "risk_score": 99.36,
+  "eventlog_probability": 0.9936,
+  "total_events": 214,
+  "events_scanned": 70603,
+  "windowed": true,
+  "window_start": "2026-11-21T10:13:24.804573+00:00",
+  "window_end": "2026-11-21T10:47:08.433351+00:00",
+  "window_minutes": 33.727,
+  "signals": {
+    "injection": 0,
+    "process_access": 0,
+    "script_block": 2,
+    "service_install": 1,
+    "task_register": 0,
+    "defender": 0,
+    "defender_config": 0,
+    "wmi": 0,
+    "log_clear": 0
+  },
+  "baseline_start": "2026-11-21T09:39:41.175795+00:00",
+  "baseline_end": "2026-11-21T10:13:24.804573+00:00",
+  "baseline_total_events": 768,
+  "baseline_family_totals": {
+    "auth": 222,
+    "process": 231,
+    "account": 0,
+    "persistence": 11,
+    "scripting": 119,
+    "lateral": 2,
+    "antiforensics": 7
+  },
+  "baseline_signals": {
+    "injection": 0,
+    "process_access": 0,
+    "script_block": 119,
+    "service_install": 0,
+    "task_register": 0,
+    "defender": 0,
+    "defender_config": 2,
+    "wmi": 0,
+    "log_clear": 0
+  },
+  "corroborated": false,
+  "corroboration_reasons": [],
+  "raw_verdict": "SUSPICIOUS",
+  "policy_adjustment": null,
+  "decision_thresholds": {
+    "malicious": 99.59,
+    "suspicious": 98.44,
+    "medium": 55.0,
+    "legacy_malicious": 80.0,
+    "legacy_suspicious": 65.0,
+    "benign_p99": 99.59,
+    "target_fpr": 0.01
+  },
+  "coverage": "5/7",
+  "missing_families": [
+    "account",
+    "lateral"
+  ],
+  "model_used": "xgboost_eventlog_model.json",
+  "categories": {
+    "auth": {
+      "count": 82,
+      "contribution_pct": 38.32
+    },
+    "process": {
+      "count": 42,
+      "contribution_pct": 19.63
+    },
+    "account": {
+      "count": 0,
+      "contribution_pct": 0.0
+    },
+    "persistence": {
+      "count": 12,
+      "contribution_pct": 5.61
+    },
+    "scripting": {
+      "count": 2,
+      "contribution_pct": 0.93
+    },
+    "lateral": {
+      "count": 0,
+      "contribution_pct": 0.0
+    },
+    "antiforensics": {
+      "count": 14,
+      "contribution_pct": 6.54
+    }
+  },
+  "generated_at": "2026-11-25T17:56:40+00:00"
+}

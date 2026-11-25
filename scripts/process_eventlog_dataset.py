@@ -25,13 +25,18 @@ import csv
 import io
 import sys
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
-from app.parsers.eventlog_parser import FAMILIES, event_to_family  # noqa: E402
+from app.parsers.eventlog_parser import (  # noqa: E402
+    FAMILIES,
+    SIGNALS,
+    event_signals,
+    event_to_family,
+)
 
 OUTPUT_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_training_data.csv"
 ATOMIC_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_atomic_data.csv"
@@ -43,7 +48,20 @@ INPUT_CANDIDATES = [
 ]
 
 WINDOW_HOURS = 4
-OUTPUT_FIELDS = ["host", "window_start", *FAMILIES, "label", "total_events", "source"]
+OUTPUT_FIELDS = [
+    "host",
+    "window_start",
+    "window_minutes",
+    *FAMILIES,
+    "label",
+    "total_events",
+    *SIGNALS,
+    "baseline_total_events",
+    "baseline_minutes",
+    *[f"baseline_{family}" for family in FAMILIES],
+    *[f"baseline_{signal}" for signal in SIGNALS],
+    "source",
+]
 
 
 def find_input(explicit: str | None) -> tuple[Path, str]:
@@ -151,24 +169,65 @@ def build_apt_rows(path: Path, kind: str, hours: int) -> tuple[list[dict], dict]
         key = (host, window_start(ts, hours))
         entry = windows.setdefault(
             key,
-            {**{fam: 0 for fam in FAMILIES}, "label": 0, "total_events": 0},
+            {
+                **{fam: 0 for fam in FAMILIES},
+                **{signal: 0 for signal in SIGNALS},
+                "label": 0,
+                "total_events": 0,
+            },
         )
         if family in entry:
             entry[family] += 1
+        for signal in event_signals(event_id, channel):
+            entry[signal] += 1
         entry["label"] = 1 if malicious else entry["label"]
         entry["total_events"] += 1
 
+    empty = {
+        **{fam: 0 for fam in FAMILIES},
+        **{signal: 0 for signal in SIGNALS},
+        "total_events": 0,
+    }
+    by_host: dict[str, dict[datetime, dict]] = {}
+    for (host, start), entry in windows.items():
+        by_host.setdefault(host, {})[start] = entry
+
     rows = []
     for (host, start), entry in sorted(windows.items()):
+        previous = by_host[host].get(start - timedelta(hours=hours))
+        baseline = previous or empty
         rows.append({
             "host": host,
             "window_start": start.isoformat(timespec="seconds"),
+            "window_minutes": hours * 60,
             **{fam: entry[fam] for fam in FAMILIES},
             "label": entry["label"],
             "total_events": entry["total_events"],
+            **{signal: entry[signal] for signal in SIGNALS},
+            "baseline_total_events": baseline["total_events"],
+            "baseline_minutes": hours * 60 if previous else 0,
+            **{f"baseline_{fam}": baseline[fam] for fam in FAMILIES},
+            **{
+                f"baseline_{signal}": baseline[signal]
+                for signal in SIGNALS
+            },
             "source": "windows-apt-2025",
         })
     return rows, stats
+
+
+def _int(row: dict, key: str, default: int = 0) -> int:
+    try:
+        return int(float(row.get(key, default) or default))
+    except (TypeError, ValueError):
+        return default
+
+
+def _float(row: dict, key: str, default: float = 0.0) -> float:
+    try:
+        return float(row.get(key, default) or default)
+    except (TypeError, ValueError):
+        return default
 
 
 def load_atomic_rows(path: Path) -> list[dict]:
@@ -184,9 +243,21 @@ def load_atomic_rows(path: Path) -> list[dict]:
             rows.append({
                 "host": row.get("case") or row.get("host") or "atomic",
                 "window_start": row.get("window_start", ""),
-                **{fam: int(float(row.get(fam, 0) or 0)) for fam in FAMILIES},
+                "window_minutes": row.get("window_minutes", ""),
+                **{fam: _int(row, fam) for fam in FAMILIES},
                 "label": label,
-                "total_events": int(float(row.get("total_events", 0) or 0)),
+                "total_events": _int(row, "total_events"),
+                **{signal: _int(row, signal) for signal in SIGNALS},
+                "baseline_total_events": _int(row, "baseline_total_events"),
+                "baseline_minutes": row.get("baseline_minutes", ""),
+                **{
+                    f"baseline_{fam}": _int(row, f"baseline_{fam}")
+                    for fam in FAMILIES
+                },
+                **{
+                    f"baseline_{signal}": _int(row, f"baseline_{signal}")
+                    for signal in SIGNALS
+                },
                 "source": "atomic-red-team",
             })
     return rows

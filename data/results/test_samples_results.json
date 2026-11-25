@@ -1,9 +1,9 @@
 {
-  "schema_version": 1,
-  "generated_at_utc": "2026-11-24T09:05:45+00:00",
+  "schema_version": 2,
+  "generated_at_utc": "2026-11-25T17:59:30+00:00",
   "source_root": "E:\\test_sampiles",
   "models_dir": "E:\\AI-test\\backend\\app\\models",
-  "notes": "Each capture is scored by the Event Log model (7 proportion features), the Host model (15 features) and the Memory dump model (Volatility-derived features). SUSPICIOUS is treated as a detection for engine_match/summary. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window; the exported EVTX files contain months of unrelated history.",
+  "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas), the Host model (15 aggregate features) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline.",
   "known_limitations": [
     "The Event Log model still flags TestBenign: 38% of its in-window events are auth (4624/4648/4672), while the benign training rows top out at 6%. The model has not seen a busy benign logon window.",
     "The Host model cannot separate captures from the same machine: scheduled_tasks_count and srum_size_mb dominate its SHAP output and are machine configuration, not attack evidence.",
@@ -50,6 +50,15 @@
       "flagged_cases": []
     }
   },
+  "case_summary": {
+    "malicious": 4,
+    "suspicious": 1,
+    "benign": 0,
+    "false_positive": [
+      "TestBenign"
+    ],
+    "missed": []
+  },
   "cases": {
     "Test1": {
       "capture": {
@@ -87,6 +96,41 @@
         "windowed": true,
         "window_start": "2026-11-23T19:05:06.315106+00:00",
         "window_end": "2026-11-23T19:15:36.709840+00:00",
+        "window_minutes": 10.507,
+        "signals": {
+          "injection": 1,
+          "process_access": 0,
+          "script_block": 80,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-23T18:54:35.920372+00:00",
+        "baseline_end": "2026-11-23T19:05:06.315106+00:00",
+        "baseline_total_events": 678,
+        "baseline_family_totals": {
+          "auth": 110,
+          "process": 177,
+          "account": 0,
+          "persistence": 19,
+          "scripting": 209,
+          "lateral": 0,
+          "antiforensics": 15
+        },
+        "baseline_signals": {
+          "injection": 2,
+          "process_access": 0,
+          "script_block": 209,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 1,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "coverage": "4/7",
         "missing_families": [
           "auth",
@@ -103,11 +147,18 @@
           "antiforensics": 11
         },
         "probabilities": {
-          "malicious": 0.9967
+          "malicious": 0.9499
         },
-        "risk_score": 99.67,
+        "risk_score": 94.99,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
+        "raw_verdict": "MALICIOUS",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "Sysmon injection events=1",
+          "PowerShell script blocks=80 (7.6/min)"
+        ],
+        "policy_adjustment": null,
         "model_used": "xgboost_eventlog_model.json"
       },
       "host": {
@@ -143,6 +194,11 @@
         "risk_score": 7.73,
         "verdict": "BENIGN",
         "threat_level": "LOW",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "powershell.exe pid=4856 rwx_regions=3",
+          "MsMpEng.exe pid=3332 rwx_regions=2"
+        ],
         "feature_coverage": "57/63",
         "missing_features": [
           "psxview.not_in_pspcid_list",
@@ -273,6 +329,11 @@
         ],
         "model_used": "full (49 features, xgboost_memory_full_model.json)"
       },
+      "case_assessment": {
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "reason": "corroborated by eventlog: Sysmon injection events=1; PowerShell script blocks=80 (7.6/min)"
+      },
       "engine_match": {
         "eventlog": true,
         "host": true,
@@ -315,6 +376,41 @@
         "windowed": true,
         "window_start": "2026-11-23T19:26:39.928363+00:00",
         "window_end": "2026-11-23T19:40:29.568920+00:00",
+        "window_minutes": 13.827,
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 45,
+          "service_install": 2,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-23T19:12:50.287806+00:00",
+        "baseline_end": "2026-11-23T19:26:39.928363+00:00",
+        "baseline_total_events": 385,
+        "baseline_family_totals": {
+          "auth": 40,
+          "process": 120,
+          "account": 0,
+          "persistence": 14,
+          "scripting": 154,
+          "lateral": 4,
+          "antiforensics": 4
+        },
+        "baseline_signals": {
+          "injection": 3,
+          "process_access": 0,
+          "script_block": 154,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "coverage": "6/7",
         "missing_families": [
           "account"
@@ -329,11 +425,17 @@
           "antiforensics": 4
         },
         "probabilities": {
-          "malicious": 0.9842
+          "malicious": 0.9717
         },
-        "risk_score": 98.42,
+        "risk_score": 97.17,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
+        "raw_verdict": "MALICIOUS",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "PowerShell script blocks=45 (3.3/min)"
+        ],
+        "policy_adjustment": null,
         "model_used": "xgboost_eventlog_model.json"
       },
       "host": {
@@ -369,6 +471,11 @@
         "risk_score": 13.42,
         "verdict": "BENIGN",
         "threat_level": "LOW",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "powershell.exe pid=5604 rwx_regions=1",
+          "MsMpEng.exe pid=3332 rwx_regions=2"
+        ],
         "feature_coverage": "57/63",
         "missing_features": [
           "psxview.not_in_pspcid_list",
@@ -499,6 +606,11 @@
         ],
         "model_used": "full (49 features, xgboost_memory_full_model.json)"
       },
+      "case_assessment": {
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "reason": "corroborated by eventlog: PowerShell script blocks=45 (3.3/min)"
+      },
       "engine_match": {
         "eventlog": true,
         "host": true,
@@ -541,6 +653,41 @@
         "windowed": true,
         "window_start": "2026-11-23T20:13:32.234021+00:00",
         "window_end": "2026-11-23T20:28:24.412144+00:00",
+        "window_minutes": 14.87,
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 72,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-23T19:58:40.055898+00:00",
+        "baseline_end": "2026-11-23T20:13:32.234021+00:00",
+        "baseline_total_events": 156,
+        "baseline_family_totals": {
+          "auth": 20,
+          "process": 46,
+          "account": 0,
+          "persistence": 1,
+          "scripting": 66,
+          "lateral": 2,
+          "antiforensics": 1
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 66,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "coverage": "4/7",
         "missing_families": [
           "auth",
@@ -557,11 +704,17 @@
           "antiforensics": 6
         },
         "probabilities": {
-          "malicious": 0.7387
+          "malicious": 0.9384
         },
-        "risk_score": 73.87,
-        "verdict": "SUSPICIOUS",
-        "threat_level": "HIGH",
+        "risk_score": 93.84,
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "raw_verdict": "MALICIOUS",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "PowerShell script blocks=72 (4.8/min)"
+        ],
+        "policy_adjustment": null,
         "model_used": "xgboost_eventlog_model.json"
       },
       "host": {
@@ -595,6 +748,11 @@
         "available": false,
         "reason": "Volatility artifacts incomplete (0/11); run scripts/run_volatility.py",
         "plugins_present": []
+      },
+      "case_assessment": {
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "reason": "corroborated by eventlog: PowerShell script blocks=72 (4.8/min)"
       },
       "engine_match": {
         "eventlog": true,
@@ -645,6 +803,41 @@
         "windowed": true,
         "window_start": "2026-11-23T19:50:34.559988+00:00",
         "window_end": "2026-11-23T20:12:09.159264+00:00",
+        "window_minutes": 21.577,
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 86,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-23T19:28:59.960712+00:00",
+        "baseline_end": "2026-11-23T19:50:34.559988+00:00",
+        "baseline_total_events": 595,
+        "baseline_family_totals": {
+          "auth": 32,
+          "process": 196,
+          "account": 0,
+          "persistence": 33,
+          "scripting": 238,
+          "lateral": 10,
+          "antiforensics": 17
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 238,
+          "service_install": 2,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 2,
+          "wmi": 3,
+          "log_clear": 0
+        },
         "coverage": "5/7",
         "missing_families": [
           "auth",
@@ -660,11 +853,17 @@
           "antiforensics": 20
         },
         "probabilities": {
-          "malicious": 0.993
+          "malicious": 0.9633
         },
-        "risk_score": 99.3,
+        "risk_score": 96.33,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
+        "raw_verdict": "MALICIOUS",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "PowerShell script blocks=86 (4.0/min)"
+        ],
+        "policy_adjustment": null,
         "model_used": "xgboost_eventlog_model.json"
       },
       "host": {
@@ -700,6 +899,11 @@
         "risk_score": 8.66,
         "verdict": "BENIGN",
         "threat_level": "LOW",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "powershell.exe pid=2228 rwx_regions=3",
+          "MsMpEng.exe pid=3332 rwx_regions=2"
+        ],
         "feature_coverage": "57/63",
         "missing_features": [
           "psxview.not_in_pspcid_list",
@@ -830,6 +1034,11 @@
         ],
         "model_used": "full (49 features, xgboost_memory_full_model.json)"
       },
+      "case_assessment": {
+        "verdict": "MALICIOUS",
+        "threat_level": "CRITICAL",
+        "reason": "corroborated by eventlog: PowerShell script blocks=86 (4.0/min)"
+      },
       "engine_match": {
         "eventlog": true,
         "host": true,
@@ -855,6 +1064,41 @@
         "windowed": true,
         "window_start": "2026-11-21T10:13:24.804573+00:00",
         "window_end": "2026-11-21T10:47:08.433351+00:00",
+        "window_minutes": 33.727,
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 2,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-21T09:39:41.175795+00:00",
+        "baseline_end": "2026-11-21T10:13:24.804573+00:00",
+        "baseline_total_events": 768,
+        "baseline_family_totals": {
+          "auth": 222,
+          "process": 231,
+          "account": 0,
+          "persistence": 11,
+          "scripting": 119,
+          "lateral": 2,
+          "antiforensics": 7
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 119,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 2,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "coverage": "5/7",
         "missing_families": [
           "account",
@@ -870,11 +1114,15 @@
           "antiforensics": 14
         },
         "probabilities": {
-          "malicious": 0.9987
+          "malicious": 0.9936
         },
-        "risk_score": 99.87,
-        "verdict": "MALICIOUS",
-        "threat_level": "CRITICAL",
+        "risk_score": 99.36,
+        "verdict": "SUSPICIOUS",
+        "threat_level": "HIGH",
+        "raw_verdict": "MALICIOUS",
+        "corroborated": false,
+        "corroboration_reasons": [],
+        "policy_adjustment": "downgraded from MALICIOUS/CRITICAL: the aggregate score has no concrete artefact (injection, log clear, Defender event or dense script-block logging) and no baseline-rate spike",
         "model_used": "xgboost_eventlog_model.json"
       },
       "host": {
@@ -910,6 +1158,11 @@
         "risk_score": 33.94,
         "verdict": "BENIGN",
         "threat_level": "LOW",
+        "corroborated": true,
+        "corroboration_reasons": [
+          "powershell.exe pid=4440 rwx_regions=3",
+          "MsMpEng.exe pid=3864 rwx_regions=2"
+        ],
         "feature_coverage": "57/63",
         "missing_features": [
           "psxview.not_in_pspcid_list",
@@ -1039,6 +1292,11 @@
           }
         ],
         "model_used": "full (49 features, xgboost_memory_full_model.json)"
+      },
+      "case_assessment": {
+        "verdict": "SUSPICIOUS",
+        "threat_level": "HIGH",
+        "reason": "aggregate model(s) flagged the capture but no concrete artefact corroborated it (malicious=['host'], suspicious=['eventlog'])"
       },
       "engine_match": {
         "eventlog": false,

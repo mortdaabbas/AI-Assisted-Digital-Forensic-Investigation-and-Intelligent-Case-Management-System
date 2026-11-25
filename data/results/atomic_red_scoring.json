@@ -4,6 +4,19 @@
       "label": 1,
       "total_events": 707,
       "window_start": "2026-11-20T12:02:49.3392963Z",
+      "window_minutes": "17.308",
+      "signals": {
+        "injection": 0,
+        "process_access": 0,
+        "script_block": 264,
+        "service_install": 0,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 0,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "472",
       "features": {
         "auth": 46,
         "process": 234,
@@ -13,17 +26,56 @@
         "lateral": 7,
         "antiforensics": 25
       },
-      "eventlog_probability": 0.9971,
-      "risk_score": 99.71,
+      "eventlog_probability": 0.997,
+      "risk_score": 99.7,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
+      "raw_verdict": "MALICIOUS",
+      "raw_threat_level": "CRITICAL",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "PowerShell script blocks=264 (15.3/min)"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9953,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part2": {
       "label": 1,
       "total_events": 380,
       "window_start": "2026-11-20T12:20:25.1861629Z",
+      "window_minutes": "12.674",
+      "signals": {
+        "injection": 0,
+        "process_access": 0,
+        "script_block": 61,
+        "service_install": 1,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 0,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "423",
       "features": {
         "auth": 13,
         "process": 240,
@@ -33,17 +85,56 @@
         "lateral": 3,
         "antiforensics": 10
       },
-      "eventlog_probability": 0.9906,
-      "risk_score": 99.06,
+      "eventlog_probability": 0.9797,
+      "risk_score": 97.97,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
+      "raw_verdict": "MALICIOUS",
+      "raw_threat_level": "CRITICAL",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "PowerShell script blocks=61 (4.8/min)"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9754,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part3": {
       "label": 1,
       "total_events": 644,
       "window_start": "2026-11-20T16:18:24.5038342Z",
+      "window_minutes": "17.95",
+      "signals": {
+        "injection": 0,
+        "process_access": 0,
+        "script_block": 109,
+        "service_install": 0,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 1,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "669",
       "features": {
         "auth": 36,
         "process": 356,
@@ -53,17 +144,56 @@
         "lateral": 4,
         "antiforensics": 31
       },
-      "eventlog_probability": 0.9974,
-      "risk_score": 99.74,
+      "eventlog_probability": 0.991,
+      "risk_score": 99.1,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
+      "raw_verdict": "MALICIOUS",
+      "raw_threat_level": "CRITICAL",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "PowerShell script blocks=109 (6.1/min)"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9902,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part4": {
       "label": 1,
       "total_events": 461,
       "window_start": "2026-11-20T16:36:38.6228605Z",
+      "window_minutes": "14.103",
+      "signals": {
+        "injection": 0,
+        "process_access": 0,
+        "script_block": 222,
+        "service_install": 0,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 0,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "702",
       "features": {
         "auth": 21,
         "process": 163,
@@ -73,17 +203,56 @@
         "lateral": 5,
         "antiforensics": 8
       },
-      "eventlog_probability": 0.9975,
-      "risk_score": 99.75,
+      "eventlog_probability": 0.9921,
+      "risk_score": 99.21,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
+      "raw_verdict": "MALICIOUS",
+      "raw_threat_level": "CRITICAL",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "PowerShell script blocks=222 (15.7/min)"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9914,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part5": {
       "label": 1,
       "total_events": 560,
       "window_start": "2026-11-20T16:50:58.5279638Z",
+      "window_minutes": "3.825",
+      "signals": {
+        "injection": 0,
+        "process_access": 0,
+        "script_block": 152,
+        "service_install": 0,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 0,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "254",
       "features": {
         "auth": 18,
         "process": 193,
@@ -93,17 +262,56 @@
         "lateral": 79,
         "antiforensics": 22
       },
-      "eventlog_probability": 0.9798,
-      "risk_score": 97.98,
+      "eventlog_probability": 0.9959,
+      "risk_score": 99.59,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
+      "raw_verdict": "MALICIOUS",
+      "raw_threat_level": "CRITICAL",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "PowerShell script blocks=152 (39.7/min)"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9948,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part6": {
       "label": 1,
       "total_events": 111,
       "window_start": "2026-11-20T19:21:10.0353443Z",
+      "window_minutes": "9.932",
+      "signals": {
+        "injection": 0,
+        "process_access": 0,
+        "script_block": 38,
+        "service_install": 0,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 1,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "295",
       "features": {
         "auth": 0,
         "process": 47,
@@ -113,17 +321,56 @@
         "lateral": 0,
         "antiforensics": 5
       },
-      "eventlog_probability": 0.9737,
-      "risk_score": 97.37,
+      "eventlog_probability": 0.9684,
+      "risk_score": 96.84,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
+      "raw_verdict": "MALICIOUS",
+      "raw_threat_level": "CRITICAL",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "PowerShell script blocks=38 (3.8/min)"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9376,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Benign_1_Busy": {
       "label": 0,
       "total_events": 19530,
       "window_start": "2026-11-13T04:56:47+00:00",
+      "window_minutes": "240.0",
+      "signals": {
+        "injection": 94,
+        "process_access": 0,
+        "script_block": 2,
+        "service_install": 11,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 108,
+        "wmi": 0,
+        "log_clear": 0
+      },
+      "baseline_total_events": "0",
       "features": {
         "auth": 464,
         "process": 1395,
@@ -133,17 +380,56 @@
         "lateral": 252,
         "antiforensics": 7212
       },
-      "eventlog_probability": 0.2833,
-      "risk_score": 28.33,
+      "eventlog_probability": 0.2692,
+      "risk_score": 26.92,
       "verdict": "BENIGN",
       "threat_level": "LOW",
+      "raw_verdict": "BENIGN",
+      "raw_threat_level": "LOW",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "Sysmon injection events=94"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9527,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Benign_2_Clean": {
       "label": 0,
       "total_events": 2044,
       "window_start": "2026-11-13T05:16:44+00:00",
+      "window_minutes": "240.0",
+      "signals": {
+        "injection": 1,
+        "process_access": 0,
+        "script_block": 54,
+        "service_install": 1,
+        "task_register": 0,
+        "defender": 0,
+        "defender_config": 10,
+        "wmi": 0,
+        "log_clear": 5
+      },
+      "baseline_total_events": "0",
       "features": {
         "auth": 122,
         "process": 1146,
@@ -153,12 +439,39 @@
         "lateral": 92,
         "antiforensics": 71
       },
-      "eventlog_probability": 0.3765,
-      "risk_score": 37.65,
+      "eventlog_probability": 0.4265,
+      "risk_score": 42.65,
       "verdict": "BENIGN",
       "threat_level": "LOW",
+      "raw_verdict": "BENIGN",
+      "raw_threat_level": "LOW",
+      "corroborated": true,
+      "corroboration_reasons": [
+        "Sysmon injection events=1",
+        "audit log cleared events=5"
+      ],
+      "policy_adjustment": null,
       "model_used": "xgboost_eventlog_model.json",
-      "features_scored": 7
+      "features_scored": 26,
+      "feature_mode": "derived-v2",
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "leave_one_capture_out_probability": 0.9922,
+      "leave_one_capture_out_verdict": "MALICIOUS"
     }
   },
   "host": {
@@ -330,5 +643,6 @@
         "amcache_size_mb": 2.25
       }
     }
-  }
+  },
+  "notes": "eventlog_probability/verdict come from the deployed model, which was refit on all training rows including these atomic captures, so they are optimistic. leave_one_capture_out_probability retrains without the capture and is the honest generalisation estimate. The host model is also refit on these rows; its leave-one-out behaviour is recorded in host_feature_stats/manifest."
 }

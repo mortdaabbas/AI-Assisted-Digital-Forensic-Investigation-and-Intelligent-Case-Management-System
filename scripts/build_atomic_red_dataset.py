@@ -35,7 +35,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from app.parsers.eventlog_parser import FAMILIES, build_features_from_files  # noqa: E402
+from app.parsers.eventlog_parser import (  # noqa: E402
+    FAMILIES,
+    SIGNALS,
+    build_features_from_files,
+)
 from build_host_features import FEATURE_FIELDS, extract_features  # noqa: E402
 
 DATASET_ROOT = Path(r"E:\AI-dataset\atomin red")
@@ -385,6 +389,12 @@ def main() -> None:
                 "evtx_file_count": len(evtx_files),
                 "failed_files": features["failed_files"],
                 "family_totals": features["family_totals"],
+                "signals": features["signals"],
+                "baseline_start": features["baseline_start"],
+                "baseline_end": features["baseline_end"],
+                "baseline_total_events": features["baseline_total_events"],
+                "baseline_family_totals": features["baseline_family_totals"],
+                "baseline_signals": features["baseline_signals"],
                 "missing_families": features["missing_families"],
             }
             if not training_row:
@@ -397,9 +407,21 @@ def main() -> None:
                 eventlog_rows.append({
                     "case": case,
                     "window_start": window_start or "",
+                    "window_minutes": features["window_minutes"] or "",
                     **features["family_totals"],
+                    **features["signals"],
                     "label": label,
                     "total_events": features["total_events"],
+                    "baseline_total_events": features["baseline_total_events"],
+                    "baseline_minutes": features["baseline_minutes"] or "",
+                    **{
+                        f"baseline_{name}": value
+                        for name, value in features["baseline_family_totals"].items()
+                    },
+                    **{
+                        f"baseline_{name}": value
+                        for name, value in features["baseline_signals"].items()
+                    },
                     "source": evtx_source,
                     "evtx_files": len(evtx_files),
                 })
@@ -424,7 +446,21 @@ def main() -> None:
 
     if eventlog_rows:
         EVENTLOG_OUT.parent.mkdir(parents=True, exist_ok=True)
-        fields = ["case", "window_start", *FAMILIES, "label", "total_events", "source", "evtx_files"]
+        fields = [
+            "case",
+            "window_start",
+            "window_minutes",
+            *FAMILIES,
+            "label",
+            "total_events",
+            *SIGNALS,
+            "baseline_total_events",
+            "baseline_minutes",
+            *[f"baseline_{family}" for family in FAMILIES],
+            *[f"baseline_{signal}" for signal in SIGNALS],
+            "source",
+            "evtx_files",
+        ]
         with open(EVENTLOG_OUT, "w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields)
             writer.writeheader()

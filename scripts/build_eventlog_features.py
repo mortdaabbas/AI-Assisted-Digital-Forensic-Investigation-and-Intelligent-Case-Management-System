@@ -66,6 +66,13 @@ def main() -> None:
     print(f"Events: {payload['events_scanned']:,} scanned, "
           f"{payload['total_events']:,} inside window")
     print(f"Coverage: {payload['coverage']}")
+    if payload.get("signals"):
+        active = {k: v for k, v in payload["signals"].items() if v}
+        if active:
+            print(f"High-signal events: {active}")
+    if payload.get("baseline_start"):
+        print(f"Baseline: {payload['baseline_start']} .. {payload['baseline_end']} "
+              f"({payload['baseline_total_events']:,} events)")
     if payload["missing_families"]:
         print(f"No events for: {', '.join(payload['missing_families'])}")
 

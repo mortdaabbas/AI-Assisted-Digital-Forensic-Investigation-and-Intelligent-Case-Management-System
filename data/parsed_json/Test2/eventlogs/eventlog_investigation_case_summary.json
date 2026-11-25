@@ -1,0 +1,98 @@
+{
+  "case": "Test2",
+  "verdict": "SUSPICIOUS",
+  "threat_level": "MEDIUM",
+  "risk_score": 97.17,
+  "eventlog_probability": 0.9717,
+  "total_events": 178,
+  "events_scanned": 80931,
+  "windowed": true,
+  "window_start": "2026-11-23T19:26:39.928363+00:00",
+  "window_end": "2026-11-23T19:40:29.568920+00:00",
+  "window_minutes": 13.827,
+  "signals": {
+    "injection": 0,
+    "process_access": 0,
+    "script_block": 45,
+    "service_install": 2,
+    "task_register": 0,
+    "defender": 0,
+    "defender_config": 0,
+    "wmi": 0,
+    "log_clear": 0
+  },
+  "baseline_start": "2026-11-23T19:12:50.287806+00:00",
+  "baseline_end": "2026-11-23T19:26:39.928363+00:00",
+  "baseline_total_events": 385,
+  "baseline_family_totals": {
+    "auth": 40,
+    "process": 120,
+    "account": 0,
+    "persistence": 14,
+    "scripting": 154,
+    "lateral": 4,
+    "antiforensics": 4
+  },
+  "baseline_signals": {
+    "injection": 3,
+    "process_access": 0,
+    "script_block": 154,
+    "service_install": 1,
+    "task_register": 0,
+    "defender": 0,
+    "defender_config": 0,
+    "wmi": 0,
+    "log_clear": 0
+  },
+  "corroborated": true,
+  "corroboration_reasons": [
+    "PowerShell script blocks=45 (3.3/min)"
+  ],
+  "raw_verdict": "SUSPICIOUS",
+  "policy_adjustment": null,
+  "decision_thresholds": {
+    "malicious": 99.59,
+    "suspicious": 98.44,
+    "medium": 55.0,
+    "legacy_malicious": 80.0,
+    "legacy_suspicious": 65.0,
+    "benign_p99": 99.59,
+    "target_fpr": 0.01
+  },
+  "coverage": "6/7",
+  "missing_families": [
+    "account"
+  ],
+  "model_used": "xgboost_eventlog_model.json",
+  "categories": {
+    "auth": {
+      "count": 6,
+      "contribution_pct": 3.37
+    },
+    "process": {
+      "count": 84,
+      "contribution_pct": 47.19
+    },
+    "account": {
+      "count": 0,
+      "contribution_pct": 0.0
+    },
+    "persistence": {
+      "count": 18,
+      "contribution_pct": 10.11
+    },
+    "scripting": {
+      "count": 45,
+      "contribution_pct": 25.28
+    },
+    "lateral": {
+      "count": 2,
+      "contribution_pct": 1.12
+    },
+    "antiforensics": {
+      "count": 4,
+      "contribution_pct": 2.25
+    }
+  },
+  "generated_at": "2026-11-25T17:56:22+00:00"
+}

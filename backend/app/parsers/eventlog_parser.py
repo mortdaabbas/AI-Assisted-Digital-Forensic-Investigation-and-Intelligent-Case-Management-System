@@ -163,6 +163,29 @@ CHANNEL_EVENT_TO_FAMILY: dict[str, dict[int, str]] = {
     },
 }
 
+# High-signal event IDs used by the corroboration policy. These are deliberately
+# narrow: each one is a specific, rarely-benign artefact rather than a broad
+# family. The model also receives their counts, but the policy uses them to
+# decide whether an aggregate score is strong enough to call CRITICAL.
+SIGNAL_EVENT_IDS: dict[str, dict[str, set[int]]] = {
+    "injection": {"sysmon": {8, 25}},
+    "process_access": {"sysmon": {10}},
+    "script_block": {"powershell": {4103, 4104}},
+    "service_install": {"security": {4697}, "system": {7045, 7040}},
+    "task_register": {
+        "security": {4698, 4702},
+        "taskscheduler": {106, 140, 141, 200, 201},
+    },
+    "defender": {"defender": {1116, 1117, 1118, 1119}},
+    "defender_config": {"defender": {5001, 5007, 5010}},
+    "wmi": {
+        "wmi": {5857, 5858, 5859, 5860, 5861},
+        "sysmon": {19, 20, 21},
+    },
+    "log_clear": {"security": {1102}, "system": {104}},
+}
+SIGNALS = list(SIGNAL_EVENT_IDS)
+
 CHANNEL_MARKERS = (
     ("sysmon", "sysmon"),
     ("defender", "defender"),
@@ -216,6 +239,18 @@ def event_to_family(event_id: int, channel: str | None = None) -> str:
         if override is not None:
             return override
     return EVENT_TO_FAMILY.get(event_id, "other")
+
+
+def event_signals(event_id: int, channel: str | None = None) -> list[str]:
+    """Return the high-signal buckets an event belongs to (usually none)."""
+    key = channel_key(channel)
+    if key is None:
+        return []
+    hits = []
+    for name, rules in SIGNAL_EVENT_IDS.items():
+        if event_id in rules.get(key, ()):
+            hits.append(name)
+    return hits
 
 
 def parse_event_time(value: Any) -> datetime | None:
@@ -290,12 +325,20 @@ def build_features_from_files(
     source: str,
     start_utc: Any = None,
     end_utc: Any = None,
+    baseline_start_utc: Any = None,
+    baseline_end_utc: Any = None,
+    derive_baseline: bool = True,
 ) -> dict[str, Any]:
-    """Count the 7 families across an explicit list of .evtx files.
+    """Count the 7 families and high-signal events across .evtx files.
 
     ``start_utc``/``end_utc`` restrict the count to the capture window. Exported
     EVTX files normally contain months of history, so counting every record
     measures log age rather than the activity being investigated.
+
+    When a window is supplied, an equal-length pre-window baseline is also
+    counted (unless ``derive_baseline`` is false or explicit baseline bounds are
+    given). The model uses the delta between the two windows so that a host's
+    normal logon rate does not look like credential abuse.
     """
     start = normalize_window_bound(start_utc, "start_utc")
     end = normalize_window_bound(end_utc, "end_utc")
@@ -303,10 +346,35 @@ def build_features_from_files(
         raise ValueError(f"start_utc ({start}) is after end_utc ({end})")
     windowed = start is not None or end is not None
 
+    baseline_start = normalize_window_bound(baseline_start_utc, "baseline_start_utc")
+    baseline_end = normalize_window_bound(baseline_end_utc, "baseline_end_utc")
+    if (
+        windowed
+        and derive_baseline
+        and baseline_start is None
+        and baseline_end is None
+        and start is not None
+        and end is not None
+    ):
+        duration = end - start
+        baseline_start, baseline_end = start - duration, start
+    baseline_windowed = windowed and (
+        baseline_start is not None or baseline_end is not None
+    )
+    if baseline_start and baseline_end and baseline_start > baseline_end:
+        raise ValueError(
+            f"baseline_start_utc ({baseline_start}) is after "
+            f"baseline_end_utc ({baseline_end})"
+        )
+
     counts: dict[str, int] = {fam: 0 for fam in FAMILIES}
     counts["other"] = 0
+    signals = {name: 0 for name in SIGNALS}
+    baseline_counts: dict[str, int] = {fam: 0 for fam in FAMILIES}
+    baseline_signals = {name: 0 for name in SIGNALS}
 
     total_events = 0
+    baseline_total_events = 0
     events_scanned = 0
     unparsed_timestamps = 0
     failed_files: list[str] = []
@@ -321,22 +389,52 @@ def build_features_from_files(
                     if timestamp is None:
                         unparsed_timestamps += 1
                         continue
-                    if start is not None and timestamp < start:
+                    in_window = (
+                        (start is None or timestamp >= start)
+                        and (end is None or timestamp <= end)
+                    )
+                    in_baseline = baseline_windowed and (
+                        (baseline_start is None or timestamp >= baseline_start)
+                        and (baseline_end is None or timestamp <= baseline_end)
+                    )
+                    if not in_window and not in_baseline:
                         continue
-                    if end is not None and timestamp > end:
-                        continue
+                    in_baseline = not in_window
+                else:
+                    in_window, in_baseline = True, False
                 try:
                     payload = json.loads(record["data"])
                 except (KeyError, TypeError, json.JSONDecodeError):
                     continue
-                total_events += 1
                 event_id, channel = _record_fields(payload)
-                cat = event_to_family(event_id, channel or fallback_channel)
-                counts[cat if cat in counts else "other"] += 1
+                channel = channel or fallback_channel
+                cat = event_to_family(event_id, channel)
+                hits = event_signals(event_id, channel)
+                if in_window:
+                    total_events += 1
+                    counts[cat if cat in counts else "other"] += 1
+                    for name in hits:
+                        signals[name] += 1
+                else:
+                    baseline_total_events += 1
+                    bucket = cat if cat in baseline_counts else "other"
+                    if bucket in baseline_counts:
+                        baseline_counts[bucket] += 1
+                    for name in hits:
+                        baseline_signals[name] += 1
         except Exception:
             failed_files.append(evtx_file.name)
 
     family_totals = {fam: counts[fam] for fam in FAMILIES}
+    baseline_family_totals = {fam: baseline_counts[fam] for fam in FAMILIES}
+    window_minutes = None
+    baseline_minutes = None
+    if start is not None and end is not None:
+        window_minutes = round((end - start).total_seconds() / 60.0, 3)
+    if baseline_start is not None and baseline_end is not None:
+        baseline_minutes = round(
+            (baseline_end - baseline_start).total_seconds() / 60.0, 3
+        )
 
     return {
         "case": case_label,
@@ -344,6 +442,7 @@ def build_features_from_files(
         "source": source,
         "window_start": start.isoformat() if start else None,
         "window_end": end.isoformat() if end else None,
+        "window_minutes": window_minutes,
         "windowed": windowed,
         "events_scanned": events_scanned,
         "unparsed_timestamps": unparsed_timestamps,
@@ -351,6 +450,14 @@ def build_features_from_files(
         "evtx_files": [f.name for f in sorted(evtx_files)],
         "failed_files": failed_files,
         "family_totals": family_totals,
+        "signals": signals,
+        "baseline_start": baseline_start.isoformat() if baseline_start else None,
+        "baseline_end": baseline_end.isoformat() if baseline_end else None,
+        "baseline_minutes": baseline_minutes,
+        "baseline_total_events": baseline_total_events,
+        "baseline_family_totals": baseline_family_totals,
+        "baseline_signals": baseline_signals,
+        "baseline_available": baseline_total_events > 0,
         "coverage": f"{sum(1 for total in family_totals.values() if total > 0)}/7",
         "missing_families": [
             fam for fam, total in family_totals.items() if total == 0
@@ -363,6 +470,7 @@ def build_features(
     start_utc: Any = None,
     end_utc: Any = None,
     case_label: str | None = None,
+    derive_baseline: bool = True,
 ) -> dict[str, Any]:
     """Scan all .evtx files in a directory and return per-category counts."""
     return build_features_from_files(
@@ -371,6 +479,7 @@ def build_features(
         str(evtx_dir),
         start_utc=start_utc,
         end_utc=end_utc,
+        derive_baseline=derive_baseline,
     )
 
 

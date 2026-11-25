@@ -130,6 +130,40 @@
           "lateral": 7,
           "antiforensics": 25
         },
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 264,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-20T11:45:30.887339+00:00",
+        "baseline_end": "2026-11-20T12:02:49.339296+00:00",
+        "baseline_total_events": 472,
+        "baseline_family_totals": {
+          "auth": 87,
+          "process": 166,
+          "account": 0,
+          "persistence": 1,
+          "scripting": 122,
+          "lateral": 1,
+          "antiforensics": 9
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 122,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "missing_families": [
           "account"
         ]
@@ -308,6 +342,40 @@
           "scripting": 61,
           "lateral": 3,
           "antiforensics": 10
+        },
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 61,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-20T12:07:44.741823+00:00",
+        "baseline_end": "2026-11-20T12:20:25.186162+00:00",
+        "baseline_total_events": 423,
+        "baseline_family_totals": {
+          "auth": 57,
+          "process": 178,
+          "account": 0,
+          "persistence": 4,
+          "scripting": 113,
+          "lateral": 2,
+          "antiforensics": 10
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 113,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
         },
         "missing_families": []
       },
@@ -552,6 +620,40 @@
           "lateral": 4,
           "antiforensics": 31
         },
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 109,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 1,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-20T16:00:27.494038+00:00",
+        "baseline_end": "2026-11-20T16:18:24.503834+00:00",
+        "baseline_total_events": 669,
+        "baseline_family_totals": {
+          "auth": 61,
+          "process": 296,
+          "account": 0,
+          "persistence": 36,
+          "scripting": 111,
+          "lateral": 4,
+          "antiforensics": 55
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 111,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 2,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "missing_families": [
           "account"
         ]
@@ -705,6 +807,40 @@
           "scripting": 222,
           "lateral": 5,
           "antiforensics": 8
+        },
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 222,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-20T16:22:32.444168+00:00",
+        "baseline_end": "2026-11-20T16:36:38.622860+00:00",
+        "baseline_total_events": 702,
+        "baseline_family_totals": {
+          "auth": 64,
+          "process": 391,
+          "account": 0,
+          "persistence": 10,
+          "scripting": 124,
+          "lateral": 6,
+          "antiforensics": 10
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 124,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
         },
         "missing_families": [
           "account"
@@ -880,6 +1016,40 @@
           "lateral": 79,
           "antiforensics": 22
         },
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 152,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-20T16:47:09.055926+00:00",
+        "baseline_end": "2026-11-20T16:50:58.527963+00:00",
+        "baseline_total_events": 254,
+        "baseline_family_totals": {
+          "auth": 19,
+          "process": 92,
+          "account": 0,
+          "persistence": 1,
+          "scripting": 101,
+          "lateral": 1,
+          "antiforensics": 7
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 101,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "missing_families": [
           "account"
         ]
@@ -1007,6 +1177,40 @@
           "lateral": 0,
           "antiforensics": 5
         },
+        "signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 38,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 1,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-20T19:11:14.097599+00:00",
+        "baseline_end": "2026-11-20T19:21:10.035344+00:00",
+        "baseline_total_events": 295,
+        "baseline_family_totals": {
+          "auth": 46,
+          "process": 58,
+          "account": 0,
+          "persistence": 6,
+          "scripting": 69,
+          "lateral": 0,
+          "antiforensics": 85
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 69,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "missing_families": [
           "auth",
           "account",
@@ -1087,6 +1291,40 @@
           "lateral": 252,
           "antiforensics": 7212
         },
+        "signals": {
+          "injection": 94,
+          "process_access": 0,
+          "script_block": 2,
+          "service_install": 11,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 108,
+          "wmi": 0,
+          "log_clear": 0
+        },
+        "baseline_start": "2026-11-13T00:56:47+00:00",
+        "baseline_end": "2026-11-13T04:56:47+00:00",
+        "baseline_total_events": 0,
+        "baseline_family_totals": {
+          "auth": 0,
+          "process": 0,
+          "account": 0,
+          "persistence": 0,
+          "scripting": 0,
+          "lateral": 0,
+          "antiforensics": 0
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 0,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
+        },
         "missing_families": [
           "account"
         ]
@@ -1164,6 +1402,40 @@
           "scripting": 54,
           "lateral": 92,
           "antiforensics": 71
+        },
+        "signals": {
+          "injection": 1,
+          "process_access": 0,
+          "script_block": 54,
+          "service_install": 1,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 10,
+          "wmi": 0,
+          "log_clear": 5
+        },
+        "baseline_start": "2026-11-13T01:16:44+00:00",
+        "baseline_end": "2026-11-13T05:16:44+00:00",
+        "baseline_total_events": 0,
+        "baseline_family_totals": {
+          "auth": 0,
+          "process": 0,
+          "account": 0,
+          "persistence": 0,
+          "scripting": 0,
+          "lateral": 0,
+          "antiforensics": 0
+        },
+        "baseline_signals": {
+          "injection": 0,
+          "process_access": 0,
+          "script_block": 0,
+          "service_install": 0,
+          "task_register": 0,
+          "defender": 0,
+          "defender_config": 0,
+          "wmi": 0,
+          "log_clear": 0
         },
         "missing_families": [
           "account"

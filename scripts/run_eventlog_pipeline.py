@@ -35,7 +35,7 @@ def run_eventlog_pipeline(case: str) -> dict:
     family_totals = payload.get("family_totals", {})
 
     engine = EventLogAnomalyEngine()
-    result = engine.score({**family_totals, "total_events": payload.get("total_events", 0)})
+    result = engine.score(payload)
 
     # Build per-category detail for the report
     category_detail = {}
@@ -59,6 +59,18 @@ def run_eventlog_pipeline(case: str) -> dict:
         "windowed": payload.get("windowed", False),
         "window_start": payload.get("window_start"),
         "window_end": payload.get("window_end"),
+        "window_minutes": payload.get("window_minutes"),
+        "signals": payload.get("signals", {}),
+        "baseline_start": payload.get("baseline_start"),
+        "baseline_end": payload.get("baseline_end"),
+        "baseline_total_events": payload.get("baseline_total_events"),
+        "baseline_family_totals": payload.get("baseline_family_totals", {}),
+        "baseline_signals": payload.get("baseline_signals", {}),
+        "corroborated": result.get("corroborated"),
+        "corroboration_reasons": result.get("corroboration_reasons", []),
+        "raw_verdict": result.get("raw_verdict"),
+        "policy_adjustment": result.get("policy_adjustment"),
+        "decision_thresholds": result.get("decision_thresholds", {}),
         "coverage": payload["coverage"],
         "missing_families": payload.get("missing_families", []),
         "model_used": result["model_used"],
