@@ -4,6 +4,14 @@ The case database is a metadata ledger. It never stores row-level training data,
 raw evidence, or model blobs; those stay in `data/results/*.csv.gz`,
 `backend/app/models/*.json` and the original case directories.
 
+`data/cases.db` is tracked in Git so a normal `git pull` updates the reader's
+database. The `-wal` and `-shm` sidecars are never tracked. Because the file is
+binary, each refresh appears as a binary change; the JSON exports and scripts
+remain the audit trail. If a clone has an older *untracked* `data/cases.db`,
+back it up and remove it before pulling, otherwise Git will refuse to overwrite
+it. Running `db_sync.py --once` and `db_index_outputs.py --all --hash`
+reproduces the same contents from source files.
+
 ## Model manifests
 
 Every training script writes a manifest beside the model it saves:

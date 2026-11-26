@@ -14,8 +14,9 @@
 # Dataset raw folders
 datasets/host_web/raw/
 
-# Local case database (derived data, never commit)
+# Case database (tracked so pulls update the reader; sidecars stay local)
 data/*.db
+!data/cases.db
 data/*.db-wal
 data/*.db-shm
 
