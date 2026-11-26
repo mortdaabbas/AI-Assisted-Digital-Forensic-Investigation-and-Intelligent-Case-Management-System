@@ -30,10 +30,12 @@ EXPORTS = [
         "filename": "eventlog_training_data.csv.gz",
         "notes": (
             "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with "
-            "channel-aware event-ID family counts, plus the 8 Atomic Red Team captures. "
-            "Labels: 1 = window/capture has a MITRE-tagged event, 0 = no tag. "
-            "Stored as raw family counts + total_events; the trainer converts them to "
-            "proportions (feature_mode=proportion)."
+            "channel-aware event-ID family counts, high-signal event counts and an "
+            "equal-length preceding-window baseline, plus the 8 Atomic Red Team "
+            "captures. Labels: 1 = window/capture has a MITRE-tagged event, "
+            "0 = no tag. Stored as raw family/signal/baseline counts plus "
+            "window_minutes; the trainer derives the 26 derived-v2 features "
+            "(shares, rates, deltas) through app/parsers/eventlog_features.py."
         ),
     },
     {

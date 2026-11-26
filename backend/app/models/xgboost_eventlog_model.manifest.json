@@ -2,12 +2,12 @@
   "schema_version": 1,
   "engine": "eventlog",
   "provenance_source": "training_run",
-  "generated_at_utc": "2026-11-25T17:58:52Z",
-  "code_commit": "69f0d915be4fc22539f621a2f33a78ffabcdec2a",
+  "generated_at_utc": "2026-11-26T15:22:48Z",
+  "code_commit": "78347735cb37941a97cf23d50b0b684513ded05c",
   "model": {
     "path": "backend/app/models/xgboost_eventlog_model.json",
     "sha256": "61561b0daf00071938e76add4cb76d885d5f80009ddb7edfd98636a70fb6f7a3",
-    "trained_at_utc": "2026-11-25T17:58:52Z"
+    "trained_at_utc": "2026-11-26T15:22:48Z"
   },
   "dataset": {
     "name": "eventlog_training_data",

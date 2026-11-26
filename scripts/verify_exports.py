@@ -36,7 +36,7 @@ EXPECTED_COLUMN_COUNTS = {
     "memory_training_data": 6 + 57,
     "cmdline_training_data": 3,
     "host_web_training_data": 2 + 59,
-    "eventlog_training_data": 12,
+    "eventlog_training_data": 40,
     "host_training_data": 17,
 }
 FORBIDDEN_SUFFIXES = {

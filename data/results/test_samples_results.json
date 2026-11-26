@@ -1,12 +1,14 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-11-25T17:59:30+00:00",
+  "generated_at_utc": "2026-11-26T15:23:10+00:00",
   "source_root": "E:\\test_sampiles",
   "models_dir": "E:\\AI-test\\backend\\app\\models",
-  "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas), the Host model (15 aggregate features) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline.",
+  "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas), the Host model (15 aggregate features) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline. A 1%-FPR calibration threshold is computed and stored in the model artifact but is not used to gate verdicts: on this dataset it collapses recall (see known_limitations).",
   "known_limitations": [
-    "The Event Log model still flags TestBenign: 38% of its in-window events are auth (4624/4648/4672), while the benign training rows top out at 6%. The model has not seen a busy benign logon window.",
-    "The Host model cannot separate captures from the same machine: scheduled_tasks_count and srum_size_mb dominate its SHAP output and are machine configuration, not attack evidence.",
+    "The Event Log probability is not separable at the case level. Grouped 5-fold CV by host gives ROC AUC 0.8197 and PR AUC 0.9090, but the benign out-of-fold distribution reaches p99 = 0.9959 (p95 = 0.9844). A 1%-FPR threshold (99.59) therefore has recall 0.2341, while the F1-optimal threshold (32.5) has a high false-positive rate. The deployed gate stays at 80/65/55 and precision comes from the corroboration policy, not from the probability itself.",
+    "Atomic leave-one-capture-out scoring still gives the two benign captures 0.9527 and 0.9922, so the model has not learned a general benign pattern. TestBenign is consequently downgraded to SUSPICIOUS/HIGH rather than CRITICAL: its aggregate score is high but it has no concrete artefact (2 PowerShell script blocks in 33.7 minutes = 0.06/min). Resolving this needs 10-20 benign captures from the same host and domain.",
+    "The two benign Atomic captures have no pre-window EVTX history (baseline_total_events = 0), so their baseline deltas and rate ratio are zero. This is recorded explicitly, not imputed.",
+    "The Host model cannot separate captures from the same machine: only 3 benign host rows exist, 8 of 15 training hosts lack window metadata, and scheduled_tasks_count/srum_size_mb dominate its SHAP output because they describe machine configuration rather than attack evidence.",
     "Test3 memory could not be parsed by Volatility 3 2.28.0 (no kernel layer found); its SHA-256 matches test_meta.json, so the image needs to be re-acquired."
   ],
   "summary": {
@@ -59,6 +61,126 @@
     ],
     "missed": []
   },
+  "model_audit": {
+    "artifacts": {
+      "xgboost_eventlog_model.json": {
+        "present": true,
+        "sha256": "61561b0daf00071938e76add4cb76d885d5f80009ddb7edfd98636a70fb6f7a3"
+      },
+      "eventlog_feature_stats.json": {
+        "present": true,
+        "sha256": "21af543dc9ee2c34b9c7595582353a626ce52808857c7b7c0d3b3e54c8eaa6b4"
+      },
+      "xgboost_eventlog_model.manifest.json": {
+        "present": true,
+        "sha256": "6dc7942aee41b46c1c42ff565db54240692a4cda8b7780cda7d95c9696ea9427"
+      },
+      "xgboost_host_model.json": {
+        "present": true,
+        "sha256": "099be13be518234956d350df2aebb52377233d1823f84a1f51aeee0705c24bdc"
+      },
+      "host_feature_stats.json": {
+        "present": true,
+        "sha256": "d492e830a1cd11cbd326973a8d0c15a7d776d0051675af4a120fbeb6bc29cc98"
+      },
+      "xgboost_host_model.manifest.json": {
+        "present": true,
+        "sha256": "a11333c96b6af6f1b5c948a533d6ccda2fbff5050acfd436016419284ddc4c69"
+      },
+      "xgboost_memory_model.json": {
+        "present": true,
+        "sha256": "300b195973f09a25e9809d0cb53678c35023230a5e30a762126cffebd2cf7362"
+      },
+      "memory_feature_stats.json": {
+        "present": true,
+        "sha256": "ae900dcedb3241146cd9186ec5f3c134cc7e1dd600a30b037faca47913f00859"
+      }
+    },
+    "eventlog": {
+      "feature_schema_version": "eventlog-derived-v2",
+      "features_mode": "derived-v2",
+      "dataset_rows": 496,
+      "dataset_label_counts": {
+        "1": 346,
+        "0": 150
+      },
+      "trained_at_utc": "2026-11-26T15:22:48Z",
+      "code_commit": "78347735cb37941a97cf23d50b0b684513ded05c",
+      "split": {
+        "strategy": "stratified_group_kfold",
+        "train_rows": 397,
+        "test_rows": 99,
+        "folds": 5,
+        "fit_scope": "all_rows_refit",
+        "case_aware": true,
+        "notes": "Folds are grouped by host so windows from one machine never appear in both train and test. The saved model is refit on all rows after the out-of-fold estimate."
+      },
+      "metrics": {
+        "test_rows": 496,
+        "accuracy": 0.7620967741935484,
+        "macro_f1": 0.7201652386780906,
+        "weighted_f1": 0.7629703478501205,
+        "precision_malicious": 0.8333333333333334,
+        "recall_malicious": 0.8236994219653179,
+        "f1_malicious": 0.8284883720930233,
+        "precision_benign": 0.6038961038961039,
+        "recall_benign": 0.62,
+        "f1_benign": 0.6118421052631579,
+        "confusion_matrix": {
+          "tn": 93,
+          "fp": 57,
+          "fn": 61,
+          "tp": 285
+        },
+        "roc_auc": 0.8196917148362235,
+        "pr_auc": 0.9089596128458095
+      },
+      "decision_thresholds": {
+        "malicious": 80.0,
+        "suspicious": 65.0,
+        "medium": 55.0,
+        "source": "legacy+corroboration",
+        "calibration": {
+          "benign_p95_pct": 98.44,
+          "benign_p99_pct": 99.59,
+          "threshold_at_1pct_fpr_pct": 99.59,
+          "recall_at_1pct_fpr": 0.2341,
+          "fpr_at_80_pct": 17.33,
+          "f1_optimal_threshold_pct": 32.5,
+          "f1_at_optimal": 0.8511,
+          "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
+        }
+      },
+      "benign_out_of_fold": {
+        "p50": 0.38695134222507477,
+        "p90": 0.9541962444782257,
+        "p95": 0.9843714654445648,
+        "p99": 0.9958629435300826,
+        "max": 0.9992456436157227
+      }
+    },
+    "host": {
+      "feature_schema_version": "host-counts-v1",
+      "features_mode": "count",
+      "dataset_rows": 15,
+      "dataset_label_counts": {
+        "1": 12,
+        "0": 3
+      },
+      "trained_at_utc": "2026-11-22T11:14:48Z",
+      "code_commit": "3014de3bf585204bb06e2f02bad4d72563847e56",
+      "split": {
+        "strategy": "leave_one_host_out",
+        "train_rows": 14,
+        "test_rows": 1,
+        "folds": 15,
+        "fit_scope": "all_rows_refit",
+        "case_aware": true,
+        "notes": "Each fold holds out one host; the saved model is refit on all hosts after the LOO estimate."
+      },
+      "metrics": null
+    }
+  },
   "cases": {
     "Test1": {
       "capture": {
@@ -110,6 +232,7 @@
         },
         "baseline_start": "2026-11-23T18:54:35.920372+00:00",
         "baseline_end": "2026-11-23T19:05:06.315106+00:00",
+        "baseline_minutes": 10.507,
         "baseline_total_events": 678,
         "baseline_family_totals": {
           "auth": 110,
@@ -390,6 +513,7 @@
         },
         "baseline_start": "2026-11-23T19:12:50.287806+00:00",
         "baseline_end": "2026-11-23T19:26:39.928363+00:00",
+        "baseline_minutes": 13.827,
         "baseline_total_events": 385,
         "baseline_family_totals": {
           "auth": 40,
@@ -667,6 +791,7 @@
         },
         "baseline_start": "2026-11-23T19:58:40.055898+00:00",
         "baseline_end": "2026-11-23T20:13:32.234021+00:00",
+        "baseline_minutes": 14.87,
         "baseline_total_events": 156,
         "baseline_family_totals": {
           "auth": 20,
@@ -817,6 +942,7 @@
         },
         "baseline_start": "2026-11-23T19:28:59.960712+00:00",
         "baseline_end": "2026-11-23T19:50:34.559988+00:00",
+        "baseline_minutes": 21.577,
         "baseline_total_events": 595,
         "baseline_family_totals": {
           "auth": 32,
@@ -1078,6 +1204,7 @@
         },
         "baseline_start": "2026-11-21T09:39:41.175795+00:00",
         "baseline_end": "2026-11-21T10:13:24.804573+00:00",
+        "baseline_minutes": 33.727,
         "baseline_total_events": 768,
         "baseline_family_totals": {
           "auth": 222,

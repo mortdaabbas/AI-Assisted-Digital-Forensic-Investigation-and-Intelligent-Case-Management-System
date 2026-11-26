@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -57,6 +58,59 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def sha256_file(path: Path) -> str | None:
+    if not path.exists():
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def model_audit() -> dict:
+    """Record the exact deployed artifacts so a report can be reproduced."""
+    artifacts = [
+        "xgboost_eventlog_model.json",
+        "eventlog_feature_stats.json",
+        "xgboost_eventlog_model.manifest.json",
+        "xgboost_host_model.json",
+        "host_feature_stats.json",
+        "xgboost_host_model.manifest.json",
+        "xgboost_memory_model.json",
+        "memory_feature_stats.json",
+    ]
+    audit = {"artifacts": {}}
+    for name in artifacts:
+        path = MODELS_DIR / name
+        audit["artifacts"][name] = {
+            "present": path.exists(),
+            "sha256": sha256_file(path),
+        }
+    for engine in ("eventlog", "host"):
+        manifest_path = MODELS_DIR / f"xgboost_{engine}_model.manifest.json"
+        if not manifest_path.exists():
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        audit[engine] = {
+            "feature_schema_version": manifest.get("features", {}).get("schema_version"),
+            "features_mode": manifest.get("features", {}).get("mode"),
+            "dataset_rows": manifest.get("dataset", {}).get("rows"),
+            "dataset_label_counts": manifest.get("dataset", {}).get("label_counts"),
+            "trained_at_utc": manifest.get("generated_at_utc"),
+            "code_commit": manifest.get("code_commit"),
+            "split": manifest.get("split"),
+            "metrics": manifest.get("metrics"),
+        }
+    stats_path = MODELS_DIR / "eventlog_feature_stats.json"
+    if stats_path.exists():
+        stats = json.loads(stats_path.read_text(encoding="utf-8"))
+        eventlog = audit.setdefault("eventlog", {})
+        eventlog["decision_thresholds"] = stats.get("decision_thresholds")
+        eventlog["benign_out_of_fold"] = stats.get("benign_out_of_fold")
+    return audit
+
+
 def load_meta(case_dir: Path) -> dict:
     path = case_dir / "test_meta.json"
     if not path.exists():
@@ -83,6 +137,7 @@ def score_eventlog(case: str) -> dict:
         "signals": payload.get("signals", {}),
         "baseline_start": payload.get("baseline_start"),
         "baseline_end": payload.get("baseline_end"),
+        "baseline_minutes": payload.get("baseline_minutes"),
         "baseline_total_events": payload.get("baseline_total_events"),
         "baseline_family_totals": payload.get("baseline_family_totals", {}),
         "baseline_signals": payload.get("baseline_signals", {}),
@@ -348,21 +403,39 @@ def main() -> None:
             "the corroboration policy, so an aggregate-only high score is SUSPICIOUS "
             "rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only "
             "Volatility JSON is read. Event Log features are counted only inside each "
-            "capture's start_utc/end_utc window, with an equal-length pre-window baseline."
+            "capture's start_utc/end_utc window, with an equal-length pre-window "
+            "baseline. A 1%-FPR calibration threshold is computed and stored in the "
+            "model artifact but is not used to gate verdicts: on this dataset it "
+            "collapses recall (see known_limitations)."
         ),
         "known_limitations": [
-            "The Event Log model still flags TestBenign: 38% of its in-window events "
-            "are auth (4624/4648/4672), while the benign training rows top out at 6%. "
-            "The model has not seen a busy benign logon window.",
-            "The Host model cannot separate captures from the same machine: "
-            "scheduled_tasks_count and srum_size_mb dominate its SHAP output and are "
-            "machine configuration, not attack evidence.",
+            "The Event Log probability is not separable at the case level. Grouped "
+            "5-fold CV by host gives ROC AUC 0.8197 and PR AUC 0.9090, but the benign "
+            "out-of-fold distribution reaches p99 = 0.9959 (p95 = 0.9844). A 1%-FPR "
+            "threshold (99.59) therefore has recall 0.2341, while the F1-optimal "
+            "threshold (32.5) has a high false-positive rate. The deployed gate stays "
+            "at 80/65/55 and precision comes from the corroboration policy, not from "
+            "the probability itself.",
+            "Atomic leave-one-capture-out scoring still gives the two benign captures "
+            "0.9527 and 0.9922, so the model has not learned a general benign pattern. "
+            "TestBenign is consequently downgraded to SUSPICIOUS/HIGH rather than "
+            "CRITICAL: its aggregate score is high but it has no concrete artefact "
+            "(2 PowerShell script blocks in 33.7 minutes = 0.06/min). Resolving this "
+            "needs 10-20 benign captures from the same host and domain.",
+            "The two benign Atomic captures have no pre-window EVTX history "
+            "(baseline_total_events = 0), so their baseline deltas and rate ratio are "
+            "zero. This is recorded explicitly, not imputed.",
+            "The Host model cannot separate captures from the same machine: only 3 "
+            "benign host rows exist, 8 of 15 training hosts lack window metadata, and "
+            "scheduled_tasks_count/srum_size_mb dominate its SHAP output because they "
+            "describe machine configuration rather than attack evidence.",
             "Test3 memory could not be parsed by Volatility 3 2.28.0 "
             "(no kernel layer found); its SHA-256 matches test_meta.json, so the "
             "image needs to be re-acquired.",
         ],
         "summary": summary,
         "case_summary": case_summary,
+        "model_audit": model_audit(),
         "cases": cases,
     }
 
