@@ -476,20 +476,30 @@ class DerivedOutputIndexTests(TempDbTestCase):
         (case_dir / "b.json").write_text('{"b": 2}', encoding="utf-8")
         (case_dir / "notes.txt").write_text("ignore", encoding="utf-8")
 
+        eventlogs = case_dir / "eventlogs"
+        eventlogs.mkdir()
+        (eventlogs / "eventlog_features.json").write_text(
+            '{"features": {}}', encoding="utf-8"
+        )
+
         host_web = case_dir / "host_web"
         host_web.mkdir()
         (host_web / "Security.evtx").write_bytes(b"not really evtx")
+        (host_web / "should_skip.json").write_text("{}", encoding="utf-8")
 
         result = db_index_outputs.index_case_outputs(
             conn, case_dir, "LabX", hash_files=True
         )
-        self.assertEqual(result, {"case": "LabX", "scanned": 2, "added": 2})
+        self.assertEqual(result, {"case": "LabX", "scanned": 3, "added": 3})
 
         rows = conn.execute(
             "SELECT family, type, name, path, ext, sha256, size_bytes, metadata_json "
             "FROM artifacts ORDER BY path"
         ).fetchall()
-        self.assertEqual([row["path"] for row in rows], ["a.json", "b.json"])
+        self.assertEqual(
+            [row["path"] for row in rows],
+            ["a.json", "b.json", "eventlogs/eventlog_features.json"],
+        )
         for row in rows:
             self.assertEqual(row["family"], "analysis_output")
             self.assertEqual(row["type"], "json")
@@ -502,9 +512,9 @@ class DerivedOutputIndexTests(TempDbTestCase):
         again = db_index_outputs.index_case_outputs(
             conn, case_dir, "LabX", hash_files=True
         )
-        self.assertEqual(again, {"case": "LabX", "scanned": 2, "added": 0})
+        self.assertEqual(again, {"case": "LabX", "scanned": 3, "added": 0})
         self.assertEqual(
-            conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0], 2
+            conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0], 3
         )
 
     def test_missing_case_is_skipped(self) -> None:
@@ -560,6 +570,152 @@ class FamilyCoverageTests(TempDbTestCase):
         self.assertEqual(families["eventlog"], 2)
         self.assertEqual(families["unknown"], 1)
         self.assertEqual(stats["artifacts"], 4)
+
+
+class TestSamplesImportTests(TempDbTestCase):
+    def _write_samples(self) -> Path:
+        path = self.tmpdir / "test_samples_results.json"
+        payload = {
+            "schema_version": 2,
+            "cases": {
+                "Test1": {
+                    "capture": {
+                        "label": "malicious",
+                        "expected_class": 1,
+                        "hostname": "HOST1",
+                    },
+                    "eventlog": {
+                        "available": True,
+                        "features": {"auth_share": 0.5},
+                        "probabilities": {"malicious": 0.9},
+                        "risk_score": 90.0,
+                        "verdict": "MALICIOUS",
+                        "threat_level": "HIGH",
+                        "model_used": "xgboost_eventlog_model.json",
+                        "total_events": 10,
+                        "windowed": True,
+                    },
+                    "host": {
+                        "available": True,
+                        "features": {"evtx_count": 5},
+                        "probabilities": {"malicious": 0.4},
+                        "risk_score": 40.0,
+                        "verdict": "BENIGN",
+                        "model_used": "xgboost_host_model.json",
+                    },
+                    "memory": {"available": False, "reason": "no dump"},
+                    "case_assessment": {
+                        "verdict": "MALICIOUS",
+                        "threat_level": "HIGH",
+                        "reason": "test",
+                    },
+                },
+                "TestBenign": {
+                    "capture": {"label": "benign", "expected_class": 0},
+                    "eventlog": {
+                        "available": True,
+                        "features": {"auth_share": 0.1},
+                        "probabilities": {"malicious": 0.2},
+                        "risk_score": 20.0,
+                        "verdict": "BENIGN",
+                        "model_used": "xgboost_eventlog_model.json",
+                    },
+                    "case_assessment": {
+                        "verdict": "BENIGN",
+                        "threat_level": "LOW",
+                        "reason": "test",
+                    },
+                },
+            },
+        }
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return path
+
+    def test_imports_labelled_runs_and_features_idempotently(self) -> None:
+        conn = self.init()
+        eventlog_model = store.record_model(
+            conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            feature_schema_version="eventlog_v2",
+        )
+        host_model = store.record_model(
+            conn,
+            "host",
+            version="xgboost_host_model",
+            path="backend/app/models/xgboost_host_model.json",
+            feature_schema_version="host_v1",
+        )
+        path = self._write_samples()
+
+        counts = db_backfill.ingest_test_samples(conn, path)
+        self.assertEqual(
+            counts,
+            {"test_runs": 3, "test_updated": 0, "test_features": 3},
+        )
+
+        cases = {
+            row["name"]: row
+            for row in conn.execute(
+                "SELECT name, label, kind FROM cases WHERE name LIKE 'Test%'"
+            )
+        }
+        self.assertEqual(cases["Test1"]["label"], 1)
+        self.assertEqual(cases["TestBenign"]["label"], 0)
+        self.assertEqual(cases["Test1"]["kind"], "case")
+
+        run = conn.execute(
+            "SELECT * FROM runs WHERE external_id = 'test_samples:eventlog:Test1'"
+        ).fetchone()
+        self.assertEqual(run["model_id"], eventlog_model)
+        self.assertEqual(run["model_link"], "test_sample_model_used")
+        self.assertEqual(run["feature_version"], "eventlog_v2")
+        self.assertEqual(run["verdict"], "MALICIOUS")
+        self.assertEqual(run["ground_truth_label"], 1)
+        self.assertAlmostEqual(run["risk"], 90.0)
+        self.assertAlmostEqual(run["probability"], 0.9)
+        thresholds = json.loads(run["thresholds_json"])
+        self.assertEqual(thresholds["malicious"], 80.0)
+        config = json.loads(run["config_json"])
+        self.assertEqual(config["case_assessment"]["reason"], "test")
+
+        host_run = conn.execute(
+            "SELECT * FROM runs WHERE external_id = 'test_samples:host:Test1'"
+        ).fetchone()
+        self.assertEqual(host_run["model_id"], host_model)
+        self.assertEqual(host_run["verdict"], "BENIGN")
+
+        self.assertIsNone(
+            conn.execute(
+                "SELECT id FROM runs WHERE external_id = 'test_samples:memory:Test1'"
+            ).fetchone()
+        )
+        self.assertEqual(
+            conn.execute(
+                "SELECT COUNT(*) FROM runs WHERE external_id LIKE 'test_samples:%'"
+            ).fetchone()[0],
+            3,
+        )
+        self.assertEqual(
+            conn.execute(
+                "SELECT COUNT(*) FROM features WHERE case_id IN "
+                "(SELECT id FROM cases WHERE name LIKE 'Test%')"
+            ).fetchone()[0],
+            3,
+        )
+
+        again = db_backfill.ingest_test_samples(conn, path)
+        self.assertEqual(
+            again,
+            {"test_runs": 0, "test_updated": 0, "test_features": 0},
+        )
+        self.assertEqual(
+            conn.execute(
+                "SELECT COUNT(*) FROM runs WHERE external_id LIKE 'test_samples:%'"
+            ).fetchone()[0],
+            3,
+        )
 
 
 if __name__ == "__main__":

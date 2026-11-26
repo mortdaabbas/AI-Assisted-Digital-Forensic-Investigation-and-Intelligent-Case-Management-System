@@ -684,6 +684,8 @@ def sync_once(
             # Add the counts; a second no-op pass must not hide the first.
             for key, value in db_backfill.ingest_scoring(conn).items():
                 backfill_counts[key] = backfill_counts.get(key, 0) + value
+            for key, value in db_backfill.ingest_test_samples(conn).items():
+                backfill_counts[key] = backfill_counts.get(key, 0) + value
     finally:
         conn.close()
 
@@ -700,6 +702,8 @@ def sync_once(
                 f"~{backfill_counts.get('models_updated', 0)}, "
                 f"scoring +{backfill_counts.get('scoring_runs', 0)}"
                 f"~{backfill_counts.get('scoring_updated', 0)}, "
+                f"test +{backfill_counts.get('test_runs', 0)}"
+                f"~{backfill_counts.get('test_updated', 0)}, "
                 f"datasets +{backfill_counts['datasets_added']}/"
                 f"{backfill_counts['datasets_updated']}"
             )

@@ -99,6 +99,16 @@ source JSON remains in `documents` for audit. Re-imports are idempotent on
 
 Scores are never used to change model metrics or training provenance.
 
+## Test sample scoring imports
+
+`data/results/test_samples_results.json`, produced by
+`scripts/score_test_samples.py`, is imported by `db_backfill.py` and
+`db_sync.py`. Each capture becomes a labelled case (`kind=case`) using
+`capture.expected_class`, and each available engine gets one run with its
+verdict, risk, probability, model link and feature vector. Unavailable engines
+(such as a memory dump Volatility could not parse) are skipped rather than
+recorded as zero. Re-imports are idempotent on `(engine, external_id)`.
+
 ## Artifact families
 
 The reader uses a fixed family catalog:
@@ -122,8 +132,8 @@ including `unknown` when an imported row has no family.
 
 ## Derived output indexing
 
-When raw host artifacts are unavailable, the case's top-level JSON outputs can
-be indexed as artifact metadata:
+When raw host artifacts are unavailable, the case's JSON outputs can be
+indexed as artifact metadata. Subfolders such as `eventlogs/` are included:
 
 ```powershell
 python scripts\db_index_outputs.py --case Lab2 --case Lab3 --hash

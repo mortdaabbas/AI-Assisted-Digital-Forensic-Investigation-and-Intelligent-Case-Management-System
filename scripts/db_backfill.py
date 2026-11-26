@@ -51,6 +51,7 @@ CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
 RESULTS_DIR = PROJECT_ROOT / "data" / "results"
 SCORING_PATH = RESULTS_DIR / "atomic_red_scoring.json"
+TEST_SAMPLES_PATH = RESULTS_DIR / "test_samples_results.json"
 
 PROVENANCE_GAP_NOTE = {
     "cmdline": (
@@ -767,6 +768,280 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
     return counts
 
 
+def _test_sample_label(capture: dict) -> int | None:
+    for key in ("expected_class", "label"):
+        value = capture.get(key)
+        try:
+            label = int(value)
+        except (TypeError, ValueError):
+            continue
+        if label in (0, 1):
+            return label
+    return None
+
+
+def _test_sample_probability(entry: dict) -> float | None:
+    probabilities = entry.get("probabilities")
+    if isinstance(probabilities, dict):
+        value = probabilities.get("malicious")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    for key in ("dump_probability", "probability"):
+        value = entry.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    return None
+
+
+def _model_artifact_name(value) -> str | None:
+    text = str(value or "")
+    match = MODEL_HINT_RE.search(text)
+    if match:
+        return match.group(1)
+    return text.strip() or None
+
+
+def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
+    """Import per-engine scores from ``test_samples_results.json``.
+
+    The export is produced by ``scripts/score_test_samples.py`` and contains
+    independent captures with ground-truth labels, per-engine feature vectors
+    and verdicts. Only metadata already present in the JSON is stored; raw
+    images and dumps are never read. Idempotent on ``(engine, external_id)``.
+    """
+    counts = {"test_runs": 0, "test_updated": 0, "test_features": 0}
+    source = Path(path) if path is not None else TEST_SAMPLES_PATH
+    if not source.is_file():
+        return counts
+    try:
+        payload = json.loads(source.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return counts
+    if not isinstance(payload, dict):
+        return counts
+
+    cases = payload.get("cases")
+    if not isinstance(cases, dict):
+        return counts
+
+    rel = relative(source)
+    doc = conn.execute("SELECT id FROM documents WHERE path = ?", (rel,)).fetchone()
+    source_document_id = int(doc["id"]) if doc else None
+
+    for case_name, entry in cases.items():
+        if not isinstance(entry, dict):
+            continue
+        case_name = str(case_name)
+        capture = entry.get("capture")
+        if not isinstance(capture, dict):
+            capture = {}
+        label = _test_sample_label(capture)
+        case_id = store.upsert_case(
+            conn,
+            case_name,
+            label=label,
+            source=rel,
+            notes=(
+                "Independent test capture; scores imported from "
+                "test_samples_results.json."
+            ),
+            kind="case",
+        )
+
+        for engine in ("eventlog", "host", "memory"):
+            result = entry.get(engine)
+            if not isinstance(result, dict):
+                continue
+            if result.get("available") is False:
+                continue
+
+            verdict = str(result.get("verdict") or "").upper() or None
+            probability = _test_sample_probability(result)
+            risk = _capture_risk(result, probability)
+            if verdict is None and probability is None and risk is None:
+                continue
+
+            hint = _model_artifact_name(result.get("model_used"))
+            model, link = find_model(conn, engine, hint)
+            model_id = int(model["id"]) if model is not None else None
+            dataset_id = model["dataset_id"] if model is not None else None
+            feature_version = (
+                model["feature_schema_version"] if model is not None else None
+            )
+            if link == "model_used":
+                link = "test_sample_model_used"
+
+            feature_id = None
+            features = result.get("features")
+            if isinstance(features, dict) and features:
+                feature_payload = {
+                    "case": case_name,
+                    "engine": engine,
+                    "source": rel,
+                    "features": features,
+                }
+                for key in (
+                    "window_start",
+                    "window_end",
+                    "windowed",
+                    "total_events",
+                    "events_scanned",
+                ):
+                    if result.get(key) is not None:
+                        feature_payload[key] = result[key]
+                before = conn.total_changes
+                feature_id = store.record_features(
+                    conn,
+                    case_id,
+                    engine,
+                    feature_payload,
+                    schema_version=feature_version,
+                )
+                if conn.total_changes > before:
+                    counts["test_features"] += 1
+
+            external_id = f"test_samples:{engine}:{case_name}"
+            config = {
+                "case": case_name,
+                "source": rel,
+                "engine": engine,
+                "capture": {
+                    key: capture[key]
+                    for key in (
+                        "hostname",
+                        "start_utc",
+                        "end_utc",
+                        "label",
+                        "expected_class",
+                        "memory_sha256",
+                        "kape_files",
+                        "kape_mb",
+                    )
+                    if capture.get(key) is not None
+                },
+                "case_assessment": entry.get("case_assessment"),
+            }
+            for key in (
+                "available",
+                "threat_level",
+                "raw_verdict",
+                "policy_adjustment",
+                "dump_probability",
+                "feature_coverage",
+                "missing_features",
+            ):
+                if result.get(key) is not None:
+                    config[key] = result[key]
+
+            reasons = {
+                key: result[key]
+                for key in ("signals", "corroboration_reasons", "case_assessment")
+                if result.get(key) is not None
+            }
+            if reasons.get("case_assessment") is None and entry.get("case_assessment"):
+                reasons["case_assessment"] = entry["case_assessment"]
+
+            config_json = json.dumps(config, ensure_ascii=False, default=str)
+            reasons_json = json.dumps(reasons, ensure_ascii=False, default=str)
+            thresholds_json = json.dumps(THRESHOLDS, ensure_ascii=False)
+
+            existing = conn.execute(
+                "SELECT id, model_id, dataset_id, feature_id, source_document_id, "
+                "external_id, thresholds_json, feature_version, model_link, "
+                "probability, ground_truth_label, risk, verdict, config_json, "
+                "reasons_json FROM runs WHERE engine = ? AND external_id = ?",
+                (engine, external_id),
+            ).fetchone()
+
+            desired = {
+                "model_id": model_id,
+                "dataset_id": dataset_id,
+                "feature_id": feature_id,
+                "source_document_id": source_document_id,
+                "external_id": external_id,
+                "thresholds_json": thresholds_json,
+                "feature_version": feature_version,
+                "model_link": link,
+                "probability": probability,
+                "ground_truth_label": label,
+                "risk": risk,
+                "verdict": verdict,
+                "config_json": config_json,
+                "reasons_json": reasons_json,
+            }
+
+            if existing:
+                changed = any(
+                    wanted is not None and existing[key] != wanted
+                    for key, wanted in desired.items()
+                )
+                if not changed:
+                    continue
+                run_id = int(existing["id"])
+                conn.execute(
+                    """
+                    UPDATE runs SET
+                        model_id = ?,
+                        dataset_id = ?,
+                        feature_id = COALESCE(?, feature_id),
+                        source_document_id = COALESCE(?, source_document_id),
+                        external_id = ?,
+                        thresholds_json = ?,
+                        feature_version = ?,
+                        model_link = ?,
+                        probability = COALESCE(?, probability),
+                        ground_truth_label = COALESCE(?, ground_truth_label),
+                        risk = COALESCE(?, risk),
+                        verdict = COALESCE(?, verdict),
+                        config_json = ?,
+                        reasons_json = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        model_id,
+                        dataset_id,
+                        feature_id,
+                        source_document_id,
+                        external_id,
+                        thresholds_json,
+                        feature_version,
+                        link,
+                        probability,
+                        label,
+                        risk,
+                        verdict,
+                        config_json,
+                        reasons_json,
+                        run_id,
+                    ),
+                )
+                conn.commit()
+                counts["test_updated"] += 1
+            else:
+                store.record_run(
+                    conn,
+                    case_id,
+                    engine,
+                    model_id=model_id,
+                    config=config,
+                    risk=risk,
+                    verdict=verdict,
+                    reasons=reasons,
+                    dataset_id=dataset_id,
+                    feature_id=feature_id,
+                    source_document_id=source_document_id,
+                    external_id=external_id,
+                    thresholds=THRESHOLDS,
+                    feature_version=feature_version,
+                    model_link=link,
+                    probability=probability,
+                    ground_truth_label=label,
+                )
+                counts["test_runs"] += 1
+
+    return counts
+
+
 def _count_csv(path: Path) -> tuple[int, dict[str, int]]:
     rows = 0
     labels: dict[str, int] = {}
@@ -905,6 +1180,9 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
         "scoring_runs": 0,
         "scoring_updated": 0,
         "scoring_features": 0,
+        "test_runs": 0,
+        "test_updated": 0,
+        "test_features": 0,
         "datasets_added": 0,
         "datasets_updated": 0,
     }
@@ -963,6 +1241,7 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
     # Scoring runs use the registry when a summary does not name its model, so
     # import after model ingestion. Safe to run when models are skipped.
     counts.update(ingest_scoring(conn))
+    counts.update(ingest_test_samples(conn))
     return counts
 
 
@@ -993,6 +1272,8 @@ def main() -> None:
         print(f"Datasets updated: {counts['datasets_updated']}")
     print(f"Scoring runs    : +{counts['scoring_runs']} ~{counts['scoring_updated']}")
     print(f"Scoring features: +{counts['scoring_features']}")
+    print(f"Test runs       : +{counts['test_runs']} ~{counts['test_updated']}")
+    print(f"Test features   : +{counts['test_features']}")
 
 
 if __name__ == "__main__":

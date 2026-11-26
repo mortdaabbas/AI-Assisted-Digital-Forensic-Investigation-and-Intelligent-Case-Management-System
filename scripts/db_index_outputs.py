@@ -5,9 +5,10 @@ recorded with family ``analysis_output`` and an explicit metadata note, so they
 are never confused with raw host evidence such as EVTX, Prefetch or registry
 hives.
 
-Only top-level ``*.json`` files in the case directory are indexed. A
-``host_web/`` subdirectory is deliberately skipped: when real artifacts arrive
-they are ingested by ``db_ingest.py`` with their proper families.
+Only ``*.json`` files under the case directory are indexed, including nested
+folders such as ``eventlogs/``. A ``host_web/`` subdirectory is deliberately
+skipped: when real artifacts arrive they are ingested by ``db_ingest.py`` with
+their proper families.
 
 Usage:
     python scripts\\db_index_outputs.py --case Lab2 --case Lab3 --hash
@@ -37,9 +38,12 @@ ANALYSIS_NOTE = "Derived analysis output; not a raw host artifact."
 def iter_output_rows(
     case_dir: Path, case_name: str, hash_files: bool = False
 ) -> Iterable[dict[str, Any]]:
-    """Yield artifact metadata for top-level JSON outputs in one case."""
-    for path in sorted(case_dir.glob("*.json")):
+    """Yield artifact metadata for JSON outputs in one case."""
+    for path in sorted(case_dir.rglob("*.json")):
         if not path.is_file():
+            continue
+        relative = path.relative_to(case_dir)
+        if "host_web" in relative.parts:
             continue
         stat = path.stat()
         suffix = path.suffix.lower().lstrip(".")
@@ -47,7 +51,7 @@ def iter_output_rows(
             "family": ANALYSIS_FAMILY,
             "type": suffix or "file",
             "name": path.name,
-            "path": path.name,
+            "path": relative.as_posix(),
             "ext": suffix,
             "sha256": sha256_file(path) if hash_files else None,
             "size_bytes": stat.st_size,
