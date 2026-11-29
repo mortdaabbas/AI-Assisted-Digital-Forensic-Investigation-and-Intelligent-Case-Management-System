@@ -29,6 +29,23 @@ def meta_window(path: Path) -> tuple[str | None, str | None]:
     return payload.get("start_utc"), payload.get("end_utc")
 
 
+INVISIBLE = "".join(
+    chr(code) for code in (
+        0x200B, 0x200C, 0x200D, 0x200E, 0x200F,
+        0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+        0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF,
+    )
+)
+
+
+def clean_path(value: str) -> str:
+    """Remove invisible bidi controls added by 'Copy as path'."""
+    cleaned = value.strip().strip('"').strip("'")
+    for char in INVISIBLE:
+        cleaned = cleaned.replace(char, "")
+    return cleaned.strip()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build event log features for a case.")
     parser.add_argument("--case", required=True, help="case directory under data/parsed_json")
@@ -41,6 +58,17 @@ def main() -> None:
     parser.add_argument("--start", help="capture window start (ISO-8601 UTC)")
     parser.add_argument("--end", help="capture window end (ISO-8601 UTC)")
     args = parser.parse_args()
+
+    args.evtx_dir = clean_path(args.evtx_dir)
+    if args.meta:
+        args.meta = clean_path(args.meta)
+
+    evtx_dir = Path(args.evtx_dir)
+    if not evtx_dir.is_dir():
+        raise SystemExit(f"EVTX directory not found: {evtx_dir}")
+    evtx_files = sorted(evtx_dir.glob("*.evtx"))
+    if not evtx_files:
+        raise SystemExit(f"No .evtx files found in: {evtx_dir}")
 
     start, end = args.start, args.end
     if args.meta:
@@ -56,7 +84,7 @@ def main() -> None:
     out_dir = case_dir / "eventlogs"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    payload = build_features(Path(args.evtx_dir), start_utc=start, end_utc=end,
+    payload = build_features(evtx_dir, start_utc=start, end_utc=end,
                              case_label=args.case)
     target = out_dir / "eventlog_features.json"
     target.write_text(json.dumps(payload, indent=2), encoding="utf-8")

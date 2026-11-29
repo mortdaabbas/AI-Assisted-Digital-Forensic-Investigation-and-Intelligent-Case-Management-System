@@ -59,6 +59,26 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# "Copy as path" in some Windows tools prefixes the path with invisible bidi
+# controls such as U+202A. They make Path(...) point at a non-existent file and
+# used to produce a silent zero-event score, so strip them up front.
+INVISIBLE = "".join(
+    chr(code) for code in (
+        0x200B, 0x200C, 0x200D, 0x200E, 0x200F,
+        0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+        0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF,
+    )
+)
+
+
+def clean_path(value: str) -> str:
+    cleaned = value.strip().strip('"').strip("'")
+    for char in INVISIBLE:
+        cleaned = cleaned.replace(char, "")
+    return cleaned.strip()
+
+
+
 def run_step(label: str, command: list[str]) -> None:
     print(f"\n--- {label} ---")
     print("  " + " ".join(command))
@@ -152,6 +172,11 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
+    for attribute in ("evtx_dir", "meta", "dump", "host_dir", "output"):
+        value = getattr(args, attribute)
+        if value:
+            setattr(args, attribute, clean_path(value))
+
     selected = {
         "eventlog": args.eventlog,
         "memory": args.memory,
@@ -160,17 +185,47 @@ def main() -> int:
     if not any(selected.values()):
         parser.error("select at least one engine: -e, -m and/or -H")
 
+    # Validate every input before running anything. A typo or an invisible
+    # bidi character used to look like a successful zero-event score.
+    if args.eventlog:
+        if not args.evtx_dir:
+            parser.error("-e/--eventlog requires --evtx-dir")
+        evtx_dir = Path(args.evtx_dir)
+        if not evtx_dir.is_dir():
+            parser.error(f"--evtx-dir is not a directory: {evtx_dir}")
+        evtx_files = sorted(evtx_dir.glob("*.evtx"))
+        if not evtx_files:
+            parser.error(f"no .evtx files in --evtx-dir: {evtx_dir}")
+        if not (args.meta or (args.start and args.end)):
+            parser.error(
+                "-e requires --meta or both --start and --end; counting the "
+                "whole log history is not a valid capture score"
+            )
+        if args.meta and not Path(args.meta).is_file():
+            parser.error(f"--meta not found: {args.meta}")
+        print(f"Event Log input: {len(evtx_files)} .evtx files in {evtx_dir}")
+
+    if args.memory:
+        if not args.dump:
+            parser.error("-m/--memory requires --dump")
+        dump_path = Path(args.dump)
+        if not dump_path.is_absolute():
+            dump_path = PROJECT_ROOT / dump_path
+        if not dump_path.is_file():
+            parser.error(f"--dump not found: {dump_path}")
+
+    if args.host:
+        if not args.host_dir:
+            parser.error("-H/--host requires --host-dir")
+        if not Path(args.host_dir).is_dir():
+            parser.error(f"--host-dir is not a directory: {args.host_dir}")
+
     python = sys.executable
     case = args.case
     engines: dict[str, dict] = {}
     inputs: dict[str, object] = {}
 
     if args.eventlog:
-        if not args.evtx_dir:
-            parser.error("-e/--eventlog requires --evtx-dir")
-        if not (args.meta or (args.start and args.end)):
-            print("WARNING: no --meta or --start/--end; counting the entire log history.")
-
         command = [
             python, str(PROJECT_ROOT / "scripts" / "build_eventlog_features.py"),
             "--case", case, "--evtx-dir", args.evtx_dir,
