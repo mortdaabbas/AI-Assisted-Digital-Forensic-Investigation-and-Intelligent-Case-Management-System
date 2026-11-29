@@ -65,6 +65,23 @@ diagnostic report, not a benchmark.
 Gzip is optional: `.json`, `.jsonl`, `.jsonl.gz`, `.csv`, `.csv.gz` are all
 supported. Raw images and archives are not imported.
 
+## One-command engine testing
+
+`scripts\run_engine_tests.py` runs the preparation scripts each engine needs,
+scores one capture and writes `data/results/<case>_engine_results.json`:
+
+```
+python scripts\run_engine_tests.py -e --case Case01 --evtx-dir path\EvtxExport --meta path\test_meta.json
+python scripts\run_engine_tests.py -m --case Case01 --dump path\mem.raw
+python scripts\run_engine_tests.py -H --case Case01 --host-dir path\KAPE_Out\C
+python scripts\run_engine_tests.py -e -m -H --case Case01 --evtx-dir ... --meta ... --dump ... --host-dir ...
+```
+
+`-e` builds windowed Event Log features (and the readable report), `-m` runs the
+11 Volatility plugins (and the process-level report), and `-H` extracts the 15
+host features and scores the Host model. Add `--no-detail` to skip the readable
+reports. Raw images and host trees are read in place.
+
 ## Import
 
 ```
