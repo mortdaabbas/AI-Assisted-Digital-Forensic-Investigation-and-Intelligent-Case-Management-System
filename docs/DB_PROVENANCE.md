@@ -96,6 +96,79 @@ its provenance fields stay `NULL`; nothing is guessed.
 Historical models stay in `models` with `retired_at` set; they are never deleted,
 so old runs keep resolving to the artifact that actually produced them.
 
+## Columns added in schema v6
+
+`runs`:
+
+| Column | Meaning |
+|---|---|
+| `evaluation_kind` | how the primary score was produced: `in_sample`, `holdout_same_machine_suspected`, another `holdout_*` value, or `unknown` |
+| `score_source` | file that supplied the score |
+| `holdout_kind` | separate generalisation estimate carried by the export, for example `leave_one_capture_out` |
+| `holdout_probability` / `holdout_risk` / `holdout_verdict` | that estimate; never overwrites the primary score |
+
+`cases`:
+
+| Column | Meaning |
+|---|---|
+| `split_role` | `train`, `holdout_same_machine_suspected`, `holdout_independent`, or `NULL` when unverified |
+| `metadata_json` | capture metadata used for the split decision (hostname, window, hashes) |
+
+`features`:
+
+| Column | Meaning |
+|---|---|
+| `feature_status` | what the payload contains: `model_vector` (exact model input), `raw_counts` (source counts that cannot reproduce the score), or `unclassified` |
+
+`models`:
+
+| Column | Meaning |
+|---|---|
+| `validation_status` | `validated_oof`, `unvalidated`, or `failed_test` |
+| `validation_note` | why that status was assigned |
+
+## Evaluation honesty
+
+An in-sample score is not a generalisation estimate. The schema keeps the
+original score and labels it instead of deleting or silently replacing it:
+
+- Atomic Red `Part1`-`Part6` are training rows for the Event Log and Host
+  models. Their deployed scores are `evaluation_kind='in_sample'` and their
+  cases have `split_role='train'`. The Event Log export also carries a
+  leave-one-capture-out probability; it is stored in the `holdout_*` columns
+  and the UI shows it beside the primary score.
+- `Test1`-`TestBenign` are external captures, but they came from the same host
+  environment as the training data. They are recorded as
+  `holdout_same_machine_suspected`, not `independent`. They are five windows
+  from one machine, not a benchmark.
+- Current active-model validation is explicit: Event Log is `validated_oof`
+  (grouped 5-fold by host only), Host is `unvalidated`, Memory is
+  `failed_test` (0/4 malicious test captures detected), and Cmdline/Host-Web
+  are `unvalidated`.
+
+Raw feature counts are never labelled with a derived-model schema. Atomic
+Event Log captures whose export lacks the pre-window family breakdown stay
+`eventlog-raw-v1` / `raw_counts`; captures with enough inputs store the exact
+26-feature `eventlog-derived-v2` vector and are marked `model_vector`.
+
+## Provenance invariants
+
+`python scripts\db_backfill.py --audit` fails when:
+
+- a run has no `evaluation_kind`
+- a holdout kind is declared without a holdout probability
+- `runs.feature_version` differs from the linked `features.schema_version`
+- the linked feature belongs to a different case or engine
+- a `model_vector` feature row is missing any feature the model requires
+- an active registry model has no validation status
+- an imported test case has no split role
+- a holdout case records a hostname that is present in an active Event Log or
+  Host training dataset (the check reads the local CSV transiently; row data is
+  never stored)
+
+`db_backfill.py` and `db_sync.py` run the normalisation pass at the end of every
+import, so the audit is checking final state rather than intermediate rows.
+
 ## Scoring imports
 
 `scripts/db_backfill.py` normalizes `data/results/atomic_red_scoring.json` into
@@ -104,6 +177,11 @@ run per engine. Each run records risk, probability, verdict, thresholds,
 ground-truth label, model, dataset, feature schema and its feature vector. The
 source JSON remains in `documents` for audit. Re-imports are idempotent on
 `(engine, external_id)`.
+
+Every imported capture is marked `evaluation_kind='in_sample'` and
+`split_role='train'` because these captures are in the training set. If the
+source export has a `leave_one_capture_out_probability`, it is stored as a
+separate holdout estimate; the primary `probability` is left unchanged.
 
 Scores are never used to change model metrics or training provenance.
 
@@ -116,6 +194,22 @@ Scores are never used to change model metrics or training provenance.
 verdict, risk, probability, model link and feature vector. Unavailable engines
 (such as a memory dump Volatility could not parse) are skipped rather than
 recorded as zero. Re-imports are idempotent on `(engine, external_id)`.
+
+These cases are tagged `split_role='holdout_same_machine_suspected'` and their
+runs use the same `evaluation_kind`. The export contains host metadata but no
+proof that the captures are independent of training, so the reader must not
+present them as an independent benchmark.
+
+The report's `model_audit` hashes both the partial and full Memory model pairs
+and names the pair the engine selected. An old report can be corrected without
+rescoring:
+
+```powershell
+python scripts\score_test_samples.py --repair-audit --output data\results\test_samples_results.json
+```
+
+The correction replaces only `model_audit` and records the SHA-256 of the block
+it replaced under `audit_correction`.
 
 ## Artifact families
 

@@ -93,8 +93,20 @@
       },
       "memory_feature_stats.json": {
         "present": true,
-        "sha256": "ae900dcedb3241146cd9186ec5f3c134cc7e1dd600a30b037faca47913f00859"
+        "sha256": "f25692d901da1c54f65d1b87ef046347f0332a1daa06cec904ef20ac9d98040f"
+      },
+      "xgboost_memory_full_model.json": {
+        "present": true,
+        "sha256": "48b31a135da0a83eeda8cca060316f7f25fa6209355f1ff57e2f92fab949b603"
+      },
+      "memory_feature_stats_full.json": {
+        "present": true,
+        "sha256": "fce881ae4db5fcf501d55bb73913b60124463e766716231f5e7999da0ffe0e50"
       }
+    },
+    "memory": {
+      "model_selection": "xgboost_memory_full_model.json",
+      "selection_rule": "MemoryAnomalyEngine loads the full model pair when the full model artifact exists; otherwise it falls back to the partial pair."
     },
     "eventlog": {
       "feature_schema_version": "eventlog-derived-v2",
@@ -1431,5 +1443,11 @@
         "memory": true
       }
     }
+  },
+  "audit_correction": {
+    "corrected_at_utc": "2026-12-03T15:39:40+00:00",
+    "reason": "The original audit hashed the partial memory model, but the engine loads xgboost_memory_full_model.json when it is present. The audit now hashes both memory pairs and names the selected one.",
+    "previous_model_audit_sha256": "626db9fff63f0d0ada162dc3335e5556ea436f6f0e79247209dcecd4738cf2b3",
+    "new_model_audit_sha256": "19107ea9e41eb15863102cea4c5afe6e0b7bac236150dbf8180002e5d95fe0a0"
   }
 }

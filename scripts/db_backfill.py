@@ -12,11 +12,13 @@ Idempotent: re-running skips identical features, artifacts, runs and scores.
 Usage:
     python scripts/db_backfill.py
     python scripts/db_backfill.py --skip-models
+    python scripts/db_backfill.py --audit
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import os
 import re
@@ -38,6 +40,11 @@ from app.db.ingest import (  # noqa: E402
     load_feature_payload,
     sha256_file,
 )
+from app.parsers.eventlog_features import (  # noqa: E402
+    MODEL_FEATURES as EVENTLOG_MODEL_FEATURES,
+    derive_model_features,
+)
+from app.parsers.eventlog_taxonomy import FAMILIES as EVENTLOG_FAMILIES  # noqa: E402
 from model_manifest import manifest_path_for, read_manifest  # noqa: E402
 
 VERDICT_RANK = {"BENIGN": 0, "SUSPICIOUS": 1, "MALICIOUS": 2}
@@ -45,6 +52,47 @@ THRESHOLDS = {
     "malicious": 80.0,
     "suspicious_high": 65.0,
     "suspicious_medium": 55.0,
+}
+HOST_FEATURES = (
+    "evtx_count", "prefetch_count", "registry_count", "browser_count",
+    "ntfs_metadata_count", "total_files", "total_size_mb",
+    "lolbin_prefetch_count", "evtx_total_size_mb", "security_evtx_size_mb",
+    "powershell_evtx_size_mb", "scheduled_tasks_count", "lnk_jumplist_count",
+    "srum_size_mb", "amcache_size_mb",
+)
+EVENTLOG_DERIVED_SCHEMA = "eventlog-derived-v2"
+EVENTLOG_RAW_SCHEMA = "eventlog-raw-v1"
+HOST_COUNT_SCHEMA = "host-counts-v1"
+HOST_RAW_SCHEMA = "host-raw-v1"
+
+# Active-model validation is a code-level audit conclusion, not a manifest
+# field. It is stored so the reader cannot present an unvalidated model as if
+# it had held-out evidence.
+MODEL_VALIDATION = {
+    "eventlog": (
+        "validated_oof",
+        "Grouped 5-fold out-of-fold metrics only; no independent machine or "
+        "campaign holdout. Atomic captures are in-sample.",
+    ),
+    "host": (
+        "unvalidated",
+        "15 training rows, 3 benign, no manifest metrics. Leave-one-row-out "
+        "reproduction gives 13/15 with one benign false positive and one "
+        "missed malicious capture.",
+    ),
+    "memory": (
+        "failed_test",
+        "0/4 malicious captures detected on Test1-Test4; 33 of 49 model "
+        "features were clamped per available capture. No manifest metrics.",
+    ),
+    "cmdline": (
+        "unvalidated",
+        "No validation metrics recorded in the repository.",
+    ),
+    "host_web": (
+        "unvalidated",
+        "Three training rows; not enough data to validate.",
+    ),
 }
 MODEL_HINT_RE = re.compile(r"(xgboost_[A-Za-z0-9_]+\.json)")
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
@@ -244,8 +292,9 @@ def link_run_model(conn, run_id: int, engine: str, items) -> bool:
         model_id=int(model["id"]),
         dataset_id=model["dataset_id"],
         thresholds=THRESHOLDS,
-        feature_version=model["feature_schema_version"],
         model_link=link,
+        evaluation_kind="unknown",
+        score_source="investigation_case_summary.json",
     )
 
 
@@ -318,8 +367,9 @@ def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, 
         reasons=reasons,
         dataset_id=model["dataset_id"] if model is not None else None,
         thresholds=THRESHOLDS,
-        feature_version=model["feature_schema_version"] if model is not None else None,
         model_link=model_link,
+        evaluation_kind="unknown",
+        score_source="investigation_case_summary.json",
     )
 
     alerts = 0
@@ -497,6 +547,7 @@ def link_models_to_datasets(conn) -> int:
             SELECT m.feature_schema_version FROM models m WHERE m.id = runs.model_id
         )
         WHERE feature_version IS NULL AND model_id IS NOT NULL
+          AND feature_id IS NOT NULL
         """
     )
     conn.commit()
@@ -507,6 +558,26 @@ def model_role(path_name: str | None) -> str:
     """``xgboost_memory_full_model.json`` -> ``full``; everything else default."""
     stem = Path(path_name or "").stem.lower()
     return "full" if stem.endswith("_full_model") else "default"
+
+
+def apply_validation_status(conn) -> int:
+    """Attach the audited validation state to every active registry model."""
+    updated = 0
+    rows = conn.execute(
+        "SELECT DISTINCT m.id, m.engine FROM model_registry r "
+        "JOIN models m ON m.id = r.model_id"
+    ).fetchall()
+    for row in rows:
+        status, note = MODEL_VALIDATION.get(
+            row["engine"], ("unvalidated", "No validation recorded for this engine.")
+        )
+        conn.execute(
+            "UPDATE models SET validation_status = ?, validation_note = ? WHERE id = ?",
+            (status, note, int(row["id"])),
+        )
+        updated += 1
+    conn.commit()
+    return updated
 
 
 def refresh_model_registry(conn) -> dict[str, int]:
@@ -562,6 +633,7 @@ def refresh_model_registry(conn) -> dict[str, int]:
                 "DELETE FROM model_registry WHERE engine = ? AND role = ?", key
             )
     conn.commit()
+    apply_validation_status(conn)
     return {"models_active": active, "models_retired": retired}
 
 
@@ -590,6 +662,166 @@ def _capture_risk(entry: dict, probability: float | None) -> float | None:
 
 def _scoring_link(link: str | None) -> str | None:
     return "scoring_model_used" if link == "model_used" else link
+
+
+def _as_float(value, default: float = 0.0) -> float:
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _eventlog_feature_payload(
+    entry: dict,
+    capture: str,
+    source: str,
+    model_schema: str | None = None,
+    case_name: str | None = None,
+) -> tuple[dict, str, str]:
+    """Return a payload whose ``features`` are the actual model input.
+
+    The deployed eventlog model consumes 26 derived features. Raw family counts
+    alone are not a model vector, so they are stored as ``eventlog-raw-v1`` and
+    marked ``raw_counts`` rather than being mislabelled with the model schema.
+    """
+    families = entry.get("features")
+    if not isinstance(families, dict) or not families:
+        families = entry.get("family_totals")
+    if not isinstance(families, dict):
+        families = {}
+    signals = entry.get("signals") if isinstance(entry.get("signals"), dict) else {}
+    baseline_families = entry.get("baseline_family_totals")
+    baseline_signals = entry.get("baseline_signals")
+    baseline_total = _as_float(entry.get("baseline_total_events"))
+
+    has_family_counts = any(name in families for name in EVENTLOG_FAMILIES)
+    # Baseline deltas need baseline family counts. A positive baseline total
+    # with no family breakdown is not enough to derive them honestly.
+    can_derive = has_family_counts and (
+        baseline_total <= 0 or isinstance(baseline_families, dict)
+    )
+
+    common = {
+        "engine": "eventlog",
+        "source": source,
+        "signals": signals,
+        "total_events": entry.get("total_events"),
+        "window_minutes": entry.get("window_minutes"),
+        "baseline_total_events": entry.get("baseline_total_events"),
+        "baseline_minutes": entry.get("baseline_minutes"),
+        "baseline_family_totals": baseline_families,
+        "baseline_signals": baseline_signals,
+    }
+    common = {key: value for key, value in common.items() if value is not None}
+    if case_name:
+        common["case"] = case_name
+    else:
+        common["capture"] = capture
+
+    if can_derive:
+        derived = derive_model_features(
+            {
+                "total_events": entry.get("total_events"),
+                "window_minutes": entry.get("window_minutes"),
+                "family_totals": families,
+                "signals": signals,
+                "baseline_total_events": entry.get("baseline_total_events"),
+                "baseline_minutes": entry.get("baseline_minutes"),
+                "baseline_family_totals": baseline_families or {},
+                "baseline_signals": baseline_signals or {},
+            }
+        )
+        schema = model_schema or EVENTLOG_DERIVED_SCHEMA
+        payload = {
+            **common,
+            "schema_version": schema,
+            "derivation": "app.parsers.eventlog_features.derive_model_features",
+            "features": derived,
+            "raw_features": families,
+        }
+        return payload, schema, "model_vector"
+
+    payload = {
+        **common,
+        "schema_version": EVENTLOG_RAW_SCHEMA,
+        "features": families,
+    }
+    return payload, EVENTLOG_RAW_SCHEMA, "raw_counts"
+
+
+def _host_feature_payload(
+    entry: dict,
+    capture: str,
+    source: str,
+    model_schema: str | None = None,
+    case_name: str | None = None,
+) -> tuple[dict, str, str]:
+    features = entry.get("features")
+    if not isinstance(features, dict):
+        features = {}
+    complete = all(name in features for name in HOST_FEATURES)
+    schema = (model_schema or HOST_COUNT_SCHEMA) if complete else HOST_RAW_SCHEMA
+    payload = {
+        "engine": "host",
+        "source": source,
+        "schema_version": schema,
+        "features": features,
+    }
+    if case_name:
+        payload["case"] = case_name
+    else:
+        payload["capture"] = capture
+    return payload, schema, "model_vector" if complete else "raw_counts"
+
+
+def _ensure_feature(
+    conn,
+    case_id: int,
+    engine: str,
+    payload: dict,
+    schema: str,
+    status: str,
+) -> tuple[int, bool]:
+    """Reuse a feature row with the same vector, correcting its metadata.
+
+    Returns ``(feature_id, created)``. Reusing by vector keeps re-imports
+    idempotent while still fixing a row whose old schema label was wrong.
+    """
+    wanted = payload.get("features")
+    if isinstance(wanted, dict) and wanted:
+        rows = conn.execute(
+            "SELECT id, payload_json, schema_version, feature_status FROM features "
+            "WHERE case_id = ? AND engine = ? ORDER BY id",
+            (case_id, engine),
+        ).fetchall()
+        for row in rows:
+            try:
+                existing = json.loads(row["payload_json"])
+            except (TypeError, ValueError):
+                continue
+            if isinstance(existing.get("features"), dict) and existing["features"] == wanted:
+                if row["schema_version"] != schema or row["feature_status"] != status:
+                    conn.execute(
+                        "UPDATE features SET schema_version = ?, feature_status = ? "
+                        "WHERE id = ?",
+                        (schema, status, int(row["id"])),
+                    )
+                    conn.commit()
+                return int(row["id"]), False
+    before = conn.total_changes
+    feature_id = store.record_features(
+        conn,
+        case_id,
+        engine,
+        payload,
+        schema_version=schema,
+        feature_status=status,
+    )
+    return feature_id, conn.total_changes > before
 
 
 def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
@@ -634,13 +866,25 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                 and int(existing_case["label"]) != label
             ):
                 case_label = None  # conflicting engine labels: keep the first
+            case_meta = {
+                "capture": capture,
+                "training_membership": "in_sample",
+            }
+            for key in ("window_start", "total_events", "window_minutes"):
+                if entry.get(key) is not None:
+                    case_meta[key] = entry.get(key)
             case_id = store.upsert_case(
                 conn,
                 case_name,
                 label=case_label,
                 source=rel,
-                notes="Atomic Red Team capture",
+                notes=(
+                    "Atomic Red Team capture; included in eventlog/host training, "
+                    "so the deployed scores are in-sample."
+                ),
                 kind="capture",
+                split_role="train",
+                metadata=case_meta,
             )
 
             hint = entry.get("model_used")
@@ -648,7 +892,7 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
             model, link = find_model(conn, engine, hint)
             model_id = int(model["id"]) if model is not None else None
             dataset_id = model["dataset_id"] if model is not None else None
-            feature_version = (
+            model_schema = (
                 model["feature_schema_version"] if model is not None else None
             )
             link = _scoring_link(link)
@@ -668,36 +912,47 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
             existing = conn.execute(
                 "SELECT id, feature_id, model_id, dataset_id, source_document_id, "
                 "external_id, thresholds_json, feature_version, model_link, "
-                "probability, ground_truth_label, risk, verdict, config_json "
+                "probability, ground_truth_label, risk, verdict, config_json, "
+                "evaluation_kind, score_source, holdout_kind, holdout_probability, "
+                "holdout_risk, holdout_verdict "
                 "FROM runs WHERE engine = ? AND external_id = ?",
                 (engine, external_id),
             ).fetchone()
-            feature_id = (
-                int(existing["feature_id"])
-                if existing and existing["feature_id"]
-                else None
-            )
-            if feature_id is None:
-                features = entry.get("features")
-                if not isinstance(features, dict):
-                    features = {}
-                feature_payload = {
-                    "capture": capture,
-                    "engine": engine,
-                    "features": features,
-                }
-                if entry.get("total_events") is not None:
-                    feature_payload["total_events"] = entry.get("total_events")
-                before = conn.total_changes
-                feature_id = store.record_features(
-                    conn,
-                    case_id,
-                    engine,
-                    feature_payload,
-                    schema_version=feature_version,
+
+            if engine == "eventlog":
+                feature_payload, feature_schema, feature_status = (
+                    _eventlog_feature_payload(entry, capture, rel, model_schema)
                 )
-                if conn.total_changes > before:
+            else:
+                feature_payload, feature_schema, feature_status = (
+                    _host_feature_payload(entry, capture, rel, model_schema)
+                )
+            feature_id = None
+            if feature_payload.get("features"):
+                feature_id, created = _ensure_feature(
+                    conn, case_id, engine, feature_payload,
+                    feature_schema, feature_status,
+                )
+                if created:
                     counts["scoring_features"] += 1
+            feature_version = feature_schema if feature_id else None
+
+            evaluation_kind = "in_sample"
+            score_source = rel
+            holdout_kind = None
+            holdout_probability = None
+            holdout_risk = None
+            holdout_verdict = None
+            if engine == "eventlog":
+                loo = entry.get("leave_one_capture_out_probability")
+                if isinstance(loo, (int, float)) and not isinstance(loo, bool):
+                    holdout_kind = "leave_one_capture_out"
+                    holdout_probability = float(loo)
+                    holdout_risk = round(float(loo) * 100.0, 2)
+                    holdout_verdict = (
+                        str(entry.get("leave_one_capture_out_verdict") or "").upper()
+                        or None
+                    )
 
             config_json = json.dumps(config, ensure_ascii=False, default=str)
             desired = {
@@ -714,6 +969,12 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                 "risk": risk,
                 "verdict": verdict,
                 "config_json": config_json,
+                "evaluation_kind": evaluation_kind,
+                "score_source": score_source,
+                "holdout_kind": holdout_kind,
+                "holdout_probability": holdout_probability,
+                "holdout_risk": holdout_risk,
+                "holdout_verdict": holdout_verdict,
             }
 
             if existing:
@@ -737,6 +998,12 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                     model_link=link,
                     probability=probability,
                     ground_truth_label=label,
+                    evaluation_kind=evaluation_kind,
+                    score_source=score_source,
+                    holdout_kind=holdout_kind,
+                    holdout_probability=holdout_probability,
+                    holdout_risk=holdout_risk,
+                    holdout_verdict=holdout_verdict,
                 )
                 conn.execute(
                     "UPDATE runs SET risk = COALESCE(?, risk), "
@@ -763,6 +1030,12 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                     model_link=link,
                     probability=probability,
                     ground_truth_label=label,
+                    evaluation_kind=evaluation_kind,
+                    score_source=score_source,
+                    holdout_kind=holdout_kind,
+                    holdout_probability=holdout_probability,
+                    holdout_risk=holdout_risk,
+                    holdout_verdict=holdout_verdict,
                 )
                 counts["scoring_runs"] += 1
     return counts
@@ -805,9 +1078,11 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
     """Import per-engine scores from ``test_samples_results.json``.
 
     The export is produced by ``scripts/score_test_samples.py`` and contains
-    independent captures with ground-truth labels, per-engine feature vectors
-    and verdicts. Only metadata already present in the JSON is stored; raw
-    images and dumps are never read. Idempotent on ``(engine, external_id)``.
+    labelled captures, per-engine feature vectors and verdicts. The captures
+    are external to the repository, but they are not automatically independent
+    of training; the stored split role says the independence is unverified.
+    Only metadata already present in the JSON is stored; raw images and dumps
+    are never read. Idempotent on ``(engine, external_id)``.
     """
     counts = {"test_runs": 0, "test_updated": 0, "test_features": 0}
     source = Path(path) if path is not None else TEST_SAMPLES_PATH
@@ -836,16 +1111,27 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
         if not isinstance(capture, dict):
             capture = {}
         label = _test_sample_label(capture)
+        case_meta = {
+            key: capture[key]
+            for key in (
+                "hostname", "start_utc", "end_utc", "label", "expected_class",
+                "memory_sha256", "kape_files", "kape_mb",
+            )
+            if capture.get(key) is not None
+        }
         case_id = store.upsert_case(
             conn,
             case_name,
             label=label,
             source=rel,
             notes=(
-                "Independent test capture; scores imported from "
-                "test_samples_results.json."
+                "External test capture; scores imported from "
+                "test_samples_results.json. Independence from training is "
+                "unverified (same-machine holdout suspected)."
             ),
             kind="case",
+            split_role="holdout_same_machine_suspected",
+            metadata=case_meta,
         )
 
         for engine in ("eventlog", "host", "memory"):
@@ -865,40 +1151,38 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
             model, link = find_model(conn, engine, hint)
             model_id = int(model["id"]) if model is not None else None
             dataset_id = model["dataset_id"] if model is not None else None
-            feature_version = (
+            model_schema = (
                 model["feature_schema_version"] if model is not None else None
             )
             if link == "model_used":
                 link = "test_sample_model_used"
 
             feature_id = None
-            features = result.get("features")
-            if isinstance(features, dict) and features:
-                feature_payload = {
-                    "case": case_name,
-                    "engine": engine,
-                    "source": rel,
-                    "features": features,
-                }
-                for key in (
-                    "window_start",
-                    "window_end",
-                    "windowed",
-                    "total_events",
-                    "events_scanned",
-                ):
-                    if result.get(key) is not None:
-                        feature_payload[key] = result[key]
-                before = conn.total_changes
-                feature_id = store.record_features(
-                    conn,
-                    case_id,
-                    engine,
-                    feature_payload,
-                    schema_version=feature_version,
+            feature_schema = None
+            if engine == "eventlog":
+                feature_payload, feature_schema, feature_status = (
+                    _eventlog_feature_payload(
+                        result, case_name, rel, model_schema, case_name=case_name
+                    )
                 )
-                if conn.total_changes > before:
+            elif engine == "host":
+                feature_payload, feature_schema, feature_status = (
+                    _host_feature_payload(
+                        result, case_name, rel, model_schema, case_name=case_name
+                    )
+                )
+            else:
+                feature_payload = None
+            if feature_payload is not None and feature_payload.get("features"):
+                feature_id, created = _ensure_feature(
+                    conn, case_id, engine, feature_payload,
+                    feature_schema, feature_status,
+                )
+                if created:
                     counts["test_features"] += 1
+            feature_version = feature_schema if feature_id else None
+            evaluation_kind = "holdout_same_machine_suspected"
+            score_source = rel
 
             external_id = f"test_samples:{engine}:{case_name}"
             config = {
@@ -949,7 +1233,8 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
                 "SELECT id, model_id, dataset_id, feature_id, source_document_id, "
                 "external_id, thresholds_json, feature_version, model_link, "
                 "probability, ground_truth_label, risk, verdict, config_json, "
-                "reasons_json FROM runs WHERE engine = ? AND external_id = ?",
+                "reasons_json, evaluation_kind, score_source FROM runs "
+                "WHERE engine = ? AND external_id = ?",
                 (engine, external_id),
             ).fetchone()
 
@@ -968,6 +1253,8 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
                 "verdict": verdict,
                 "config_json": config_json,
                 "reasons_json": reasons_json,
+                "evaluation_kind": evaluation_kind,
+                "score_source": score_source,
             }
 
             if existing:
@@ -994,7 +1281,9 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
                         risk = COALESCE(?, risk),
                         verdict = COALESCE(?, verdict),
                         config_json = ?,
-                        reasons_json = ?
+                        reasons_json = ?,
+                        evaluation_kind = ?,
+                        score_source = ?
                     WHERE id = ?
                     """,
                     (
@@ -1012,6 +1301,8 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
                         verdict,
                         config_json,
                         reasons_json,
+                        evaluation_kind,
+                        score_source,
                         run_id,
                     ),
                 )
@@ -1036,10 +1327,222 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
                     model_link=link,
                     probability=probability,
                     ground_truth_label=label,
+                    evaluation_kind=evaluation_kind,
+                    score_source=score_source,
                 )
                 counts["test_runs"] += 1
 
     return counts
+
+
+def _payload_features(payload: dict) -> dict | None:
+    features = payload.get("features")
+    if isinstance(features, dict):
+        return features
+    family_totals = payload.get("family_totals")
+    return family_totals if isinstance(family_totals, dict) else None
+
+
+def normalize_feature_metadata(conn) -> int:
+    """Make each feature row's schema/status describe its actual payload."""
+    updated = 0
+    rows = conn.execute(
+        "SELECT id, engine, payload_json, schema_version, feature_status FROM features"
+    ).fetchall()
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+        except (TypeError, ValueError):
+            continue
+        features = _payload_features(payload) if isinstance(payload, dict) else None
+        schema = row["schema_version"]
+        status = row["feature_status"]
+
+        if row["engine"] == "eventlog":
+            if features and all(name in features for name in EVENTLOG_MODEL_FEATURES):
+                schema, status = EVENTLOG_DERIVED_SCHEMA, "model_vector"
+            elif features and any(name in features for name in EVENTLOG_FAMILIES):
+                schema, status = EVENTLOG_RAW_SCHEMA, "raw_counts"
+            elif features:
+                status = "unclassified"
+        elif row["engine"] == "host":
+            if features and all(name in features for name in HOST_FEATURES):
+                schema, status = HOST_COUNT_SCHEMA, "model_vector"
+            elif features:
+                schema, status = HOST_RAW_SCHEMA, "raw_counts"
+            elif features is not None:
+                status = "unclassified"
+        elif status is None:
+            status = "unclassified"
+
+        if schema != row["schema_version"] or status != row["feature_status"]:
+            conn.execute(
+                "UPDATE features SET schema_version = ?, feature_status = ? WHERE id = ?",
+                (schema, status, int(row["id"])),
+            )
+            updated += 1
+    conn.commit()
+    return updated
+
+
+def sync_feature_versions(conn) -> None:
+    """Enforce ``runs.feature_version == features.schema_version``."""
+    conn.execute(
+        """
+        UPDATE runs
+        SET feature_version = (
+            SELECT f.schema_version FROM features f WHERE f.id = runs.feature_id
+        )
+        WHERE feature_id IS NOT NULL
+        """
+    )
+    conn.execute(
+        "UPDATE runs SET feature_version = NULL WHERE feature_id IS NULL"
+    )
+    conn.commit()
+
+
+def finalize_provenance(conn) -> dict[str, int]:
+    """Normalize feature metadata and relink feature versions after imports."""
+    normalized = normalize_feature_metadata(conn)
+    sync_feature_versions(conn)
+    return {"features_normalized": normalized}
+
+
+def _training_hosts(conn, root: Path = PROJECT_ROOT) -> set[str]:
+    """Read host names from the active eventlog/host training datasets.
+
+    Only repo-relative dataset paths are opened; row data is read transiently
+    and never stored. A missing or header-less file is skipped.
+    """
+    hosts: set[str] = set()
+    rows = conn.execute(
+        "SELECT DISTINCT d.path FROM datasets d "
+        "JOIN models m ON m.dataset_id = d.id "
+        "WHERE m.retired_at IS NULL AND m.engine IN ('eventlog', 'host')"
+    ).fetchall()
+    for row in rows:
+        path = Path(str(row["path"] or ""))
+        if not path.name or path.is_absolute():
+            continue
+        target = root / path
+        if not target.is_file():
+            continue
+        try:
+            opener = gzip.open if target.suffix == ".gz" else open
+            with opener(target, "rt", encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle)
+                if "host" not in (reader.fieldnames or []):
+                    continue
+                for record in reader:
+                    host = str(record.get("host") or "").strip()
+                    if host:
+                        hosts.add(host.casefold())
+        except (OSError, UnicodeDecodeError, csv.Error):
+            continue
+    return hosts
+
+
+def audit_provenance(conn, root: Path = PROJECT_ROOT) -> list[dict]:
+    """Return concrete provenance violations that make a run irreproducible."""
+    issues: list[dict] = []
+    rows = conn.execute(
+        """
+        SELECT r.id, r.engine, r.case_id, r.feature_id, r.feature_version,
+               r.evaluation_kind, r.holdout_kind, r.holdout_probability,
+               f.schema_version AS feature_schema, f.case_id AS feature_case,
+               f.engine AS feature_engine, f.feature_status, f.payload_json
+        FROM runs r
+        LEFT JOIN features f ON f.id = r.feature_id
+        ORDER BY r.id
+        """
+    ).fetchall()
+    for row in rows:
+        run_id = int(row["id"])
+        if not row["evaluation_kind"]:
+            issues.append({
+                "kind": "missing_evaluation_kind", "run_id": run_id,
+                "detail": "run does not say whether its score is in-sample or holdout",
+            })
+        if row["holdout_kind"] and row["holdout_probability"] is None:
+            issues.append({
+                "kind": "missing_holdout_score", "run_id": run_id,
+                "detail": f"{row['holdout_kind']} declared without a probability",
+            })
+        if not row["feature_id"]:
+            continue
+        if row["feature_version"] != row["feature_schema"]:
+            issues.append({
+                "kind": "feature_version_mismatch", "run_id": run_id,
+                "detail": (
+                    f"run says {row['feature_version']!r}, feature row says "
+                    f"{row['feature_schema']!r}"
+                ),
+            })
+        if row["feature_case"] != row["case_id"] or row["feature_engine"] != row["engine"]:
+            issues.append({
+                "kind": "feature_link_mismatch", "run_id": run_id,
+                "detail": "feature row belongs to a different case or engine",
+            })
+        if row["feature_status"] == "model_vector":
+            try:
+                payload = json.loads(row["payload_json"])
+            except (TypeError, ValueError):
+                payload = {}
+            features = _payload_features(payload) or {}
+            if row["engine"] == "eventlog":
+                expected = EVENTLOG_MODEL_FEATURES
+            elif row["engine"] == "host":
+                expected = HOST_FEATURES
+            else:
+                expected = ()
+            missing = [name for name in expected if name not in features]
+            if missing:
+                issues.append({
+                    "kind": "incomplete_model_vector", "run_id": run_id,
+                    "detail": f"missing model features: {', '.join(missing[:6])}",
+                })
+
+    for row in conn.execute(
+        "SELECT m.id, m.engine FROM model_registry r JOIN models m ON m.id = r.model_id "
+        "WHERE m.validation_status IS NULL"
+    ):
+        issues.append({
+            "kind": "missing_model_validation", "model_id": int(row["id"]),
+            "detail": f"active {row['engine']} model has no validation status",
+        })
+
+    for row in conn.execute(
+        "SELECT id, name FROM cases WHERE source LIKE '%test_samples_results.json' "
+        "AND split_role IS NULL"
+    ):
+        issues.append({
+            "kind": "missing_split_role", "case_id": int(row["id"]),
+            "detail": f"test case {row['name']} has no split role",
+        })
+
+    # Leakage check: a holdout case whose host is present in a training dataset
+    # is not a holdout at all.
+    training_hosts = _training_hosts(conn, root)
+    if training_hosts:
+        for row in conn.execute(
+            "SELECT id, name, metadata_json FROM cases "
+            "WHERE split_role LIKE 'holdout%'"
+        ):
+            try:
+                metadata = json.loads(row["metadata_json"] or "{}")
+            except (TypeError, ValueError):
+                metadata = {}
+            host = metadata.get("hostname") or metadata.get("host")
+            if host and str(host).casefold() in training_hosts:
+                issues.append({
+                    "kind": "holdout_host_in_training", "case_id": int(row["id"]),
+                    "detail": (
+                        f"{row['name']} holdout host {host!r} also appears in a "
+                        "training dataset"
+                    ),
+                })
+    return issues
 
 
 def _count_csv(path: Path) -> tuple[int, dict[str, int]]:
@@ -1183,6 +1686,7 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
         "test_runs": 0,
         "test_updated": 0,
         "test_features": 0,
+        "features_normalized": 0,
         "datasets_added": 0,
         "datasets_updated": 0,
     }
@@ -1242,24 +1746,50 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
     # import after model ingestion. Safe to run when models are skipped.
     counts.update(ingest_scoring(conn))
     counts.update(ingest_test_samples(conn))
+    # Imports can leave feature metadata stale; normalize once at the end so
+    # the stored schema/status always describes the payload it sits beside.
+    counts.update(finalize_provenance(conn))
     return counts
+
+
+def print_audit(conn) -> int:
+    """Print provenance violations and return the issue count."""
+    issues = audit_provenance(conn)
+    if not issues:
+        print("Provenance audit: no issues")
+        return 0
+    print(f"Provenance audit: {len(issues)} issue(s)")
+    for issue in issues:
+        target = issue.get("run_id") or issue.get("model_id") or issue.get("case_id")
+        print(f"  [{issue['kind']}] #{target}: {issue['detail']}")
+    return len(issues)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Backfill the case database.")
     parser.add_argument("--db", help="database path (default: data/cases.db)")
     parser.add_argument("--skip-models", action="store_true")
+    parser.add_argument(
+        "--audit",
+        action="store_true",
+        help="only report provenance violations; do not import anything",
+    )
     args = parser.parse_args()
 
     db_path = init_db(args.db)
     conn = connect(db_path)
     try:
+        if args.audit:
+            issue_count = print_audit(conn)
+            raise SystemExit(1 if issue_count else 0)
         counts = run_backfill(conn, skip_models=args.skip_models)
+        issue_count = print_audit(conn)
     finally:
         conn.close()
 
     print(f"Database        : {db_path}")
     print(f"Features added  : {counts['features']}")
+    print(f"Features fixed  : {counts['features_normalized']}")
     print(f"Artifacts added : {counts['artifacts']}")
     print(f"Runs added      : {counts['runs']}")
     print(f"Alerts added    : {counts['alerts']}")
@@ -1274,6 +1804,7 @@ def main() -> None:
     print(f"Scoring features: +{counts['scoring_features']}")
     print(f"Test runs       : +{counts['test_runs']} ~{counts['test_updated']}")
     print(f"Test features   : +{counts['test_features']}")
+    raise SystemExit(1 if issue_count else 0)
 
 
 if __name__ == "__main__":

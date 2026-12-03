@@ -32,9 +32,13 @@ except ImportError as error:  # pragma: no cover - raised only at runtime if mis
         "Install it with: pip install evtx"
     ) from error
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+from app.parsers.eventlog_taxonomy import (  # noqa: E402
+    FAMILIES,
+    SIGNAL_EVENT_IDS,
+    SIGNALS,
+)
 
-FAMILIES = ["auth", "process", "account", "persistence", "scripting", "lateral", "antiforensics"]
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Generic fallback used when the channel does not have a specific override or
 # the channel field is missing. Only unambiguous event IDs belong here.
@@ -162,29 +166,6 @@ CHANNEL_EVENT_TO_FAMILY: dict[str, dict[int, str]] = {
         11707: "antiforensics",  # MsiInstaller install completed
     },
 }
-
-# High-signal event IDs used by the corroboration policy. These are deliberately
-# narrow: each one is a specific, rarely-benign artefact rather than a broad
-# family. The model also receives their counts, but the policy uses them to
-# decide whether an aggregate score is strong enough to call CRITICAL.
-SIGNAL_EVENT_IDS: dict[str, dict[str, set[int]]] = {
-    "injection": {"sysmon": {8, 25}},
-    "process_access": {"sysmon": {10}},
-    "script_block": {"powershell": {4103, 4104}},
-    "service_install": {"security": {4697}, "system": {7045, 7040}},
-    "task_register": {
-        "security": {4698, 4702},
-        "taskscheduler": {106, 140, 141, 200, 201},
-    },
-    "defender": {"defender": {1116, 1117, 1118, 1119}},
-    "defender_config": {"defender": {5001, 5007, 5010}},
-    "wmi": {
-        "wmi": {5857, 5858, 5859, 5860, 5861},
-        "sysmon": {19, 20, 21},
-    },
-    "log_clear": {"security": {1102}, "system": {104}},
-}
-SIGNALS = list(SIGNAL_EVENT_IDS)
 
 CHANNEL_MARKERS = (
     ("sysmon", "sysmon"),

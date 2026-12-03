@@ -14,6 +14,7 @@ Volatility JSON written by ``scripts/run_volatility.py``.
 Usage:
     python scripts\\score_test_samples.py --root "E:\\test_sampiles"
     python scripts\\score_test_samples.py --root "E:\\test_sampiles" --skip-memory
+    python scripts\\score_test_samples.py --repair-audit --output data\\results\\test_samples_results.json
 """
 from __future__ import annotations
 
@@ -24,18 +25,13 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pandas as pd
-import xgboost as xgb
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from app.engines.eventlog_engine import EventLogAnomalyEngine  # noqa: E402
-from app.engines.memory_engine import MemoryAnomalyEngine, verdict_for  # noqa: E402
-from app.engines.policy import assess_case  # noqa: E402
-from app.parsers.memory_parser import MemoryParser  # noqa: E402
-from build_host_features import extract_features  # noqa: E402
+# Scoring imports stay inside the functions that use them. ``--repair-audit``
+# only rewrites the report's hash block and must work without the ML/parser
+# stack installed.
 
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
 PARSED_DIR = PROJECT_ROOT / "data" / "parsed_json"
@@ -69,7 +65,12 @@ def sha256_file(path: Path) -> str | None:
 
 
 def model_audit() -> dict:
-    """Record the exact deployed artifacts so a report can be reproduced."""
+    """Record the exact deployed artifacts so a report can be reproduced.
+
+    The memory engine prefers ``xgboost_memory_full_model.json`` and
+    ``memory_feature_stats_full.json`` when they exist, so both the full and
+    partial pairs are hashed. The audit states which pair the engine selects.
+    """
     artifacts = [
         "xgboost_eventlog_model.json",
         "eventlog_feature_stats.json",
@@ -79,6 +80,8 @@ def model_audit() -> dict:
         "xgboost_host_model.manifest.json",
         "xgboost_memory_model.json",
         "memory_feature_stats.json",
+        "xgboost_memory_full_model.json",
+        "memory_feature_stats_full.json",
     ]
     audit = {"artifacts": {}}
     for name in artifacts:
@@ -87,6 +90,18 @@ def model_audit() -> dict:
             "present": path.exists(),
             "sha256": sha256_file(path),
         }
+    full_model = MODELS_DIR / "xgboost_memory_full_model.json"
+    audit["memory"] = {
+        "model_selection": (
+            "xgboost_memory_full_model.json"
+            if full_model.exists()
+            else "xgboost_memory_model.json"
+        ),
+        "selection_rule": (
+            "MemoryAnomalyEngine loads the full model pair when the full model "
+            "artifact exists; otherwise it falls back to the partial pair."
+        ),
+    }
     for engine in ("eventlog", "host"):
         manifest_path = MODELS_DIR / f"xgboost_{engine}_model.manifest.json"
         if not manifest_path.exists():
@@ -111,6 +126,40 @@ def model_audit() -> dict:
     return audit
 
 
+def _canonical_sha256(value) -> str:
+    blob = json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def repair_report_audit(path: Path) -> dict:
+    """Replace a report's audit block without rescoring its cases.
+
+    The correction is explicit and carries a hash of the block it replaced, so
+    the change is verifiable rather than a silent rewrite.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    previous = payload.get("model_audit")
+    payload["model_audit"] = model_audit()
+    payload["audit_correction"] = {
+        "corrected_at_utc": utc_now(),
+        "reason": (
+            "The original audit hashed the partial memory model, but the engine "
+            "loads xgboost_memory_full_model.json when it is present. The audit "
+            "now hashes both memory pairs and names the selected one."
+        ),
+        "previous_model_audit_sha256": (
+            _canonical_sha256(previous) if previous is not None else None
+        ),
+        "new_model_audit_sha256": _canonical_sha256(payload["model_audit"]),
+    }
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return payload["audit_correction"]
+
+
 def load_meta(case_dir: Path) -> dict:
     path = case_dir / "test_meta.json"
     if not path.exists():
@@ -119,6 +168,8 @@ def load_meta(case_dir: Path) -> dict:
 
 
 def score_eventlog(case: str) -> dict:
+    from app.engines.eventlog_engine import EventLogAnomalyEngine
+
     path = PARSED_DIR / case / "eventlogs" / "eventlog_features.json"
     if not path.exists():
         return {"available": False, "reason": f"missing {path}"}
@@ -156,7 +207,9 @@ def score_eventlog(case: str) -> dict:
     }
 
 
-def load_host_model() -> tuple[xgb.XGBClassifier, list[str]]:
+def load_host_model():
+    import xgboost as xgb
+
     stats = json.loads((MODELS_DIR / "host_feature_stats.json").read_text(encoding="utf-8"))
     features = stats["feature_names"]
     model = xgb.XGBClassifier()
@@ -165,7 +218,12 @@ def load_host_model() -> tuple[xgb.XGBClassifier, list[str]]:
 
 
 def score_host(case: str, case_dir: Path, label: int,
-               model: xgb.XGBClassifier, features: list[str]) -> dict:
+               model, features: list[str]) -> dict:
+    import pandas as pd
+
+    from app.engines.memory_engine import verdict_for
+    from build_host_features import extract_features
+
     kape_c = case_dir / "KAPE_Out" / "C"
     if not kape_c.exists():
         return {"available": False, "reason": f"missing {kape_c}"}
@@ -186,6 +244,9 @@ def score_host(case: str, case_dir: Path, label: int,
 
 
 def score_memory(case: str) -> dict:
+    from app.engines.memory_engine import MemoryAnomalyEngine, verdict_for
+    from app.parsers.memory_parser import MemoryParser
+
     case_path = PARSED_DIR / case
     present = [name for name in MEMORY_PLUGINS if (case_path / name).exists()]
     if len(present) != len(MEMORY_PLUGINS):
@@ -290,13 +351,27 @@ def summarize(cases: dict) -> dict:
 
 
 def main() -> None:
+    from app.engines.policy import assess_case
+
     parser = argparse.ArgumentParser(description="Score test captures with all three engines.")
     parser.add_argument("--root", default=r"E:\test_sampiles")
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT))
     parser.add_argument("--skip-memory", action="store_true")
     parser.add_argument("--skip-host", action="store_true")
     parser.add_argument("--skip-eventlog", action="store_true")
+    parser.add_argument(
+        "--repair-audit",
+        action="store_true",
+        help="rewrite only the model_audit block of the --output report",
+    )
     args = parser.parse_args()
+
+    if args.repair_audit:
+        correction = repair_report_audit(Path(args.output))
+        print(f"Corrected audit in {args.output}")
+        print(f"  previous block sha256: {correction['previous_model_audit_sha256']}")
+        print(f"  new block sha256     : {correction['new_model_audit_sha256']}")
+        return
 
     root = Path(args.root)
     if not root.is_dir():

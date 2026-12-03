@@ -415,12 +415,12 @@ const FILTERS = {
 };
 
 const COLUMNS = {
-  cases: ["ID", "Case", "Kind", "Label", "OS", "Source", "Created"],
+  cases: ["ID", "Case", "Kind", "Split", "Label", "OS", "Source", "Created"],
   artifacts: ["Name", "Family", "Ext", "Size", "Case", "Path"],
-  features: ["ID", "Case", "Engine", "Completeness", "Created"],
-  runs: ["ID", "Case", "Capture", "Engine", "Model", "Risk", "Verdict", "Truth", "Created"],
+  features: ["ID", "Case", "Engine", "Schema", "Status", "Completeness", "Created"],
+  runs: ["ID", "Case", "Capture", "Engine", "Model", "Risk", "Holdout", "Verdict", "Eval", "Truth", "Created"],
   alerts: ["ID", "Severity", "Rule", "Message", "Created"],
-  models: ["ID", "Engine", "Version", "Status", "Dataset", "Split", "Path", "SHA-256", "Trained"],
+  models: ["ID", "Engine", "Version", "Status", "Validation", "Dataset", "Split", "Path", "SHA-256", "Trained"],
   datasets: ["ID", "Name", "Rows", "Labels", "Status", "Origin", "Created"],
   results: ["ID", "Name", "Kind", "Engine", "Size", "Imported", "Path"],
   documents: ["Name", "Case", "Kind", "Size", "Modified", "Path"]
@@ -466,6 +466,71 @@ function modelStatusBadge(item) {
     return `<span class="badge good">active${esc(role)}</span>`;
   }
   return '<span class="badge warn">unregistered</span>';
+}
+
+function validationBadge(status, note) {
+  const value = String(status || "").toLowerCase();
+  const title = note ? ` title="${esc(note)}"` : "";
+  if (value === "validated_oof") return `<span class="badge good"${title}>OOF validated</span>`;
+  if (value === "unvalidated") return `<span class="badge warn"${title}>unvalidated</span>`;
+  if (value === "failed_test") return `<span class="badge bad"${title}>failed test</span>`;
+  return `<span class="badge"${title}>no validation</span>`;
+}
+
+function splitRoleBadge(role) {
+  const value = String(role || "").toLowerCase();
+  if (value === "train") return '<span class="badge warn">train · in-sample</span>';
+  if (value === "holdout_same_machine_suspected") {
+    return '<span class="badge warn" title="Same-machine holdout suspected; not independent">holdout · same machine?</span>';
+  }
+  if (value === "holdout_independent") return '<span class="badge good">independent holdout</span>';
+  return '<span class="badge">unclassified</span>';
+}
+
+function evaluationBadge(kind) {
+  const value = String(kind || "").toLowerCase();
+  if (value === "in_sample") return '<span class="badge warn" title="Scored by a model trained on this capture">in-sample</span>';
+  if (value === "holdout_same_machine_suspected") {
+    return '<span class="badge warn" title="External capture, but independence from training is unverified">same-machine?</span>';
+  }
+  if (value.startsWith("holdout")) return `<span class="badge info">${esc(value.replace(/_/g, " "))}</span>`;
+  return '<span class="badge">unknown</span>';
+}
+
+function featureStatusBadge(status) {
+  const value = String(status || "unclassified").toLowerCase();
+  if (value === "model_vector") return '<span class="badge good">model vector</span>';
+  if (value === "raw_counts") return '<span class="badge warn">raw counts</span>';
+  return `<span class="badge">${esc(value.replace(/_/g, " "))}</span>`;
+}
+
+function featureBadge(item) {
+  if (!item.feature_id) return '<span class="badge warn">no feature row</span>';
+  const status = String(item.feature_status || "unclassified").toLowerCase();
+  const runSchema = item.feature_version || "—";
+  const rowSchema = item.feature_schema_version || "—";
+  const modelSchema = item.model_feature_schema_version;
+  const title = `run: ${runSchema} · row: ${rowSchema}` +
+    (modelSchema ? ` · model: ${modelSchema}` : "");
+  if (status === "raw_counts") {
+    return `<span class="badge warn" title="${esc(title)}">raw counts</span>`;
+  }
+  if (status !== "model_vector") {
+    return `<span class="badge" title="${esc(title)}">${esc(status.replace(/_/g, " "))}</span>`;
+  }
+  if (modelSchema && runSchema !== modelSchema) {
+    return `<span class="badge warn" title="${esc(title)}">schema mismatch</span>`;
+  }
+  return `<span class="badge good" title="${esc(title)}">model vector</span>`;
+}
+
+function holdoutCell(item) {
+  if (item.holdout_risk === null || item.holdout_risk === undefined) {
+    return '<span class="badge">—</span>';
+  }
+  const kind = String(item.holdout_kind || "holdout").replace(/_/g, " ");
+  return `<span class="mono" title="${esc(kind)}">${Number(item.holdout_risk).toFixed(1)}</span> ` +
+    verdictBadge(item.holdout_verdict);
 }
 
 function verdictBadge(value) {
@@ -552,9 +617,9 @@ async function loadStats() {
       ["Cases", s.cases, `${s.labels.malicious} malicious · ${s.labels.benign} benign · ${s.labels.unlabeled} unlabeled · ${s.captures || 0} captures`],
       ["Artifacts", s.artifacts, familyText],
       ["Features", s.features, "JSON payloads stored"],
-      ["Runs", s.runs, `${verdictText} · ${s.runs_with_model || 0} model-linked · ${s.runs_with_external_id || 0} imported`],
+      ["Runs", s.runs, `${verdictText} · ${s.runs_in_sample || 0} in-sample · ${s.runs_holdout_same_machine || 0} same-machine holdout · ${s.runs_holdout_independent || 0} independent`],
       ["Alerts", s.alerts, "rule flags"],
-      ["Models", s.models, `${s.models_active || 0} active · ${s.models_with_manifest || 0} manifest · ${s.models_with_metrics || 0} metrics`],
+      ["Models", s.models, `${s.models_active || 0} active · ${s.models_validated || 0} OOF validated · ${s.models_unvalidated || 0} unvalidated/failed`],
       ["Datasets", s.datasets, "training CSVs tracked"],
       ["Results", s.results, "imported JSON / files"]
     ];
@@ -593,6 +658,7 @@ function rowHTML(tab, item) {
         <td class="mono">${item.id}</td>
         <td><span class="name">${esc(item.name)}</span></td>
         <td>${esc(item.kind || "case")}</td>
+        <td>${splitRoleBadge(item.split_role)}</td>
         <td>${labelBadge(item.label)}</td>
         <td>${esc(item.os_version || "—")}</td>
         <td>${esc(item.source || "—")}</td>
@@ -612,6 +678,8 @@ function rowHTML(tab, item) {
         <td class="mono">${item.id}</td>
         <td>${esc(item.case_name || "—")}</td>
         <td><span class="badge info">${esc(item.engine)}</span></td>
+        <td class="mono">${esc(item.schema_version || "—")}</td>
+        <td>${featureStatusBadge(item.feature_status)}</td>
         <td>${fmtPct(item.completeness)}</td>
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
@@ -621,9 +689,12 @@ function rowHTML(tab, item) {
         <td>${esc(item.case_name || "—")}</td>
         <td class="mono">${esc(item.external_id || "—")}</td>
         <td>${esc(item.engine || "—")}</td>
-        <td class="mono">${esc(item.model_version || (item.model_id ? `#${item.model_id}` : "—"))}</td>
+        <td class="mono">${esc(item.model_version || (item.model_id ? `#${item.model_id}` : "—"))}
+          ${item.model_id ? validationBadge(item.model_validation_status) : ""}</td>
         <td class="mono">${item.risk === null || item.risk === undefined ? "—" : Number(item.risk).toFixed(1)}</td>
+        <td>${holdoutCell(item)}</td>
         <td>${verdictBadge(item.verdict)}</td>
+        <td>${evaluationBadge(item.evaluation_kind)} ${featureBadge(item)}</td>
         <td>${truthBadge(item.ground_truth_label)}</td>
         <td class="mono">${esc(item.created_at)}</td>
       </tr>`;
@@ -646,6 +717,7 @@ function rowHTML(tab, item) {
           <td><span class="badge info">${esc(item.engine || "—")}</span></td>
           <td class="mono">${esc(item.version || "—")}</td>
           <td>${modelStatusBadge(item)}</td>
+          <td>${validationBadge(item.validation_status, item.validation_note)}</td>
           <td class="mono">${esc(item.dataset_name || (item.dataset_id ? `#${item.dataset_id}` : "—"))}</td>
           <td class="mono">${esc(splitText)}</td>
           <td class="mono path">${esc(item.path || "—")}</td>

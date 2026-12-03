@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping
 
-from app.parsers.eventlog_parser import FAMILIES, SIGNALS
+from app.parsers.eventlog_taxonomy import FAMILIES, SIGNALS
 
 DELTA_FAMILIES = ("auth", "process", "scripting", "antiforensics")
 

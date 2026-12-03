@@ -112,6 +112,36 @@ _V5_STATEMENTS = (
     "ON runs(engine, external_id) WHERE external_id IS NOT NULL",
 )
 
+# v6: evaluation honesty. A run records how its primary score was produced and,
+# where available, a separate holdout estimate. Cases record whether they are
+# training rows, a same-machine holdout or a genuinely independent holdout.
+_SCHEMA_V6 = {
+    "cases": (
+        ("split_role", "TEXT"),
+        ("metadata_json", "TEXT"),
+    ),
+    "features": (
+        ("feature_status", "TEXT"),
+    ),
+    "models": (
+        ("validation_status", "TEXT"),
+        ("validation_note", "TEXT"),
+    ),
+    "runs": (
+        ("evaluation_kind", "TEXT"),
+        ("score_source", "TEXT"),
+        ("holdout_kind", "TEXT"),
+        ("holdout_probability", "REAL"),
+        ("holdout_risk", "REAL"),
+        ("holdout_verdict", "TEXT"),
+    ),
+}
+
+_V6_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS idx_cases_split_role ON cases(split_role)",
+    "CREATE INDEX IF NOT EXISTS idx_runs_evaluation ON runs(evaluation_kind)",
+)
+
 
 def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -119,7 +149,7 @@ def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
 
 def _apply_migrations(conn: sqlite3.Connection) -> None:
     """Apply additive schema migrations that SQL files cannot express."""
-    for schema in (_SCHEMA_V4, _SCHEMA_V5):
+    for schema in (_SCHEMA_V4, _SCHEMA_V5, _SCHEMA_V6):
         for table, columns in schema.items():
             existing = _table_columns(conn, table)
             for name, definition in columns:
@@ -129,8 +159,11 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
     for statement in _V5_STATEMENTS:
         conn.execute(statement)
+    for statement in _V6_INDEXES:
+        conn.execute(statement)
     conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)")
     conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (5)")
+    conn.execute("INSERT OR IGNORE INTO schema_migrations(version) VALUES (6)")
 
 
 def rebuild_fts(path: str | Path | None = None) -> None:

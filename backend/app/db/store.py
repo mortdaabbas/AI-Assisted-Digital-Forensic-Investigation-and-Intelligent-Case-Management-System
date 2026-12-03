@@ -57,19 +57,28 @@ def upsert_case(
     source: str | None = None,
     notes: str | None = None,
     kind: str | None = None,
+    split_role: str | None = None,
+    metadata: Any = None,
 ) -> int:
+    metadata_json = _json_dumps(metadata) if metadata is not None else None
     conn.execute(
         """
-        INSERT INTO cases(name, label, kind, os_version, source, notes)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO cases(name, label, kind, os_version, source, notes,
+                          split_role, metadata_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(name) DO UPDATE SET
-            label      = COALESCE(excluded.label, cases.label),
-            kind       = COALESCE(?, cases.kind),
-            os_version = COALESCE(excluded.os_version, cases.os_version),
-            source     = COALESCE(excluded.source, cases.source),
-            notes      = COALESCE(excluded.notes, cases.notes)
+            label         = COALESCE(excluded.label, cases.label),
+            kind          = COALESCE(?, cases.kind),
+            os_version    = COALESCE(excluded.os_version, cases.os_version),
+            source        = COALESCE(excluded.source, cases.source),
+            notes         = COALESCE(excluded.notes, cases.notes),
+            split_role    = COALESCE(excluded.split_role, cases.split_role),
+            metadata_json = COALESCE(excluded.metadata_json, cases.metadata_json)
         """,
-        (name, label, kind or "case", os_version, source, notes, kind),
+        (
+            name, label, kind or "case", os_version, source, notes,
+            split_role, metadata_json, kind,
+        ),
     )
     conn.commit()
     row = conn.execute("SELECT id FROM cases WHERE name = ?", (name,)).fetchone()
@@ -115,8 +124,14 @@ def record_features(
     engine: str,
     payload: dict[str, Any],
     schema_version: str | None = None,
+    feature_status: str | None = None,
 ) -> int:
-    """Store a feature payload and a flattened row per feature value."""
+    """Store a feature payload and a flattened row per feature value.
+
+    ``feature_status`` describes what the payload actually contains:
+    ``model_vector`` (the exact model input), ``raw_counts`` (source counts
+    that cannot reproduce the score) or ``unclassified``.
+    """
     if not isinstance(payload, dict):
         raise TypeError("feature payload must be a dict")
 
@@ -140,8 +155,8 @@ def record_features(
     cursor = conn.execute(
         """
         INSERT INTO features(case_id, engine, schema_version, payload_json,
-                             completeness, missing_json)
-        VALUES (?, ?, ?, ?, ?, ?)
+                             completeness, missing_json, feature_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (
             case_id,
@@ -150,6 +165,7 @@ def record_features(
             payload_json,
             completeness,
             _json_dumps(missing) if missing is not None else None,
+            feature_status,
         ),
     )
     feature_id = int(cursor.lastrowid)
@@ -290,6 +306,12 @@ def record_run(
     model_link: str | None = None,
     probability: float | None = None,
     ground_truth_label: int | None = None,
+    evaluation_kind: str | None = None,
+    score_source: str | None = None,
+    holdout_kind: str | None = None,
+    holdout_probability: float | None = None,
+    holdout_risk: float | None = None,
+    holdout_verdict: str | None = None,
 ) -> int:
     cursor = conn.execute(
         """
@@ -297,9 +319,11 @@ def record_run(
             case_id, engine, model_id, dataset_id, feature_id,
             source_document_id, external_id, config_json, thresholds_json,
             feature_version, model_link, risk, probability,
-            ground_truth_label, verdict, reasons_json
+            ground_truth_label, verdict, reasons_json, evaluation_kind,
+            score_source, holdout_kind, holdout_probability, holdout_risk,
+            holdout_verdict
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             case_id,
@@ -318,6 +342,12 @@ def record_run(
             ground_truth_label,
             verdict,
             _json_dumps(reasons) if reasons is not None else None,
+            evaluation_kind,
+            score_source,
+            holdout_kind,
+            holdout_probability,
+            holdout_risk,
+            holdout_verdict,
         ),
     )
     conn.commit()
@@ -335,6 +365,12 @@ _RUN_PROVENANCE_COLUMNS = {
     "model_link": "model_link",
     "probability": "probability",
     "ground_truth_label": "ground_truth_label",
+    "evaluation_kind": "evaluation_kind",
+    "score_source": "score_source",
+    "holdout_kind": "holdout_kind",
+    "holdout_probability": "holdout_probability",
+    "holdout_risk": "holdout_risk",
+    "holdout_verdict": "holdout_verdict",
 }
 
 
@@ -684,6 +720,7 @@ def search_runs(
     base = (
         " FROM runs r LEFT JOIN cases c ON c.id = r.case_id "
         "LEFT JOIN models m ON m.id = r.model_id "
+        "LEFT JOIN features f ON f.id = r.feature_id "
         "LEFT JOIN documents d ON d.id = r.source_document_id"
     )
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
@@ -692,6 +729,9 @@ def search_runs(
         "SELECT r.*, c.name AS case_name, c.kind AS case_kind, "
         "m.version AS model_version, m.retired_at AS model_retired_at, "
         "m.feature_schema_version AS model_feature_schema_version, "
+        "m.validation_status AS model_validation_status, "
+        "f.schema_version AS feature_schema_version, "
+        "f.feature_status AS feature_status, "
         "d.name AS source_document"
         + base
         + where_sql
@@ -1024,8 +1064,29 @@ def stats(conn: sqlite3.Connection, db_path: str | None = None) -> dict[str, Any
         "models_with_metrics": int(conn.execute(
             "SELECT COUNT(*) FROM models WHERE metrics_json IS NOT NULL"
         ).fetchone()[0]),
+        "models_validated": int(conn.execute(
+            "SELECT COUNT(*) FROM models WHERE validation_status = 'validated_oof'"
+        ).fetchone()[0]),
+        "models_unvalidated": int(conn.execute(
+            "SELECT COUNT(*) FROM models WHERE validation_status IN "
+            "('unvalidated', 'failed_test')"
+        ).fetchone()[0]),
         "runs_with_model": int(conn.execute(
             "SELECT COUNT(*) FROM runs WHERE model_id IS NOT NULL"
+        ).fetchone()[0]),
+        "runs_in_sample": int(conn.execute(
+            "SELECT COUNT(*) FROM runs WHERE evaluation_kind = 'in_sample'"
+        ).fetchone()[0]),
+        "runs_holdout": int(conn.execute(
+            "SELECT COUNT(*) FROM runs WHERE evaluation_kind LIKE 'holdout%'"
+        ).fetchone()[0]),
+        "runs_holdout_same_machine": int(conn.execute(
+            "SELECT COUNT(*) FROM runs "
+            "WHERE evaluation_kind = 'holdout_same_machine_suspected'"
+        ).fetchone()[0]),
+        "runs_holdout_independent": int(conn.execute(
+            "SELECT COUNT(*) FROM runs "
+            "WHERE evaluation_kind = 'holdout_independent'"
         ).fetchone()[0]),
         "runs_with_thresholds": int(conn.execute(
             "SELECT COUNT(*) FROM runs WHERE thresholds_json IS NOT NULL"

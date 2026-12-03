@@ -15,7 +15,7 @@ stored except small JSON documents).
 | `host_training_data.csv.gz` | `host_training_data` | 15 host features + `label` |
 | `manifest.json` | — | row/label counts, columns, SHA-256 |
 | `atomic_red_audit.json` | — | MITRE reference check per Atomic Red capture |
-| `atomic_red_scoring.json` | — | retrained model scores for the Atomic Red captures |
+| `atomic_red_scoring.json` | — | deployed model scores for the Atomic Red captures (in-sample) plus the Event Log leave-one-capture-out estimate |
 | `test_samples_results.json` | — | Event Log / Host / Memory scores for an external capture folder |
 
 The Event Log table stores raw family counts, high-signal event counts and an
@@ -59,8 +59,29 @@ counts, the capture window and its source, and a top-level `coverage` block
 engines. It records the capture window, per-engine probabilities/verdicts,
 Event Log family and signal counts, Host features, the top memory process
 anomalies, a `case_assessment` from the corroboration policy, `known_limitations`
-and a `model_audit` block with the SHA-256 of every deployed artifact. It is a
-diagnostic report, not a benchmark.
+and a `model_audit` block with the SHA-256 of every deployed artifact, including
+both Memory model pairs. The DB importer tags these captures as
+`holdout_same_machine_suspected`: they are external to the repository, but they
+are not an independent benchmark.
+
+## Evaluation labels
+
+`atomic_red_scoring.json` scores are **in-sample**: the same captures were used
+to train the deployed Event Log and Host models. The `leave_one_capture_out_*`
+fields are the separate generalisation estimate and are what the reader shows
+as the holdout number. Neither number is a substitute for a different-machine
+test.
+
+`test_samples_results.json` covers five windows from one host environment. The
+Event Log training set contains windows from that same environment, so the
+report cannot support an independent-holdout claim. A future independent set
+must come from a different machine or campaign and be recorded with
+`split_role='holdout_independent'`.
+
+Model validation status is also explicit: Event Log is `validated_oof` only,
+Host is `unvalidated`, Memory is `failed_test`, and Cmdline/Host-Web are
+`unvalidated`. See `docs/DB_PROVENANCE.md` for the audit rules and the
+`db_backfill.py --audit` command.
 
 Gzip is optional: `.json`, `.jsonl`, `.jsonl.gz`, `.csv`, `.csv.gz` are all
 supported. Raw images and archives are not imported.

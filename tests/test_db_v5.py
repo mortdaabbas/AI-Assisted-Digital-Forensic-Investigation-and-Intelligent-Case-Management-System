@@ -1,4 +1,4 @@
-"""Schema v5 tests: migration, model registry and scoring imports.
+"""Schema v6 tests: migration, model registry, scoring imports and provenance.
 
 Run with::
 
@@ -87,7 +87,7 @@ class TempDbTestCase(unittest.TestCase):
 
 
 class FreshSchemaTests(TempDbTestCase):
-    def test_fresh_database_has_v5_schema(self) -> None:
+    def test_fresh_database_has_v6_schema(self) -> None:
         conn = self.init()
 
         versions = [
@@ -96,17 +96,28 @@ class FreshSchemaTests(TempDbTestCase):
                 "SELECT version FROM schema_migrations ORDER BY version"
             )
         ]
-        self.assertEqual(versions, [1, 2, 3, 4, 5])
+        self.assertEqual(versions, [1, 2, 3, 4, 5, 6])
 
         self.assertIn("kind", columns(conn, "cases"))
+        self.assertIn("split_role", columns(conn, "cases"))
+        self.assertIn("metadata_json", columns(conn, "cases"))
         self.assertIn("retired_at", columns(conn, "models"))
         self.assertIn("provenance_note", columns(conn, "models"))
+        self.assertIn("validation_status", columns(conn, "models"))
+        self.assertIn("validation_note", columns(conn, "models"))
+        self.assertIn("feature_status", columns(conn, "features"))
         for name in (
             "feature_id",
             "source_document_id",
             "external_id",
             "probability",
             "ground_truth_label",
+            "evaluation_kind",
+            "score_source",
+            "holdout_kind",
+            "holdout_probability",
+            "holdout_risk",
+            "holdout_verdict",
         ):
             self.assertIn(name, columns(conn, "runs"))
         self.assertIn(
@@ -144,11 +155,16 @@ class MigrationTests(TempDbTestCase):
                 "SELECT version FROM schema_migrations ORDER BY version"
             )
         ]
-        self.assertEqual(versions, [1, 2, 3, 4, 5])
+        self.assertEqual(versions, [1, 2, 3, 4, 5, 6])
         self.assertIn("kind", columns(conn, "cases"))
+        self.assertIn("split_role", columns(conn, "cases"))
         self.assertIn("retired_at", columns(conn, "models"))
+        self.assertIn("validation_status", columns(conn, "models"))
+        self.assertIn("feature_status", columns(conn, "features"))
         self.assertIn("external_id", columns(conn, "runs"))
         self.assertIn("ground_truth_label", columns(conn, "runs"))
+        self.assertIn("evaluation_kind", columns(conn, "runs"))
+        self.assertIn("holdout_probability", columns(conn, "runs"))
 
         case = conn.execute(
             "SELECT name, label, kind FROM cases WHERE name = 'legacy_case'"
@@ -175,7 +191,7 @@ class MigrationTests(TempDbTestCase):
         conn = connect(self.db_path)
         self.connections.append(conn)
         count = conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0]
-        self.assertEqual(count, 5)
+        self.assertEqual(count, 6)
 
 
 class ModelRegistryTests(TempDbTestCase):
@@ -292,6 +308,8 @@ class ScoringImportTests(TempDbTestCase):
                     "total_events": 120,
                     "model_used": "xgboost_eventlog_model.json",
                     "features": {"ps_encoded": 1, "logon_count": 3},
+                    "leave_one_capture_out_probability": 0.91,
+                    "leave_one_capture_out_verdict": "MALICIOUS",
                 }
             },
             "host": {
@@ -360,7 +378,15 @@ class ScoringImportTests(TempDbTestCase):
         eventlog = runs["eventlog:Part1"]
         self.assertEqual(eventlog["model_id"], self.eventlog_model)
         self.assertEqual(eventlog["model_link"], "scoring_model_used")
-        self.assertEqual(eventlog["feature_version"], "eventlog_v1")
+        # The toy payload has no family counts, so it must not be labelled
+        # with the model's derived-feature schema.
+        self.assertEqual(eventlog["feature_version"], "eventlog-raw-v1")
+        self.assertEqual(eventlog["evaluation_kind"], "in_sample")
+        self.assertEqual(eventlog["score_source"], db_backfill.relative(self.scoring_path))
+        self.assertEqual(eventlog["holdout_kind"], "leave_one_capture_out")
+        self.assertAlmostEqual(eventlog["holdout_probability"], 0.91)
+        self.assertAlmostEqual(eventlog["holdout_risk"], 91.0)
+        self.assertEqual(eventlog["holdout_verdict"], "MALICIOUS")
         self.assertEqual(eventlog["ground_truth_label"], 1)
         self.assertAlmostEqual(eventlog["probability"], 0.885)
         self.assertAlmostEqual(eventlog["risk"], 88.5)
@@ -368,6 +394,19 @@ class ScoringImportTests(TempDbTestCase):
         self.assertEqual(eventlog["source_document_id"], document_id)
         self.assertIsNotNone(eventlog["feature_id"])
         self.assertEqual(eventlog["dataset_id"], self.dataset_id)
+
+        feature = self.conn.execute(
+            "SELECT schema_version, feature_status FROM features WHERE id = ?",
+            (eventlog["feature_id"],),
+        ).fetchone()
+        self.assertEqual(feature["schema_version"], "eventlog-raw-v1")
+        self.assertEqual(feature["feature_status"], "raw_counts")
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT split_role FROM cases WHERE name = 'AtomicRed/Part1'"
+            ).fetchone()[0],
+            "train",
+        )
 
         host = runs["host:Part1"]
         self.assertEqual(host["model_id"], self.host_model)
@@ -388,6 +427,12 @@ class ScoringImportTests(TempDbTestCase):
         self.assertEqual(stats["runs"], 3)
         self.assertEqual(stats["runs_with_external_id"], 3)
         self.assertEqual(stats["runs_with_ground_truth"], 3)
+        self.assertEqual(stats["runs_in_sample"], 3)
+        self.assertEqual(stats["runs_holdout"], 0)
+        self.assertEqual(stats["runs_holdout_same_machine"], 0)
+        self.assertEqual(stats["runs_holdout_independent"], 0)
+        self.assertEqual(stats["models_validated"], 1)
+        self.assertEqual(stats["models_unvalidated"], 1)
 
         stored = store.search_runs(self.conn, limit=10)
         by_external = {item["external_id"]: item for item in stored["items"]}
@@ -658,19 +703,24 @@ class TestSamplesImportTests(TempDbTestCase):
         cases = {
             row["name"]: row
             for row in conn.execute(
-                "SELECT name, label, kind FROM cases WHERE name LIKE 'Test%'"
+                "SELECT name, label, kind, split_role FROM cases "
+                "WHERE name LIKE 'Test%'"
             )
         }
         self.assertEqual(cases["Test1"]["label"], 1)
         self.assertEqual(cases["TestBenign"]["label"], 0)
         self.assertEqual(cases["Test1"]["kind"], "case")
+        self.assertEqual(
+            cases["Test1"]["split_role"], "holdout_same_machine_suspected"
+        )
 
         run = conn.execute(
             "SELECT * FROM runs WHERE external_id = 'test_samples:eventlog:Test1'"
         ).fetchone()
         self.assertEqual(run["model_id"], eventlog_model)
         self.assertEqual(run["model_link"], "test_sample_model_used")
-        self.assertEqual(run["feature_version"], "eventlog_v2")
+        self.assertEqual(run["feature_version"], "eventlog-raw-v1")
+        self.assertEqual(run["evaluation_kind"], "holdout_same_machine_suspected")
         self.assertEqual(run["verdict"], "MALICIOUS")
         self.assertEqual(run["ground_truth_label"], 1)
         self.assertAlmostEqual(run["risk"], 90.0)
@@ -716,6 +766,206 @@ class TestSamplesImportTests(TempDbTestCase):
             ).fetchone()[0],
             3,
         )
+
+
+class EvaluationProvenanceTests(TempDbTestCase):
+    """The DB must say how each score was produced and what a feature row is."""
+
+    def _record_eventlog_model(self, conn: sqlite3.Connection) -> int:
+        dataset_id = store.record_dataset(
+            conn,
+            "eventlog_training_data",
+            path="data/results/eventlog_training_data.csv.gz",
+            rows=10,
+        )
+        model_id = store.record_model(
+            conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            feature_schema_version="eventlog-derived-v2",
+            dataset_id=dataset_id,
+        )
+        db_backfill.refresh_model_registry(conn)
+        return model_id
+
+    def _eventlog_entry(self) -> dict:
+        families = {family: 10 for family in db_backfill.EVENTLOG_FAMILIES}
+        baseline = {family: 5 for family in db_backfill.EVENTLOG_FAMILIES}
+        return {
+            "label": 1,
+            "risk_score": 91.0,
+            "eventlog_probability": 0.91,
+            "verdict": "MALICIOUS",
+            "threat_level": "HIGH",
+            "total_events": 70,
+            "window_minutes": 10.0,
+            "signals": {"injection": 1},
+            "features": families,
+            "baseline_total_events": 35,
+            "baseline_minutes": 10.0,
+            "baseline_family_totals": baseline,
+            "baseline_signals": {"injection": 1},
+            "model_used": "xgboost_eventlog_model.json",
+        }
+
+    def test_eventlog_derives_exact_model_vector(self) -> None:
+        conn = self.init()
+        model_id = self._record_eventlog_model(conn)
+        path = self.tmpdir / "atomic_red_scoring.json"
+        path.write_text(
+            json.dumps({"eventlog": {"Part1": self._eventlog_entry()}}),
+            encoding="utf-8",
+        )
+
+        counts = db_backfill.ingest_scoring(conn, path)
+        self.assertEqual(counts["scoring_runs"], 1)
+
+        run = conn.execute(
+            "SELECT * FROM runs WHERE external_id = 'eventlog:Part1'"
+        ).fetchone()
+        self.assertEqual(run["model_id"], model_id)
+        self.assertEqual(run["feature_version"], "eventlog-derived-v2")
+        self.assertEqual(run["evaluation_kind"], "in_sample")
+        self.assertEqual(run["score_source"], db_backfill.relative(path))
+
+        feature = conn.execute(
+            "SELECT * FROM features WHERE id = ?", (run["feature_id"],)
+        ).fetchone()
+        self.assertEqual(feature["schema_version"], "eventlog-derived-v2")
+        self.assertEqual(feature["feature_status"], "model_vector")
+        payload = json.loads(feature["payload_json"])
+        self.assertEqual(
+            set(payload["features"]), set(db_backfill.EVENTLOG_MODEL_FEATURES)
+        )
+        self.assertEqual(payload["raw_features"], self._eventlog_entry()["features"])
+
+        self.assertEqual(db_backfill.audit_provenance(conn), [])
+
+    def test_raw_counts_are_not_labelled_as_model_vector(self) -> None:
+        conn = self.init()
+        self._record_eventlog_model(conn)
+        path = self.tmpdir / "atomic_red_scoring.json"
+        entry = self._eventlog_entry()
+        entry.pop("baseline_family_totals")
+        path.write_text(
+            json.dumps({"eventlog": {"Part1": entry}}), encoding="utf-8"
+        )
+
+        db_backfill.ingest_scoring(conn, path)
+        run = conn.execute(
+            "SELECT * FROM runs WHERE external_id = 'eventlog:Part1'"
+        ).fetchone()
+        self.assertEqual(run["feature_version"], "eventlog-raw-v1")
+        feature = conn.execute(
+            "SELECT * FROM features WHERE id = ?", (run["feature_id"],)
+        ).fetchone()
+        self.assertEqual(feature["feature_status"], "raw_counts")
+
+    def test_audit_flags_unlabelled_run_and_incomplete_vector(self) -> None:
+        conn = self.init()
+        case_id = store.upsert_case(
+            conn, "BrokenCase", label=1, source="data/results/test_samples_results.json"
+        )
+        feature_id = store.record_features(
+            conn,
+            case_id,
+            "eventlog",
+            {"features": {"auth": 1}},
+            schema_version="eventlog-derived-v2",
+            feature_status="model_vector",
+        )
+        store.record_run(
+            conn,
+            case_id,
+            "eventlog",
+            feature_id=feature_id,
+            feature_version="eventlog-derived-v2",
+        )
+
+        kinds = {issue["kind"] for issue in db_backfill.audit_provenance(conn)}
+        self.assertIn("missing_evaluation_kind", kinds)
+        self.assertIn("incomplete_model_vector", kinds)
+        self.assertIn("missing_split_role", kinds)
+
+    def test_audit_flags_holdout_host_seen_in_training(self) -> None:
+        conn = self.init()
+        (self.tmpdir / "train.csv").write_text(
+            "host,label\nMOMO,1\n", encoding="utf-8"
+        )
+        dataset_id = store.record_dataset(
+            conn, "eventlog_training_data", path="train.csv"
+        )
+        store.record_model(
+            conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            dataset_id=dataset_id,
+        )
+        db_backfill.refresh_model_registry(conn)
+        store.upsert_case(
+            conn,
+            "Test1",
+            source="data/results/test_samples_results.json",
+            split_role="holdout_same_machine_suspected",
+            metadata={"hostname": "momo"},
+        )
+
+        kinds = {
+            issue["kind"]
+            for issue in db_backfill.audit_provenance(conn, root=self.tmpdir)
+        }
+        self.assertIn("holdout_host_in_training", kinds)
+
+    def test_finalize_corrects_feature_metadata_and_versions(self) -> None:
+        conn = self.init()
+        case_id = store.upsert_case(conn, "Relabel")
+        raw_payload = {
+            "features": {family: 3 for family in db_backfill.EVENTLOG_FAMILIES}
+        }
+        raw_id = store.record_features(
+            conn,
+            case_id,
+            "eventlog",
+            raw_payload,
+            schema_version="eventlog-derived-v2",
+        )
+        derived = {name: 0.5 for name in db_backfill.EVENTLOG_MODEL_FEATURES}
+        derived_id = store.record_features(
+            conn,
+            case_id,
+            "eventlog",
+            {"features": derived},
+            schema_version="eventlog_v1",
+        )
+        raw_run = store.record_run(
+            conn,
+            case_id,
+            "eventlog",
+            feature_id=raw_id,
+            feature_version="eventlog-derived-v2",
+        )
+
+        result = db_backfill.finalize_provenance(conn)
+        self.assertGreaterEqual(result["features_normalized"], 2)
+
+        raw = conn.execute(
+            "SELECT schema_version, feature_status FROM features WHERE id = ?",
+            (raw_id,),
+        ).fetchone()
+        self.assertEqual(raw["schema_version"], "eventlog-raw-v1")
+        self.assertEqual(raw["feature_status"], "raw_counts")
+        full = conn.execute(
+            "SELECT schema_version, feature_status FROM features WHERE id = ?",
+            (derived_id,),
+        ).fetchone()
+        self.assertEqual(full["schema_version"], "eventlog-derived-v2")
+        self.assertEqual(full["feature_status"], "model_vector")
+        run = conn.execute(
+            "SELECT feature_version FROM runs WHERE id = ?", (raw_run,)
+        ).fetchone()
+        self.assertEqual(run["feature_version"], "eventlog-raw-v1")
 
 
 if __name__ == "__main__":

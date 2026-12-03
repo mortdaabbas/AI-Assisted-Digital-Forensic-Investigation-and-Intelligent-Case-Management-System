@@ -686,6 +686,10 @@ def sync_once(
                 backfill_counts[key] = backfill_counts.get(key, 0) + value
             for key, value in db_backfill.ingest_test_samples(conn).items():
                 backfill_counts[key] = backfill_counts.get(key, 0) + value
+        # The second import pass can create feature rows and change run links;
+        # normalize metadata once more so the final DB state is auditable.
+        for key, value in db_backfill.finalize_provenance(conn).items():
+            backfill_counts[key] = backfill_counts.get(key, 0) + value
     finally:
         conn.close()
 
