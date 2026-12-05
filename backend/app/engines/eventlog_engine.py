@@ -10,6 +10,7 @@ an older model artifact can be loaded.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,218 @@ import pandas as pd
 import xgboost as xgb
 
 from app.engines.memory_engine import verdict_for  # shared 80/65/55 thresholds
-from app.engines.policy import eventlog_corroboration
+from app.engines.policy import SCRIPT_BLOCK_PER_MINUTE, eventlog_corroboration
 from app.parsers.eventlog_features import derive_model_features
+from app.parsers.eventlog_taxonomy import FAMILIES, SIGNALS
+
+# Strong indicators are concrete artefacts: a lone one is enough to corroborate.
+STRONG_INDICATORS = ("injection", "log_clear", "defender")
+# Weak indicators occur during routine administration, so they only add context.
+WEAK_INDICATORS = (
+    "process_access",
+    "service_install",
+    "task_register",
+    "defender_config",
+    "wmi",
+)
+# A family whose share moved by this much against the host's own baseline is
+# reported as a composition change, not as proof of an attack.
+FAMILY_DELTA_THRESHOLD = 0.15
+# A log-rate spike this large (natural-log ratio) is shown as an activity flag.
+RATE_SPIKE_LOG_RATIO = 0.69  # ~2x baseline
+INDICATOR_LABELS = {
+    "injection": "Sysmon process injection (8/10/25)",
+    "process_access": "Sysmon process access (10)",
+    "script_block": "PowerShell script block logging (4103/4104)",
+    "service_install": "service installation (4697/7045/7040)",
+    "task_register": "scheduled task registration (4698/4702)",
+    "defender": "Defender detection (1116-1119)",
+    "defender_config": "Defender configuration change (5001/5007/5010)",
+    "wmi": "WMI activity",
+    "log_clear": "audit log cleared (1102/104)",
+}
+
+
+def _count(payload: dict[str, Any], name: str) -> float:
+    nested = payload.get("signals")
+    source = nested if isinstance(nested, dict) else payload
+    try:
+        return float(source.get(name, 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _rate(count: float, minutes: float) -> float:
+    return count / minutes if minutes > 0 else 0.0
+
+
+def flag_analysis(features: dict[str, Any]) -> dict[str, Any]:
+    """Explain which indicators made this window look malicious.
+
+    The model returns one probability; this block exposes the individual
+    evidence behind it: each high-signal event, its rate, how it compares with
+    the host's own preceding window, and the family-composition shifts. It is
+    the event-log counterpart of the memory engine's ``evidence_contributions``
+    so an analyst can see *why* a capture was flagged instead of trusting an
+    opaque score.
+    """
+    derived = derive_model_features(features)
+    try:
+        minutes = float(features.get("window_minutes", 0) or 0)
+    except (TypeError, ValueError):
+        minutes = 0.0
+    try:
+        baseline_minutes = float(features.get("baseline_minutes", 0) or 0)
+    except (TypeError, ValueError):
+        baseline_minutes = 0.0
+    total = float(features.get("total_events", 0) or 0)
+    baseline_total = float(features.get("baseline_total_events", 0) or 0)
+
+    indicators: dict[str, dict[str, Any]] = {}
+    strong_flags: list[dict[str, Any]] = []
+    weak_flags: list[dict[str, Any]] = []
+
+    for signal in SIGNALS:
+        count = _count(features, signal)
+        baseline_count = 0.0
+        nested = features.get("baseline_signals")
+        if isinstance(nested, dict):
+            try:
+                baseline_count = float(nested.get(signal, 0) or 0)
+            except (TypeError, ValueError):
+                baseline_count = 0.0
+        else:
+            try:
+                baseline_count = float(features.get(f"baseline_{signal}", 0) or 0)
+            except (TypeError, ValueError):
+                baseline_count = 0.0
+
+        rate = _rate(count, minutes)
+        baseline_rate = _rate(baseline_count, baseline_minutes or minutes)
+        entry = {
+            "label": INDICATOR_LABELS.get(signal, signal),
+            "count": int(count),
+            "per_minute": round(rate, 3),
+            "baseline_count": int(baseline_count),
+            "baseline_per_minute": round(baseline_rate, 3),
+            "new_vs_baseline": count > 0 and baseline_count == 0,
+            "flagged": False,
+            "severity": None,
+        }
+
+        if signal in STRONG_INDICATORS and count > 0:
+            entry.update(flagged=True, severity="strong")
+            strong_flags.append({**entry, "reason": f"{entry['label']} present ({int(count)} event(s))"})
+        elif signal == "script_block" and rate >= SCRIPT_BLOCK_PER_MINUTE:
+            entry.update(flagged=True, severity="strong")
+            strong_flags.append({
+                **entry,
+                "reason": (
+                    f"{int(count)} PowerShell script blocks in {minutes:.1f} min "
+                    f"({rate:.1f}/min, threshold {SCRIPT_BLOCK_PER_MINUTE:.1f}/min)"
+                ),
+            })
+        elif signal in WEAK_INDICATORS and count > 0:
+            entry.update(flagged=True, severity="weak")
+            weak_flags.append({**entry, "reason": f"{entry['label']} present ({int(count)} event(s))"})
+        indicators[signal] = entry
+
+    # Activity spike relative to the host's own preceding window.
+    activity: dict[str, Any] = {
+        "total_events": int(total),
+        "per_minute": round(_rate(total, minutes), 3),
+        "baseline_total_events": int(baseline_total),
+        "baseline_per_minute": round(_rate(baseline_total, baseline_minutes or minutes), 3),
+        "baseline_available": bool(derived.get("baseline_available")),
+        "rate_ratio": None,
+        "flagged": False,
+    }
+    if derived.get("baseline_available"):
+        activity["rate_ratio"] = round(
+            math.exp(float(derived["rate_log_ratio"])), 2
+        )
+        if float(derived.get("rate_log_ratio", 0.0)) >= RATE_SPIKE_LOG_RATIO:
+            activity["flagged"] = True
+            strong_flags.append({
+                "label": "event-rate spike",
+                "reason": (
+                    f"event rate {activity['rate_ratio']:.1f}x the host's "
+                    "preceding window"
+                ),
+                "severity": "strong",
+                "count": int(total),
+                "baseline_count": int(baseline_total),
+                "per_minute": activity["per_minute"],
+                "baseline_per_minute": activity["baseline_per_minute"],
+            })
+
+    # Family-composition shifts against the same baseline.
+    family_shifts = []
+    for family in FAMILIES:
+        share = 0.0
+        baseline_share = 0.0
+        nested = features.get("family_totals")
+        source = nested if isinstance(nested, dict) else features
+        try:
+            share = float(source.get(family, 0) or 0) / (total or 1.0)
+        except (TypeError, ValueError):
+            share = 0.0
+        nested_base = features.get("baseline_family_totals")
+        if isinstance(nested_base, dict):
+            try:
+                baseline_share = float(nested_base.get(family, 0) or 0) / (
+                    baseline_total or 1.0
+                )
+            except (TypeError, ValueError):
+                baseline_share = 0.0
+        else:
+            try:
+                baseline_share = float(features.get(f"baseline_{family}", 0) or 0) / (
+                    baseline_total or 1.0
+                )
+            except (TypeError, ValueError):
+                baseline_share = 0.0
+        delta = share - baseline_share
+        if abs(delta) >= FAMILY_DELTA_THRESHOLD and total >= 20:
+            family_shifts.append({
+                "family": family,
+                "share": round(share, 3),
+                "baseline_share": round(baseline_share, 3),
+                "delta": round(delta, 3),
+                "reason": (
+                    f"{family} share {share:.0%} vs {baseline_share:.0%} in the "
+                    f"host's preceding window"
+                ),
+            })
+
+    flagged = bool(strong_flags or weak_flags)
+    if strong_flags:
+        summary = "Concrete indicators: " + "; ".join(
+            flag["reason"] for flag in strong_flags
+        )
+    elif weak_flags:
+        summary = (
+            "Only routine/contextual indicators: "
+            + "; ".join(flag["reason"] for flag in weak_flags)
+            + " (no concrete artefact)"
+        )
+    else:
+        summary = "No high-signal indicator fired in this window."
+
+    return {
+        "flagged": flagged,
+        "strong_flags": strong_flags,
+        "weak_flags": weak_flags,
+        "summary": summary,
+        "indicators": indicators,
+        "activity": activity,
+        "family_shifts": family_shifts,
+        "thresholds": {
+            "script_blocks_per_minute": SCRIPT_BLOCK_PER_MINUTE,
+            "family_share_delta": FAMILY_DELTA_THRESHOLD,
+            "rate_spike_log_ratio": RATE_SPIKE_LOG_RATIO,
+        },
+    }
 
 
 class EventLogAnomalyEngine:
@@ -118,6 +329,7 @@ class EventLogAnomalyEngine:
             "corroborated": corroborated,
             "corroboration_reasons": reasons,
             "policy_adjustment": policy_note,
+            "flag_analysis": flag_analysis(features),
             "model_used": self.model_path.name,
             "features_scored": len(self.features),
             "feature_mode": self.feature_mode,

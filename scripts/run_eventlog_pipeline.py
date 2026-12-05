@@ -68,6 +68,7 @@ def run_eventlog_pipeline(case: str) -> dict:
         "baseline_signals": payload.get("baseline_signals", {}),
         "corroborated": result.get("corroborated"),
         "corroboration_reasons": result.get("corroboration_reasons", []),
+        "flag_analysis": result.get("flag_analysis"),
         "raw_verdict": result.get("raw_verdict"),
         "policy_adjustment": result.get("policy_adjustment"),
         "decision_thresholds": result.get("decision_thresholds", {}),
@@ -89,6 +90,15 @@ def run_eventlog_pipeline(case: str) -> dict:
     print(f"Model: {result['model_used']} | Features scored: {result['features_scored']}")
     print("-" * 80)
     print(f"Verdict: {verdict} ({level}) | Risk score: {result['risk_score']}")
+    print("-" * 80)
+    flags = result.get("flag_analysis") or {}
+    print(f"Why flagged: {flags.get('summary', 'n/a')}")
+    for flag in flags.get("strong_flags", []):
+        print(f"  [STRONG] {flag['reason']}")
+    for flag in flags.get("weak_flags", []):
+        print(f"  [weak]   {flag['reason']}")
+    for shift in flags.get("family_shifts", []):
+        print(f"  [shift]  {shift['reason']}")
     print("-" * 80)
     for family, detail in category_detail.items():
         marker = "  * " if detail["count"] > 0 else "    "

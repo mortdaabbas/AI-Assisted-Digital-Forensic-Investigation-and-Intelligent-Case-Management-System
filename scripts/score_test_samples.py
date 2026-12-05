@@ -202,6 +202,7 @@ def score_eventlog(case: str) -> dict:
         "raw_verdict": result.get("raw_verdict"),
         "corroborated": result.get("corroborated"),
         "corroboration_reasons": result.get("corroboration_reasons", []),
+        "flag_analysis": result.get("flag_analysis"),
         "policy_adjustment": result.get("policy_adjustment"),
         "model_used": result.get("model_used"),
     }
@@ -481,22 +482,31 @@ def main() -> None:
             "capture's start_utc/end_utc window, with an equal-length pre-window "
             "baseline. A 1%-FPR calibration threshold is computed and stored in the "
             "model artifact but is not used to gate verdicts: on this dataset it "
-            "collapses recall (see known_limitations)."
+            "collapses recall (see known_limitations). Each Event Log result also "
+            "carries a flag_analysis block listing the concrete indicators (or the "
+            "absence of them) behind the score, so the verdict is inspectable rather "
+            "than a single opaque probability."
         ),
         "known_limitations": [
             "The Event Log probability is not separable at the case level. Grouped "
-            "5-fold CV by host gives ROC AUC 0.8197 and PR AUC 0.9090, but the benign "
-            "out-of-fold distribution reaches p99 = 0.9959 (p95 = 0.9844). A 1%-FPR "
-            "threshold (99.59) therefore has recall 0.2341, while the F1-optimal "
-            "threshold (32.5) has a high false-positive rate. The deployed gate stays "
-            "at 80/65/55 and precision comes from the corroboration policy, not from "
-            "the probability itself.",
+            "5-fold CV by host gives ROC AUC 0.9386 and PR AUC 0.7897, but the benign "
+            "out-of-fold distribution reaches p99 = 0.8494 (p95 = 0.4410). A 1%-FPR "
+            "threshold (84.94) has recall 0.3829, while the F1-optimal threshold has a "
+            "high false-positive rate. The deployed gate stays at 80/65/55 and "
+            "precision comes from the corroboration policy, not from the probability "
+            "itself.",
             "Atomic leave-one-capture-out scoring still gives the two benign captures "
-            "0.9527 and 0.9922, so the model has not learned a general benign pattern. "
+            "0.9278 and 0.6468, so the model has not learned a general benign pattern. "
             "TestBenign is consequently downgraded to SUSPICIOUS/HIGH rather than "
-            "CRITICAL: its aggregate score is high but it has no concrete artefact "
-            "(2 PowerShell script blocks in 33.7 minutes = 0.06/min). Resolving this "
-            "needs 10-20 benign captures from the same host and domain.",
+            "CRITICAL: its aggregate score is high (0.9240) but the flag analysis "
+            "finds no concrete artefact, only one routine service install. Resolving "
+            "this needs 10-20 benign captures from the same host and domain.",
+            "A host-relative feature set (eventlog_features_v3: shares, share deltas, "
+            "baseline log-ratios, new-signal flags, entropy) was evaluated as a way "
+            "to remove the volume shortcut. It did not fix TestBenign (0.9922) and "
+            "lost Windows-APT leave-one-source-out AUC, so it is not deployed. The "
+            "engine now reports a flag_analysis block that names the indicators "
+            "behind each score instead of hiding them behind one probability.",
             "The two benign Atomic captures have no pre-window EVTX history "
             "(baseline_total_events = 0), so their baseline deltas and rate ratio are "
             "zero. This is recorded explicitly, not imputed.",

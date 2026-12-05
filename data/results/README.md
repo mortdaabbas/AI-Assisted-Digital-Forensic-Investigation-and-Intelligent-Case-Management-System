@@ -79,7 +79,21 @@ engines. It records the capture window, per-engine probabilities/verdicts,
 Event Log family and signal counts, Host features, the top memory process
 anomalies, a `case_assessment` from the corroboration policy, `known_limitations`
 and a `model_audit` block with the SHA-256 of every deployed artifact, including
-both Memory model pairs. The DB importer tags these captures as
+both Memory model pairs. Each Event Log result also carries a `flag_analysis`
+block — the event-log counterpart of the memory engine's
+`evidence_contributions` — that names the indicators behind the score:
+
+- `strong_flags`: concrete artefacts (Sysmon injection, audit-log clear,
+  Defender detection, dense PowerShell script blocks, an event-rate spike),
+- `weak_flags`: routine indicators that add context but cannot corroborate on
+  their own (service install, task registration, WMI, Defender configuration),
+- per-indicator counts/rates and the host's preceding-window values,
+- `family_shifts`: family-composition changes against the host's own baseline.
+
+This is why TestBenign reads SUSPICIOUS/HIGH but is still an FP: its
+`flag_analysis` contains only one routine service install and no strong flag, so
+an analyst can see the model was fooled by aggregate shape rather than evidence.
+The DB importer tags these captures as
 `holdout_same_machine_suspected`: they are external to the repository, but they
 are not an independent benchmark.
 
