@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-11-26T15:23:12Z",
+  "generated_at_utc": "2026-12-05T09:39:16Z",
   "generator": "scripts/export_training_datasets.py",
   "raw_source_root": "E:\\AI-dataset",
   "output_directory": "E:\\AI-test\\data\\results",
@@ -473,13 +473,13 @@
     {
       "dataset": "eventlog_training_data",
       "filename": "eventlog_training_data.csv.gz",
-      "size_bytes": 7166,
+      "size_bytes": 51370,
       "source_path": "E:\\AI-test\\backend\\app\\models\\eventlog_training_data.csv",
-      "export_timestamp_utc": "2026-11-26T15:23:12Z",
-      "row_count": 496,
+      "export_timestamp_utc": "2026-12-05T09:39:16Z",
+      "row_count": 2822,
       "label_counts": {
-        "0": 150,
-        "1": 346
+        "0": 2365,
+        "1": 457
       },
       "columns": [
         "host",
@@ -568,16 +568,16 @@
           "source": 0
         }
       },
-      "sha256": "00683d45454a768ffa846147e755ae3037df59a5da8c30e3311495a674139bd6",
+      "sha256": "3e4fd36f178e443660078bc9943053dcaab84e31bfbd062c2b31ea3d6f27222c",
       "label_normalization": "labels are already 0/1; nothing was remapped",
-      "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, high-signal event counts and an equal-length preceding-window baseline, plus the 8 Atomic Red Team captures. Labels: 1 = window/capture has a MITRE-tagged event, 0 = no tag. Stored as raw family/signal/baseline counts plus window_minutes; the trainer derives the 26 derived-v2 features (shares, rates, deltas) through app/parsers/eventlog_features.py."
+      "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, high-signal event counts and an equal-length preceding-window baseline, plus the 8 Atomic Red Team captures and 2,326 AInception SL300 windows from variants 7 and 10 (5 benign days + 1 attack day per variant, winlogbeat ECS JSON). Labels: 1 = window/capture has a MITRE-tagged or dataset-labelled malicious event, 0 = no tag. Stored as raw family/signal/baseline counts plus window_minutes; the trainer derives the 26 derived-v2 features (shares, rates, deltas) through app/parsers/eventlog_features.py."
     },
     {
       "dataset": "host_training_data",
       "filename": "host_training_data.csv.gz",
       "size_bytes": 766,
       "source_path": "E:\\AI-test\\backend\\app\\models\\host_training_data.csv",
-      "export_timestamp_utc": "2026-11-26T15:23:12Z",
+      "export_timestamp_utc": "2026-12-05T09:39:16Z",
       "row_count": 15,
       "label_counts": {
         "0": 3,

@@ -128,7 +128,11 @@ DATASET_REGISTRY: list[dict] = [
         "engine": "eventlog",
         "path": "backend/app/models/eventlog_training_data.csv",
         "kind": "csv",
-        "origin": "windows-apt-2025/Windows-APT 2025 A Dataset for APT-Inspired Attack/combined.csv",
+        "origin": (
+            "windows-apt-2025/Windows-APT 2025 A Dataset for APT-Inspired "
+            "Attack/combined.csv + atomic-red-team + AInception SL300 "
+            "variants 7 and 10 (SL300_variant_7.zip, SL300_variant_10.zip)"
+        ),
     },
     {
         "name": "host_training_data",

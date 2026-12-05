@@ -1,6 +1,6 @@
-"""Build the Windows Event Log training table from Windows-APT 2025 + Atomic Red.
+"""Build the Windows Event Log training table from Windows-APT 2025 + Atomic Red + AInception.
 
-Two sources are merged into one table with the same 7-family contract that the
+Three sources are merged into one table with the same 7-family contract that the
 inference pipeline uses (``backend/app/parsers/eventlog_parser.py``):
 
 1. Windows-APT 2025 ``combined.csv`` - aggregated per host per time window.
@@ -9,6 +9,8 @@ inference pipeline uses (``backend/app/parsers/eventlog_parser.py``):
    dataset's MITRE technique/tactic tags.
 2. Atomic Red Team captures - one row per capture (``eventlog_atomic_data.csv``
    produced by ``build_atomic_red_dataset.py``).
+3. AInception SL300 rows - pre-built by ``build_ainception_eventlog_data.py``
+   from variant 7 and variant 10 ``.ecslogs`` (``eventlog_ainception_data.csv``).
 
 The rows store raw family counts plus ``total_events``; ``train_eventlog_xgb.py``
 converts them to proportions (the model's ``feature_mode``).
@@ -40,6 +42,9 @@ from app.parsers.eventlog_parser import (  # noqa: E402
 
 OUTPUT_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_training_data.csv"
 ATOMIC_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_atomic_data.csv"
+AINCEPTION_CSV = (
+    PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_ainception_data.csv"
+)
 
 INPUT_CANDIDATES = [
     PROJECT_ROOT / "dataset" / "windows-apt-2025" / "Windows-APT 2025 A Dataset for APT-Inspired Attack.zip",
@@ -263,12 +268,57 @@ def load_atomic_rows(path: Path) -> list[dict]:
     return rows
 
 
-def process(input_path: Path, kind: str, output_csv: Path, hours: int, atomic_csv: Path) -> None:
+def load_ainception_rows(path: Path) -> list[dict]:
+    """Load the pre-built AInception rows, preserving their source tag."""
+    if not path.exists():
+        return []
+    rows = []
+    with open(path, "r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            try:
+                label = int(row["label"])
+            except (KeyError, ValueError):
+                continue
+            source = (row.get("source") or "").strip()
+            if not source.startswith("ainception"):
+                continue
+            rows.append({
+                "host": row.get("host", "ainception"),
+                "window_start": row.get("window_start", ""),
+                "window_minutes": row.get("window_minutes", ""),
+                **{fam: _int(row, fam) for fam in FAMILIES},
+                "label": label,
+                "total_events": _int(row, "total_events"),
+                **{signal: _int(row, signal) for signal in SIGNALS},
+                "baseline_total_events": _int(row, "baseline_total_events"),
+                "baseline_minutes": row.get("baseline_minutes", ""),
+                **{
+                    f"baseline_{fam}": _int(row, f"baseline_{fam}")
+                    for fam in FAMILIES
+                },
+                **{
+                    f"baseline_{signal}": _int(row, f"baseline_{signal}")
+                    for signal in SIGNALS
+                },
+                "source": source,
+            })
+    return rows
+
+
+def process(
+    input_path: Path,
+    kind: str,
+    output_csv: Path,
+    hours: int,
+    atomic_csv: Path,
+    ainception_csv: Path | None = None,
+) -> None:
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     apt_rows, stats = build_apt_rows(input_path, kind, hours)
     atomic_rows = load_atomic_rows(atomic_csv)
+    ainception_rows = load_ainception_rows(ainception_csv) if ainception_csv else []
 
-    all_rows = apt_rows + atomic_rows
+    all_rows = apt_rows + atomic_rows + ainception_rows
     with open(output_csv, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=OUTPUT_FIELDS)
         writer.writeheader()
@@ -283,6 +333,7 @@ def process(input_path: Path, kind: str, output_csv: Path, hours: int, atomic_cs
     print(f"Window size        : {hours} h")
     print(f"APT windows        : {len(apt_rows):,}")
     print(f"Atomic captures    : {len(atomic_rows):,}")
+    print(f"AInception rows    : {len(ainception_rows):,}")
     print(f"Total rows         : {len(all_rows):,} (label=1: {malicious:,}, label=0: {benign:,})")
     print(f"Output             : {output_csv}")
 
@@ -292,11 +343,19 @@ def main() -> None:
     parser.add_argument("--input", help="combined.csv or the dataset ZIP")
     parser.add_argument("--output", default=str(OUTPUT_CSV))
     parser.add_argument("--atomic-csv", default=str(ATOMIC_CSV))
+    parser.add_argument("--ainception-csv", default=str(AINCEPTION_CSV))
     parser.add_argument("--hours", type=int, default=WINDOW_HOURS)
     args = parser.parse_args()
 
     path, kind = find_input(args.input)
-    process(path, kind, Path(args.output), args.hours, Path(args.atomic_csv))
+    process(
+        path,
+        kind,
+        Path(args.output),
+        args.hours,
+        Path(args.atomic_csv),
+        Path(args.ainception_csv),
+    )
 
 
 if __name__ == "__main__":

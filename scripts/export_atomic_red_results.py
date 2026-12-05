@@ -32,10 +32,13 @@ EXPORTS = [
             "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with "
             "channel-aware event-ID family counts, high-signal event counts and an "
             "equal-length preceding-window baseline, plus the 8 Atomic Red Team "
-            "captures. Labels: 1 = window/capture has a MITRE-tagged event, "
-            "0 = no tag. Stored as raw family/signal/baseline counts plus "
-            "window_minutes; the trainer derives the 26 derived-v2 features "
-            "(shares, rates, deltas) through app/parsers/eventlog_features.py."
+            "captures and 2,326 AInception SL300 windows from variants 7 and 10 "
+            "(5 benign days + 1 attack day per variant, winlogbeat ECS JSON). "
+            "Labels: 1 = window/capture has a MITRE-tagged or dataset-labelled "
+            "malicious event, 0 = no tag. Stored as raw family/signal/baseline "
+            "counts plus window_minutes; the trainer derives the 26 derived-v2 "
+            "features (shares, rates, deltas) through "
+            "app/parsers/eventlog_features.py."
         ),
     },
     {

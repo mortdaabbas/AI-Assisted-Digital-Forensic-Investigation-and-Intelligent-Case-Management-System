@@ -19,7 +19,19 @@ stored except small JSON documents).
 | `test_samples_results.json` | — | Event Log / Host / Memory scores for an external capture folder |
 
 The Event Log table stores raw family counts, high-signal event counts and an
-equal-length pre-window baseline. `train_eventlog_xgb.py` derives the 26 model
+equal-length pre-window baseline. It is built from three sources:
+
+- Windows-APT 2025 (4-hour host windows, MITRE-tagged labels);
+- the 8 Atomic Red Team captures;
+- **AInception SL300 variants 7 and 10** (2,326 additional 4-hour windows from
+  27 Windows hosts each, 5 benign days plus 1 attack day per variant). The
+  SL300 archives ship winlogbeat ECS JSON (`.ecslogs`), not raw `.evtx`, so
+  `scripts/build_ainception_eventlog_data.py` streams the labelled members and
+  counts the same families/signals through `eventlog_parser`; nothing is
+  extracted to disk. Records are keyed by the archive host file, and damaged
+  records are resynchronised rather than silently dropped.
+
+`train_eventlog_xgb.py` derives the 26 model
 features (`feature_mode: "derived-v2"`) through
 `backend/app/parsers/eventlog_features.py`, which inference also uses, so
 training and scoring cannot drift. The features are the 7 family shares, log
@@ -41,6 +53,13 @@ verdict gate remains 80/65/55. On this dataset the 1%-FPR threshold sits above
 almost all malicious scores, so it is diagnostic only; case precision comes from
 the corroboration policy in `backend/app/engines/policy.py`, which downgrades an
 uncorroborated aggregate score from MALICIOUS/CRITICAL to SUSPICIOUS/HIGH.
+
+Grouped CV mixes sources across folds, so it is not a cross-dataset estimate.
+A leave-one-source-out check is much weaker (ROC AUC about 0.61 for SL300 v10,
+0.63 for v7 and 0.76 for Windows-APT 2025): the model still learns
+source-specific benign behaviour. Treat the AInception rows as additional
+benign/malicious diversity, not as proof that the model transfers to a new
+environment.
 
 The Host table uses the original 7 features plus the 8 extras from
 `mitre_att_ck_host_event_log_reference.txt` Section 3 Part B. Part 5 is absent
@@ -64,6 +83,27 @@ both Memory model pairs. The DB importer tags these captures as
 `holdout_same_machine_suspected`: they are external to the repository, but they
 are not an independent benchmark.
 
+## AInception ingestion
+
+The two SL300 archives are large (9.7 GB and 15.1 GB), but most of that is
+Suricata NetFlow. Only the winlogbeat `.ecslogs` members are read, and they are
+streamed from the ZIP, so no raw dataset copy enters the repo:
+
+```
+python scripts\build_ainception_eventlog_data.py ^
+  --zip "E:\AI-dataset\SL300_variant_7.zip" ^
+  --zip "E:\AI-dataset\SL300_variant_10.zip"
+
+python scripts\process_eventlog_dataset.py
+python scripts\train_eventlog_xgb.py
+```
+
+Variant 7 and 10 use different benign profiles (C and D) and different attack
+days; hosts are prefixed with `ainception-sl300-v7/` or `v10/` so the grouped
+split cannot mix them. Windows are 4 hours, matching the existing contract. A
+window is labelled malicious only if at least one event inside it carries the
+dataset's `malicious = 1` tag.
+
 ## Evaluation labels
 
 `atomic_red_scoring.json` scores are **in-sample**: the same captures were used
@@ -73,9 +113,10 @@ as the holdout number. Neither number is a substitute for a different-machine
 test.
 
 `test_samples_results.json` covers five windows from one host environment. The
-Event Log training set contains windows from that same environment, so the
-report cannot support an independent-holdout claim. A future independent set
-must come from a different machine or campaign and be recorded with
+Windows-APT 2025 rows come from that same environment, so the report still
+cannot support a fully independent-holdout claim even though the AInception rows
+add a second, unrelated source. A future independent set must come from a
+different machine or campaign and be recorded with
 `split_role='holdout_independent'`.
 
 Model validation status is also explicit: Event Log is `validated_oof` only,

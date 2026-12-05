@@ -26,8 +26,8 @@
         "lateral": 7,
         "antiforensics": 25
       },
-      "eventlog_probability": 0.997,
-      "risk_score": 99.7,
+      "eventlog_probability": 0.8623,
+      "risk_score": 86.23,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
       "raw_verdict": "MALICIOUS",
@@ -46,18 +46,18 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9953,
-      "leave_one_capture_out_verdict": "MALICIOUS"
+      "leave_one_capture_out_probability": 0.5687,
+      "leave_one_capture_out_verdict": "SUSPICIOUS"
     },
     "Part2": {
       "label": 1,
@@ -85,8 +85,8 @@
         "lateral": 3,
         "antiforensics": 10
       },
-      "eventlog_probability": 0.9797,
-      "risk_score": 97.97,
+      "eventlog_probability": 0.9952,
+      "risk_score": 99.52,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
       "raw_verdict": "MALICIOUS",
@@ -105,17 +105,17 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9754,
+      "leave_one_capture_out_probability": 0.9897,
       "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part3": {
@@ -144,8 +144,8 @@
         "lateral": 4,
         "antiforensics": 31
       },
-      "eventlog_probability": 0.991,
-      "risk_score": 99.1,
+      "eventlog_probability": 0.974,
+      "risk_score": 97.4,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
       "raw_verdict": "MALICIOUS",
@@ -164,17 +164,17 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9902,
+      "leave_one_capture_out_probability": 0.9589,
       "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part4": {
@@ -203,8 +203,8 @@
         "lateral": 5,
         "antiforensics": 8
       },
-      "eventlog_probability": 0.9921,
-      "risk_score": 99.21,
+      "eventlog_probability": 0.9698,
+      "risk_score": 96.98,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
       "raw_verdict": "MALICIOUS",
@@ -223,17 +223,17 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9914,
+      "leave_one_capture_out_probability": 0.933,
       "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Part5": {
@@ -262,8 +262,8 @@
         "lateral": 79,
         "antiforensics": 22
       },
-      "eventlog_probability": 0.9959,
-      "risk_score": 99.59,
+      "eventlog_probability": 0.8422,
+      "risk_score": 84.22,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
       "raw_verdict": "MALICIOUS",
@@ -282,18 +282,18 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9948,
-      "leave_one_capture_out_verdict": "MALICIOUS"
+      "leave_one_capture_out_probability": 0.6908,
+      "leave_one_capture_out_verdict": "SUSPICIOUS"
     },
     "Part6": {
       "label": 1,
@@ -321,8 +321,8 @@
         "lateral": 0,
         "antiforensics": 5
       },
-      "eventlog_probability": 0.9684,
-      "risk_score": 96.84,
+      "eventlog_probability": 0.9983,
+      "risk_score": 99.83,
       "verdict": "MALICIOUS",
       "threat_level": "CRITICAL",
       "raw_verdict": "MALICIOUS",
@@ -341,17 +341,17 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9376,
+      "leave_one_capture_out_probability": 0.9987,
       "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Benign_1_Busy": {
@@ -380,8 +380,8 @@
         "lateral": 252,
         "antiforensics": 7212
       },
-      "eventlog_probability": 0.2692,
-      "risk_score": 26.92,
+      "eventlog_probability": 0.3125,
+      "risk_score": 31.25,
       "verdict": "BENIGN",
       "threat_level": "LOW",
       "raw_verdict": "BENIGN",
@@ -400,17 +400,17 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9527,
+      "leave_one_capture_out_probability": 0.9278,
       "leave_one_capture_out_verdict": "MALICIOUS"
     },
     "Benign_2_Clean": {
@@ -439,8 +439,8 @@
         "lateral": 92,
         "antiforensics": 71
       },
-      "eventlog_probability": 0.4265,
-      "risk_score": 42.65,
+      "eventlog_probability": 0.2256,
+      "risk_score": 22.56,
       "verdict": "BENIGN",
       "threat_level": "LOW",
       "raw_verdict": "BENIGN",
@@ -460,18 +460,18 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 98.44,
-          "benign_p99_pct": 99.59,
-          "threshold_at_1pct_fpr_pct": 99.59,
-          "recall_at_1pct_fpr": 0.2341,
-          "fpr_at_80_pct": 17.33,
-          "f1_optimal_threshold_pct": 32.5,
-          "f1_at_optimal": 0.8511,
+          "benign_p95_pct": 44.1,
+          "benign_p99_pct": 84.94,
+          "threshold_at_1pct_fpr_pct": 84.94,
+          "recall_at_1pct_fpr": 0.3829,
+          "fpr_at_80_pct": 1.4,
+          "f1_optimal_threshold_pct": 22.5,
+          "f1_at_optimal": 0.7137,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
-      "leave_one_capture_out_probability": 0.9922,
-      "leave_one_capture_out_verdict": "MALICIOUS"
+      "leave_one_capture_out_probability": 0.6468,
+      "leave_one_capture_out_verdict": "SUSPICIOUS"
     }
   },
   "host": {
