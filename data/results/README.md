@@ -196,6 +196,22 @@ benign hosts are below its useful range and synthetic rows only interpolate
 existing machines. It is therefore **not deployed** (the default training path
 is unchanged); the flag records `SMOTE was not used` in the manifest.
 
+### Event Log SMOTE experiment
+
+`scripts/experiment_eventlog_smote.py` applies the same helper to the Event Log
+table, where the minority is **malicious** (457 of 2,822), with SMOTE confined
+to the training side of each grouped-CV / leave-one-source-out split:
+
+| | Grouped CV ROC | PR AUC | Recall@80 | FPR@80 | TestBenign | v10 LOSO | APT LOSO |
+|---|---|---|---|---|---|---|---|
+| baseline | 0.9386 | 0.7897 | 43.3% | 1.40% | 0.9240 | 0.607 | 0.761 |
+| SMOTE | 0.9342 | 0.7939 | 46.6% | 1.56% | 0.9203 | 0.600 | 0.695 |
+
+SMOTE buys a little recall (43.3% -> 46.6%) at a slightly worse false-positive
+rate and weaker Windows-APT transfer (0.761 -> 0.695). TestBenign moves only
+0.9240 -> 0.9203 and stays SUSPICIOUS/HIGH. It is not deployed; the deployed
+Event Log model and the 80/65/55 gate are unchanged.
+
 ## One-command engine testing
 
 `scripts\run_engine_tests.py` runs the preparation scripts each engine needs,
