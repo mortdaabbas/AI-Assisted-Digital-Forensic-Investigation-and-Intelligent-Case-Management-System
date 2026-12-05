@@ -138,6 +138,28 @@ Host is `unvalidated`, Memory is `failed_test`, and Cmdline/Host-Web are
 `unvalidated`. See `docs/DB_PROVENANCE.md` for the audit rules and the
 `db_backfill.py --audit` command.
 
+## Host-relative feature experiment
+
+`backend/app/parsers/eventlog_features_v3.py` and
+`scripts/experiment_eventlog_v3.py` test whether expressing a window relative to
+the host's own preceding window removes the volume shortcut in derived-v2. The
+v3 vector drops absolute rates and adds per-family/per-signal share deltas,
+baseline log-ratios, "new signal" flags, entropy and L1 composition distance.
+
+Result (2,822 rows, same protocol):
+
+| Feature set | Grouped CV ROC | Benign p99 | FPR@80 | TestBenign | v10 LOSO | v7 LOSO | APT LOSO |
+|---|---|---|---|---|---|---|---|
+| derived-v2 (deployed) | 0.9386 | 0.8494 | 1.40% | 0.9240 | 0.607 | 0.635 | 0.761 |
+| v2 without absolute rates | 0.9195 | 0.6359 | 0.47% | 0.9818 | 0.608 | 0.600 | 0.584 |
+| derived-v3 | 0.9372 | 0.6504 | 0.34% | 0.9922 | 0.674 | 0.697 | 0.443 |
+
+The benign tail improves, but TestBenign gets **worse** and Windows-APT transfer
+collapses, so v3 is **not deployed**. This confirms the earlier caveat: the
+remaining TestBenign false positive is a data problem, not only a feature
+problem. The deployed v2 model is kept, and the new `flag_analysis` block makes
+the false positive inspectable (routine service install, no strong artefact).
+
 Gzip is optional: `.json`, `.jsonl`, `.jsonl.gz`, `.csv`, `.csv.gz` are all
 supported. Raw images and archives are not imported.
 
