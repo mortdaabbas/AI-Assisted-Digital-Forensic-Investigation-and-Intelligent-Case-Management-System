@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-05T09:58:46+00:00",
+  "generated_at_utc": "2026-12-05T10:07:51+00:00",
   "source_root": "E:\\test_sampiles",
   "models_dir": "E:\\AI-test\\backend\\app\\models",
   "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas), the Host model (15 aggregate features) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline. A 1%-FPR calibration threshold is computed and stored in the model artifact but is not used to gate verdicts: on this dataset it collapses recall (see known_limitations). Each Event Log result also carries a flag_analysis block listing the concrete indicators (or the absence of them) behind the score, so the verdict is inspectable rather than a single opaque probability.",
@@ -485,7 +485,220 @@
         "risk_score": 99.51,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
-        "model_used": "xgboost_host_model.json (15 features)"
+        "corroborated": false,
+        "corroboration_reasons": [],
+        "flag_analysis": {
+          "flagged": true,
+          "strong_flags": [],
+          "weak_flags": [
+            {
+              "feature": "lolbin_prefetch_count",
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "reason": "LOLBin prefetch artifacts = 9 (training median 8, above training p99)",
+              "severity": "weak"
+            },
+            {
+              "feature": "powershell_evtx_size_mb",
+              "label": "PowerShell operational log size",
+              "value": 53.07,
+              "training_median": 10.07,
+              "reason": "PowerShell operational log size = 53.07 (training median 10.07, above training p99)",
+              "severity": "weak"
+            }
+          ],
+          "summary": "Host configuration indicators (context only): LOLBin prefetch artifacts = 9 (training median 8, above training p99); PowerShell operational log size = 53.07 (training median 10.07, above training p99). Host features are lifetime configuration counts and cannot corroborate an attack on their own.",
+          "indicators": {
+            "evtx_count": {
+              "label": "evtx_count",
+              "value": 140.0,
+              "training_median": 139.0,
+              "training_p01": 15.260000000000002,
+              "training_p99": 6140.9,
+              "position": "within",
+              "gain_share": 0.0738
+            },
+            "prefetch_count": {
+              "label": "prefetch files",
+              "value": 337.0,
+              "training_median": 296.0,
+              "training_p01": 0.0,
+              "training_p99": 16908.439999999995,
+              "position": "within",
+              "gain_share": 0.1168
+            },
+            "registry_count": {
+              "label": "registry_count",
+              "value": 29.0,
+              "training_median": 30.0,
+              "training_p01": 4.0600000000000005,
+              "training_p99": 34060.33999999999,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "browser_count": {
+              "label": "browser_count",
+              "value": 11.0,
+              "training_median": 13.0,
+              "training_p01": 1.4000000000000001,
+              "training_p99": 5798.179999999998,
+              "position": "within",
+              "gain_share": 0.0261
+            },
+            "ntfs_metadata_count": {
+              "label": "ntfs_metadata_count",
+              "value": 6.0,
+              "training_median": 6.0,
+              "training_p01": 5.0,
+              "training_p99": 19.299999999999997,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_files": {
+              "label": "total_files",
+              "value": 1389.0,
+              "training_median": 1308.0,
+              "training_p01": 120.22000000000001,
+              "training_p99": 10107837.079999998,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_size_mb": {
+              "label": "total_size_mb",
+              "value": 1212.11,
+              "training_median": 1111.67,
+              "training_p01": 83.0472,
+              "training_p99": 653727.4829999998,
+              "position": "within",
+              "gain_share": 0.0425
+            },
+            "lolbin_prefetch_count": {
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "training_p01": 0.0,
+              "training_p99": 359.9199999999999,
+              "position": "within",
+              "gain_share": 0.0589
+            },
+            "evtx_total_size_mb": {
+              "label": "evtx_total_size_mb",
+              "value": 199.55,
+              "training_median": 118.66,
+              "training_p01": 2.3870000000000005,
+              "training_p99": 798.3859999999997,
+              "position": "within",
+              "gain_share": 0.0764
+            },
+            "security_evtx_size_mb": {
+              "label": "Security event log size",
+              "value": 39.07,
+              "training_median": 20.0,
+              "training_p01": 0.14980000000000002,
+              "training_p99": 153.0571999999999,
+              "position": "within",
+              "gain_share": 0.0999
+            },
+            "powershell_evtx_size_mb": {
+              "label": "PowerShell operational log size",
+              "value": 53.07,
+              "training_median": 10.07,
+              "training_p01": 0.0,
+              "training_p99": 28.509999999999998,
+              "position": "above",
+              "gain_share": 0.0
+            },
+            "scheduled_tasks_count": {
+              "label": "scheduled-task files",
+              "value": 255.0,
+              "training_median": 256.0,
+              "training_p01": 0.0,
+              "training_p99": 290.09999999999997,
+              "position": "within",
+              "gain_share": 0.1195
+            },
+            "lnk_jumplist_count": {
+              "label": "LNK / JumpList entries",
+              "value": 52.0,
+              "training_median": 52.0,
+              "training_p01": 6.720000000000001,
+              "training_p99": 2852.539999999999,
+              "position": "within",
+              "gain_share": 0.1891
+            },
+            "srum_size_mb": {
+              "label": "SRUM activity database",
+              "value": 4.44,
+              "training_median": 4.44,
+              "training_p01": 0.0,
+              "training_p99": 85.35979999999999,
+              "position": "within",
+              "gain_share": 0.1969
+            },
+            "amcache_size_mb": {
+              "label": "Amcache execution history",
+              "value": 2.25,
+              "training_median": 2.25,
+              "training_p01": 0.0,
+              "training_p99": 19.959999999999994,
+              "position": "within",
+              "gain_share": 0.0
+            }
+          },
+          "out_of_distribution": {
+            "above_p99": [
+              "powershell_evtx_size_mb"
+            ],
+            "below_p01": []
+          },
+          "top_drivers": [
+            {
+              "feature": "srum_size_mb",
+              "gain_share": 0.1969,
+              "value": 4.44,
+              "training_median": 4.44,
+              "position": "within"
+            },
+            {
+              "feature": "lnk_jumplist_count",
+              "gain_share": 0.1891,
+              "value": 52.0,
+              "training_median": 52.0,
+              "position": "within"
+            },
+            {
+              "feature": "scheduled_tasks_count",
+              "gain_share": 0.1195,
+              "value": 255.0,
+              "training_median": 256.0,
+              "position": "within"
+            },
+            {
+              "feature": "prefetch_count",
+              "gain_share": 0.1168,
+              "value": 337.0,
+              "training_median": 296.0,
+              "position": "within"
+            },
+            {
+              "feature": "security_evtx_size_mb",
+              "gain_share": 0.0999,
+              "value": 39.07,
+              "training_median": 20.0,
+              "position": "within"
+            }
+          ],
+          "thresholds": {
+            "bounds": [
+              "p01",
+              "p99"
+            ],
+            "note": "p01/p99 are the training distribution, not attack cuts"
+          }
+        },
+        "model_used": "xgboost_host_model.json (15 features)",
+        "note": "Host features are lifetime aggregate counts, not windowed. The model is aggregate-only and cannot lift a case to CRITICAL by itself; it needs Event Log or Memory corroboration."
       },
       "memory": {
         "available": true,
@@ -908,7 +1121,220 @@
         "risk_score": 99.51,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
-        "model_used": "xgboost_host_model.json (15 features)"
+        "corroborated": false,
+        "corroboration_reasons": [],
+        "flag_analysis": {
+          "flagged": true,
+          "strong_flags": [],
+          "weak_flags": [
+            {
+              "feature": "lolbin_prefetch_count",
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "reason": "LOLBin prefetch artifacts = 9 (training median 8, above training p99)",
+              "severity": "weak"
+            },
+            {
+              "feature": "powershell_evtx_size_mb",
+              "label": "PowerShell operational log size",
+              "value": 56.07,
+              "training_median": 10.07,
+              "reason": "PowerShell operational log size = 56.07 (training median 10.07, above training p99)",
+              "severity": "weak"
+            }
+          ],
+          "summary": "Host configuration indicators (context only): LOLBin prefetch artifacts = 9 (training median 8, above training p99); PowerShell operational log size = 56.07 (training median 10.07, above training p99). Host features are lifetime configuration counts and cannot corroborate an attack on their own.",
+          "indicators": {
+            "evtx_count": {
+              "label": "evtx_count",
+              "value": 140.0,
+              "training_median": 139.0,
+              "training_p01": 15.260000000000002,
+              "training_p99": 6140.9,
+              "position": "within",
+              "gain_share": 0.0738
+            },
+            "prefetch_count": {
+              "label": "prefetch files",
+              "value": 338.0,
+              "training_median": 296.0,
+              "training_p01": 0.0,
+              "training_p99": 16908.439999999995,
+              "position": "within",
+              "gain_share": 0.1168
+            },
+            "registry_count": {
+              "label": "registry_count",
+              "value": 29.0,
+              "training_median": 30.0,
+              "training_p01": 4.0600000000000005,
+              "training_p99": 34060.33999999999,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "browser_count": {
+              "label": "browser_count",
+              "value": 11.0,
+              "training_median": 13.0,
+              "training_p01": 1.4000000000000001,
+              "training_p99": 5798.179999999998,
+              "position": "within",
+              "gain_share": 0.0261
+            },
+            "ntfs_metadata_count": {
+              "label": "ntfs_metadata_count",
+              "value": 6.0,
+              "training_median": 6.0,
+              "training_p01": 5.0,
+              "training_p99": 19.299999999999997,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_files": {
+              "label": "total_files",
+              "value": 1390.0,
+              "training_median": 1308.0,
+              "training_p01": 120.22000000000001,
+              "training_p99": 10107837.079999998,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_size_mb": {
+              "label": "total_size_mb",
+              "value": 1222.86,
+              "training_median": 1111.67,
+              "training_p01": 83.0472,
+              "training_p99": 653727.4829999998,
+              "position": "within",
+              "gain_share": 0.0425
+            },
+            "lolbin_prefetch_count": {
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "training_p01": 0.0,
+              "training_p99": 359.9199999999999,
+              "position": "within",
+              "gain_share": 0.0589
+            },
+            "evtx_total_size_mb": {
+              "label": "evtx_total_size_mb",
+              "value": 203.55,
+              "training_median": 118.66,
+              "training_p01": 2.3870000000000005,
+              "training_p99": 798.3859999999997,
+              "position": "within",
+              "gain_share": 0.0764
+            },
+            "security_evtx_size_mb": {
+              "label": "Security event log size",
+              "value": 39.07,
+              "training_median": 20.0,
+              "training_p01": 0.14980000000000002,
+              "training_p99": 153.0571999999999,
+              "position": "within",
+              "gain_share": 0.0999
+            },
+            "powershell_evtx_size_mb": {
+              "label": "PowerShell operational log size",
+              "value": 56.07,
+              "training_median": 10.07,
+              "training_p01": 0.0,
+              "training_p99": 28.509999999999998,
+              "position": "above",
+              "gain_share": 0.0
+            },
+            "scheduled_tasks_count": {
+              "label": "scheduled-task files",
+              "value": 255.0,
+              "training_median": 256.0,
+              "training_p01": 0.0,
+              "training_p99": 290.09999999999997,
+              "position": "within",
+              "gain_share": 0.1195
+            },
+            "lnk_jumplist_count": {
+              "label": "LNK / JumpList entries",
+              "value": 52.0,
+              "training_median": 52.0,
+              "training_p01": 6.720000000000001,
+              "training_p99": 2852.539999999999,
+              "position": "within",
+              "gain_share": 0.1891
+            },
+            "srum_size_mb": {
+              "label": "SRUM activity database",
+              "value": 4.44,
+              "training_median": 4.44,
+              "training_p01": 0.0,
+              "training_p99": 85.35979999999999,
+              "position": "within",
+              "gain_share": 0.1969
+            },
+            "amcache_size_mb": {
+              "label": "Amcache execution history",
+              "value": 2.25,
+              "training_median": 2.25,
+              "training_p01": 0.0,
+              "training_p99": 19.959999999999994,
+              "position": "within",
+              "gain_share": 0.0
+            }
+          },
+          "out_of_distribution": {
+            "above_p99": [
+              "powershell_evtx_size_mb"
+            ],
+            "below_p01": []
+          },
+          "top_drivers": [
+            {
+              "feature": "srum_size_mb",
+              "gain_share": 0.1969,
+              "value": 4.44,
+              "training_median": 4.44,
+              "position": "within"
+            },
+            {
+              "feature": "lnk_jumplist_count",
+              "gain_share": 0.1891,
+              "value": 52.0,
+              "training_median": 52.0,
+              "position": "within"
+            },
+            {
+              "feature": "scheduled_tasks_count",
+              "gain_share": 0.1195,
+              "value": 255.0,
+              "training_median": 256.0,
+              "position": "within"
+            },
+            {
+              "feature": "prefetch_count",
+              "gain_share": 0.1168,
+              "value": 338.0,
+              "training_median": 296.0,
+              "position": "within"
+            },
+            {
+              "feature": "security_evtx_size_mb",
+              "gain_share": 0.0999,
+              "value": 39.07,
+              "training_median": 20.0,
+              "position": "within"
+            }
+          ],
+          "thresholds": {
+            "bounds": [
+              "p01",
+              "p99"
+            ],
+            "note": "p01/p99 are the training distribution, not attack cuts"
+          }
+        },
+        "model_used": "xgboost_host_model.json (15 features)",
+        "note": "Host features are lifetime aggregate counts, not windowed. The model is aggregate-only and cannot lift a case to CRITICAL by itself; it needs Event Log or Memory corroboration."
       },
       "memory": {
         "available": true,
@@ -1325,7 +1751,220 @@
         "risk_score": 99.51,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
-        "model_used": "xgboost_host_model.json (15 features)"
+        "corroborated": false,
+        "corroboration_reasons": [],
+        "flag_analysis": {
+          "flagged": true,
+          "strong_flags": [],
+          "weak_flags": [
+            {
+              "feature": "lolbin_prefetch_count",
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "reason": "LOLBin prefetch artifacts = 9 (training median 8, above training p99)",
+              "severity": "weak"
+            },
+            {
+              "feature": "powershell_evtx_size_mb",
+              "label": "PowerShell operational log size",
+              "value": 61.07,
+              "training_median": 10.07,
+              "reason": "PowerShell operational log size = 61.07 (training median 10.07, above training p99)",
+              "severity": "weak"
+            }
+          ],
+          "summary": "Host configuration indicators (context only): LOLBin prefetch artifacts = 9 (training median 8, above training p99); PowerShell operational log size = 61.07 (training median 10.07, above training p99). Host features are lifetime configuration counts and cannot corroborate an attack on their own.",
+          "indicators": {
+            "evtx_count": {
+              "label": "evtx_count",
+              "value": 140.0,
+              "training_median": 139.0,
+              "training_p01": 15.260000000000002,
+              "training_p99": 6140.9,
+              "position": "within",
+              "gain_share": 0.0738
+            },
+            "prefetch_count": {
+              "label": "prefetch files",
+              "value": 339.0,
+              "training_median": 296.0,
+              "training_p01": 0.0,
+              "training_p99": 16908.439999999995,
+              "position": "within",
+              "gain_share": 0.1168
+            },
+            "registry_count": {
+              "label": "registry_count",
+              "value": 29.0,
+              "training_median": 30.0,
+              "training_p01": 4.0600000000000005,
+              "training_p99": 34060.33999999999,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "browser_count": {
+              "label": "browser_count",
+              "value": 10.0,
+              "training_median": 13.0,
+              "training_p01": 1.4000000000000001,
+              "training_p99": 5798.179999999998,
+              "position": "within",
+              "gain_share": 0.0261
+            },
+            "ntfs_metadata_count": {
+              "label": "ntfs_metadata_count",
+              "value": 6.0,
+              "training_median": 6.0,
+              "training_p01": 5.0,
+              "training_p99": 19.299999999999997,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_files": {
+              "label": "total_files",
+              "value": 1397.0,
+              "training_median": 1308.0,
+              "training_p01": 120.22000000000001,
+              "training_p99": 10107837.079999998,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_size_mb": {
+              "label": "total_size_mb",
+              "value": 1238.67,
+              "training_median": 1111.67,
+              "training_p01": 83.0472,
+              "training_p99": 653727.4829999998,
+              "position": "within",
+              "gain_share": 0.0425
+            },
+            "lolbin_prefetch_count": {
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "training_p01": 0.0,
+              "training_p99": 359.9199999999999,
+              "position": "within",
+              "gain_share": 0.0589
+            },
+            "evtx_total_size_mb": {
+              "label": "evtx_total_size_mb",
+              "value": 208.55,
+              "training_median": 118.66,
+              "training_p01": 2.3870000000000005,
+              "training_p99": 798.3859999999997,
+              "position": "within",
+              "gain_share": 0.0764
+            },
+            "security_evtx_size_mb": {
+              "label": "Security event log size",
+              "value": 39.07,
+              "training_median": 20.0,
+              "training_p01": 0.14980000000000002,
+              "training_p99": 153.0571999999999,
+              "position": "within",
+              "gain_share": 0.0999
+            },
+            "powershell_evtx_size_mb": {
+              "label": "PowerShell operational log size",
+              "value": 61.07,
+              "training_median": 10.07,
+              "training_p01": 0.0,
+              "training_p99": 28.509999999999998,
+              "position": "above",
+              "gain_share": 0.0
+            },
+            "scheduled_tasks_count": {
+              "label": "scheduled-task files",
+              "value": 255.0,
+              "training_median": 256.0,
+              "training_p01": 0.0,
+              "training_p99": 290.09999999999997,
+              "position": "within",
+              "gain_share": 0.1195
+            },
+            "lnk_jumplist_count": {
+              "label": "LNK / JumpList entries",
+              "value": 52.0,
+              "training_median": 52.0,
+              "training_p01": 6.720000000000001,
+              "training_p99": 2852.539999999999,
+              "position": "within",
+              "gain_share": 0.1891
+            },
+            "srum_size_mb": {
+              "label": "SRUM activity database",
+              "value": 4.44,
+              "training_median": 4.44,
+              "training_p01": 0.0,
+              "training_p99": 85.35979999999999,
+              "position": "within",
+              "gain_share": 0.1969
+            },
+            "amcache_size_mb": {
+              "label": "Amcache execution history",
+              "value": 2.25,
+              "training_median": 2.25,
+              "training_p01": 0.0,
+              "training_p99": 19.959999999999994,
+              "position": "within",
+              "gain_share": 0.0
+            }
+          },
+          "out_of_distribution": {
+            "above_p99": [
+              "powershell_evtx_size_mb"
+            ],
+            "below_p01": []
+          },
+          "top_drivers": [
+            {
+              "feature": "srum_size_mb",
+              "gain_share": 0.1969,
+              "value": 4.44,
+              "training_median": 4.44,
+              "position": "within"
+            },
+            {
+              "feature": "lnk_jumplist_count",
+              "gain_share": 0.1891,
+              "value": 52.0,
+              "training_median": 52.0,
+              "position": "within"
+            },
+            {
+              "feature": "scheduled_tasks_count",
+              "gain_share": 0.1195,
+              "value": 255.0,
+              "training_median": 256.0,
+              "position": "within"
+            },
+            {
+              "feature": "prefetch_count",
+              "gain_share": 0.1168,
+              "value": 339.0,
+              "training_median": 296.0,
+              "position": "within"
+            },
+            {
+              "feature": "security_evtx_size_mb",
+              "gain_share": 0.0999,
+              "value": 39.07,
+              "training_median": 20.0,
+              "position": "within"
+            }
+          ],
+          "thresholds": {
+            "bounds": [
+              "p01",
+              "p99"
+            ],
+            "note": "p01/p99 are the training distribution, not attack cuts"
+          }
+        },
+        "model_used": "xgboost_host_model.json (15 features)",
+        "note": "Host features are lifetime aggregate counts, not windowed. The model is aggregate-only and cannot lift a case to CRITICAL by itself; it needs Event Log or Memory corroboration."
       },
       "memory": {
         "available": false,
@@ -1612,7 +2251,220 @@
         "risk_score": 99.51,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
-        "model_used": "xgboost_host_model.json (15 features)"
+        "corroborated": false,
+        "corroboration_reasons": [],
+        "flag_analysis": {
+          "flagged": true,
+          "strong_flags": [],
+          "weak_flags": [
+            {
+              "feature": "lolbin_prefetch_count",
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "reason": "LOLBin prefetch artifacts = 9 (training median 8, above training p99)",
+              "severity": "weak"
+            },
+            {
+              "feature": "powershell_evtx_size_mb",
+              "label": "PowerShell operational log size",
+              "value": 60.07,
+              "training_median": 10.07,
+              "reason": "PowerShell operational log size = 60.07 (training median 10.07, above training p99)",
+              "severity": "weak"
+            }
+          ],
+          "summary": "Host configuration indicators (context only): LOLBin prefetch artifacts = 9 (training median 8, above training p99); PowerShell operational log size = 60.07 (training median 10.07, above training p99). Host features are lifetime configuration counts and cannot corroborate an attack on their own.",
+          "indicators": {
+            "evtx_count": {
+              "label": "evtx_count",
+              "value": 140.0,
+              "training_median": 139.0,
+              "training_p01": 15.260000000000002,
+              "training_p99": 6140.9,
+              "position": "within",
+              "gain_share": 0.0738
+            },
+            "prefetch_count": {
+              "label": "prefetch files",
+              "value": 339.0,
+              "training_median": 296.0,
+              "training_p01": 0.0,
+              "training_p99": 16908.439999999995,
+              "position": "within",
+              "gain_share": 0.1168
+            },
+            "registry_count": {
+              "label": "registry_count",
+              "value": 29.0,
+              "training_median": 30.0,
+              "training_p01": 4.0600000000000005,
+              "training_p99": 34060.33999999999,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "browser_count": {
+              "label": "browser_count",
+              "value": 10.0,
+              "training_median": 13.0,
+              "training_p01": 1.4000000000000001,
+              "training_p99": 5798.179999999998,
+              "position": "within",
+              "gain_share": 0.0261
+            },
+            "ntfs_metadata_count": {
+              "label": "ntfs_metadata_count",
+              "value": 6.0,
+              "training_median": 6.0,
+              "training_p01": 5.0,
+              "training_p99": 19.299999999999997,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_files": {
+              "label": "total_files",
+              "value": 1397.0,
+              "training_median": 1308.0,
+              "training_p01": 120.22000000000001,
+              "training_p99": 10107837.079999998,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_size_mb": {
+              "label": "total_size_mb",
+              "value": 1233.86,
+              "training_median": 1111.67,
+              "training_p01": 83.0472,
+              "training_p99": 653727.4829999998,
+              "position": "within",
+              "gain_share": 0.0425
+            },
+            "lolbin_prefetch_count": {
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "training_p01": 0.0,
+              "training_p99": 359.9199999999999,
+              "position": "within",
+              "gain_share": 0.0589
+            },
+            "evtx_total_size_mb": {
+              "label": "evtx_total_size_mb",
+              "value": 207.55,
+              "training_median": 118.66,
+              "training_p01": 2.3870000000000005,
+              "training_p99": 798.3859999999997,
+              "position": "within",
+              "gain_share": 0.0764
+            },
+            "security_evtx_size_mb": {
+              "label": "Security event log size",
+              "value": 39.07,
+              "training_median": 20.0,
+              "training_p01": 0.14980000000000002,
+              "training_p99": 153.0571999999999,
+              "position": "within",
+              "gain_share": 0.0999
+            },
+            "powershell_evtx_size_mb": {
+              "label": "PowerShell operational log size",
+              "value": 60.07,
+              "training_median": 10.07,
+              "training_p01": 0.0,
+              "training_p99": 28.509999999999998,
+              "position": "above",
+              "gain_share": 0.0
+            },
+            "scheduled_tasks_count": {
+              "label": "scheduled-task files",
+              "value": 255.0,
+              "training_median": 256.0,
+              "training_p01": 0.0,
+              "training_p99": 290.09999999999997,
+              "position": "within",
+              "gain_share": 0.1195
+            },
+            "lnk_jumplist_count": {
+              "label": "LNK / JumpList entries",
+              "value": 52.0,
+              "training_median": 52.0,
+              "training_p01": 6.720000000000001,
+              "training_p99": 2852.539999999999,
+              "position": "within",
+              "gain_share": 0.1891
+            },
+            "srum_size_mb": {
+              "label": "SRUM activity database",
+              "value": 4.44,
+              "training_median": 4.44,
+              "training_p01": 0.0,
+              "training_p99": 85.35979999999999,
+              "position": "within",
+              "gain_share": 0.1969
+            },
+            "amcache_size_mb": {
+              "label": "Amcache execution history",
+              "value": 2.25,
+              "training_median": 2.25,
+              "training_p01": 0.0,
+              "training_p99": 19.959999999999994,
+              "position": "within",
+              "gain_share": 0.0
+            }
+          },
+          "out_of_distribution": {
+            "above_p99": [
+              "powershell_evtx_size_mb"
+            ],
+            "below_p01": []
+          },
+          "top_drivers": [
+            {
+              "feature": "srum_size_mb",
+              "gain_share": 0.1969,
+              "value": 4.44,
+              "training_median": 4.44,
+              "position": "within"
+            },
+            {
+              "feature": "lnk_jumplist_count",
+              "gain_share": 0.1891,
+              "value": 52.0,
+              "training_median": 52.0,
+              "position": "within"
+            },
+            {
+              "feature": "scheduled_tasks_count",
+              "gain_share": 0.1195,
+              "value": 255.0,
+              "training_median": 256.0,
+              "position": "within"
+            },
+            {
+              "feature": "prefetch_count",
+              "gain_share": 0.1168,
+              "value": 339.0,
+              "training_median": 296.0,
+              "position": "within"
+            },
+            {
+              "feature": "security_evtx_size_mb",
+              "gain_share": 0.0999,
+              "value": 39.07,
+              "training_median": 20.0,
+              "position": "within"
+            }
+          ],
+          "thresholds": {
+            "bounds": [
+              "p01",
+              "p99"
+            ],
+            "note": "p01/p99 are the training distribution, not attack cuts"
+          }
+        },
+        "model_used": "xgboost_host_model.json (15 features)",
+        "note": "Host features are lifetime aggregate counts, not windowed. The model is aggregate-only and cannot lift a case to CRITICAL by itself; it needs Event Log or Memory corroboration."
       },
       "memory": {
         "available": true,
@@ -1997,7 +2849,220 @@
         "risk_score": 99.51,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
-        "model_used": "xgboost_host_model.json (15 features)"
+        "corroborated": false,
+        "corroboration_reasons": [],
+        "flag_analysis": {
+          "flagged": true,
+          "strong_flags": [],
+          "weak_flags": [
+            {
+              "feature": "lolbin_prefetch_count",
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "reason": "LOLBin prefetch artifacts = 9 (training median 8, above training p99)",
+              "severity": "weak"
+            },
+            {
+              "feature": "powershell_evtx_size_mb",
+              "label": "PowerShell operational log size",
+              "value": 40.07,
+              "training_median": 10.07,
+              "reason": "PowerShell operational log size = 40.07 (training median 10.07, above training p99)",
+              "severity": "weak"
+            }
+          ],
+          "summary": "Host configuration indicators (context only): LOLBin prefetch artifacts = 9 (training median 8, above training p99); PowerShell operational log size = 40.07 (training median 10.07, above training p99). Host features are lifetime configuration counts and cannot corroborate an attack on their own.",
+          "indicators": {
+            "evtx_count": {
+              "label": "evtx_count",
+              "value": 139.0,
+              "training_median": 139.0,
+              "training_p01": 15.260000000000002,
+              "training_p99": 6140.9,
+              "position": "within",
+              "gain_share": 0.0738
+            },
+            "prefetch_count": {
+              "label": "prefetch files",
+              "value": 328.0,
+              "training_median": 296.0,
+              "training_p01": 0.0,
+              "training_p99": 16908.439999999995,
+              "position": "within",
+              "gain_share": 0.1168
+            },
+            "registry_count": {
+              "label": "registry_count",
+              "value": 28.0,
+              "training_median": 30.0,
+              "training_p01": 4.0600000000000005,
+              "training_p99": 34060.33999999999,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "browser_count": {
+              "label": "browser_count",
+              "value": 11.0,
+              "training_median": 13.0,
+              "training_p01": 1.4000000000000001,
+              "training_p99": 5798.179999999998,
+              "position": "within",
+              "gain_share": 0.0261
+            },
+            "ntfs_metadata_count": {
+              "label": "ntfs_metadata_count",
+              "value": 6.0,
+              "training_median": 6.0,
+              "training_p01": 5.0,
+              "training_p99": 19.299999999999997,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_files": {
+              "label": "total_files",
+              "value": 1351.0,
+              "training_median": 1308.0,
+              "training_p01": 120.22000000000001,
+              "training_p99": 10107837.079999998,
+              "position": "within",
+              "gain_share": 0.0
+            },
+            "total_size_mb": {
+              "label": "total_size_mb",
+              "value": 1158.44,
+              "training_median": 1111.67,
+              "training_p01": 83.0472,
+              "training_p99": 653727.4829999998,
+              "position": "within",
+              "gain_share": 0.0425
+            },
+            "lolbin_prefetch_count": {
+              "label": "LOLBin prefetch artifacts",
+              "value": 9.0,
+              "training_median": 8.0,
+              "training_p01": 0.0,
+              "training_p99": 359.9199999999999,
+              "position": "within",
+              "gain_share": 0.0589
+            },
+            "evtx_total_size_mb": {
+              "label": "evtx_total_size_mb",
+              "value": 173.54,
+              "training_median": 118.66,
+              "training_p01": 2.3870000000000005,
+              "training_p99": 798.3859999999997,
+              "position": "within",
+              "gain_share": 0.0764
+            },
+            "security_evtx_size_mb": {
+              "label": "Security event log size",
+              "value": 35.07,
+              "training_median": 20.0,
+              "training_p01": 0.14980000000000002,
+              "training_p99": 153.0571999999999,
+              "position": "within",
+              "gain_share": 0.0999
+            },
+            "powershell_evtx_size_mb": {
+              "label": "PowerShell operational log size",
+              "value": 40.07,
+              "training_median": 10.07,
+              "training_p01": 0.0,
+              "training_p99": 28.509999999999998,
+              "position": "above",
+              "gain_share": 0.0
+            },
+            "scheduled_tasks_count": {
+              "label": "scheduled-task files",
+              "value": 254.0,
+              "training_median": 256.0,
+              "training_p01": 0.0,
+              "training_p99": 290.09999999999997,
+              "position": "within",
+              "gain_share": 0.1195
+            },
+            "lnk_jumplist_count": {
+              "label": "LNK / JumpList entries",
+              "value": 52.0,
+              "training_median": 52.0,
+              "training_p01": 6.720000000000001,
+              "training_p99": 2852.539999999999,
+              "position": "within",
+              "gain_share": 0.1891
+            },
+            "srum_size_mb": {
+              "label": "SRUM activity database",
+              "value": 4.44,
+              "training_median": 4.44,
+              "training_p01": 0.0,
+              "training_p99": 85.35979999999999,
+              "position": "within",
+              "gain_share": 0.1969
+            },
+            "amcache_size_mb": {
+              "label": "Amcache execution history",
+              "value": 2.25,
+              "training_median": 2.25,
+              "training_p01": 0.0,
+              "training_p99": 19.959999999999994,
+              "position": "within",
+              "gain_share": 0.0
+            }
+          },
+          "out_of_distribution": {
+            "above_p99": [
+              "powershell_evtx_size_mb"
+            ],
+            "below_p01": []
+          },
+          "top_drivers": [
+            {
+              "feature": "srum_size_mb",
+              "gain_share": 0.1969,
+              "value": 4.44,
+              "training_median": 4.44,
+              "position": "within"
+            },
+            {
+              "feature": "lnk_jumplist_count",
+              "gain_share": 0.1891,
+              "value": 52.0,
+              "training_median": 52.0,
+              "position": "within"
+            },
+            {
+              "feature": "scheduled_tasks_count",
+              "gain_share": 0.1195,
+              "value": 254.0,
+              "training_median": 256.0,
+              "position": "within"
+            },
+            {
+              "feature": "prefetch_count",
+              "gain_share": 0.1168,
+              "value": 328.0,
+              "training_median": 296.0,
+              "position": "within"
+            },
+            {
+              "feature": "security_evtx_size_mb",
+              "gain_share": 0.0999,
+              "value": 35.07,
+              "training_median": 20.0,
+              "position": "within"
+            }
+          ],
+          "thresholds": {
+            "bounds": [
+              "p01",
+              "p99"
+            ],
+            "note": "p01/p99 are the training distribution, not attack cuts"
+          }
+        },
+        "model_used": "xgboost_host_model.json (15 features)",
+        "note": "Host features are lifetime aggregate counts, not windowed. The model is aggregate-only and cannot lift a case to CRITICAL by itself; it needs Event Log or Memory corroboration."
       },
       "memory": {
         "available": true,

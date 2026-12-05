@@ -220,27 +220,27 @@ def load_host_model():
 
 def score_host(case: str, case_dir: Path, label: int,
                model, features: list[str]) -> dict:
-    import pandas as pd
-
-    from app.engines.memory_engine import verdict_for
+    from app.engines.host_engine import HOST_FEATURES, HostAnomalyEngine
     from build_host_features import extract_features
 
     kape_c = case_dir / "KAPE_Out" / "C"
     if not kape_c.exists():
         return {"available": False, "reason": f"missing {kape_c}"}
     extracted = extract_features(kape_c, label, case)
-    values = pd.Series({name: float(extracted[name]) for name in features})
-    probability = float(model.predict_proba(values.to_frame().T)[0, 1])
-    risk = round(probability * 100.0, 2)
-    verdict, level = verdict_for(risk)
+    engine = HostAnomalyEngine()
+    result = engine.score(extracted)
     return {
         "available": True,
         "features": {name: extracted[name] for name in HOST_FEATURES},
-        "probabilities": {"malicious": round(probability, 6)},
-        "risk_score": risk,
-        "verdict": verdict,
-        "threat_level": level,
-        "model_used": "xgboost_host_model.json (15 features)",
+        "probabilities": {"malicious": result["host_probability"]},
+        "risk_score": result["risk_score"],
+        "verdict": result["verdict"],
+        "threat_level": result["threat_level"],
+        "corroborated": False,
+        "corroboration_reasons": [],
+        "flag_analysis": result["flag_analysis"],
+        "model_used": result["model_used"],
+        "note": result["note"],
     }
 
 

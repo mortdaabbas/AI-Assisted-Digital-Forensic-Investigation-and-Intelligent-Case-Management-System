@@ -163,6 +163,39 @@ the false positive inspectable (routine service install, no strong artefact).
 Gzip is optional: `.json`, `.jsonl`, `.jsonl.gz`, `.csv`, `.csv.gz` are all
 supported. Raw images and archives are not imported.
 
+## Host flags and SMOTE
+
+`backend/app/engines/host_engine.py` gives the Host result the same
+`flag_analysis` block as Event Log and Memory:
+
+- `weak_flags`: only values outside the training range plus LOLBin prefetch
+  presence (host features are machine configuration, so they are context, never
+  corroboration),
+- `out_of_distribution`: values above training p99 / below p01,
+- `top_drivers`: the model's top gain features with the observed value and its
+  position relative to the training median,
+- `strong_flags` is always empty and `corroborated` is always false: the Host
+  model cannot lift a case to CRITICAL on its own.
+
+On the evaluation captures this immediately explains why Host cannot separate
+TestBenign: TestBenign and the malicious captures share the same configuration
+fingerprint (LOLBin prefetch = 9 and PowerShell log size above the training p99),
+so the model scores all five at 0.9951.
+
+`scripts/smote_utils.py` provides a dependency-free SMOTE, `train_host_xgb.py
+--smote` enables it as an opt-in, and `scripts/experiment_host_smote.py` measures
+it with SMOTE applied only inside each leave-one-host-out training fold:
+
+| | LOO ROC AUC | LOO PR AUC | Benign_1/2 | TestBenign |
+|---|---|---|---|---|
+| baseline | 0.9167 | 0.9812 | 0.3787 / 0.4463 | 0.9951 |
+| SMOTE | 0.8333 | 0.9655 | 0.5619 / 0.4963 | 0.9965 |
+
+SMOTE makes the LOO estimate worse and does not lower TestBenign, because 3
+benign hosts are below its useful range and synthetic rows only interpolate
+existing machines. It is therefore **not deployed** (the default training path
+is unchanged); the flag records `SMOTE was not used` in the manifest.
+
 ## One-command engine testing
 
 `scripts\run_engine_tests.py` runs the preparation scripts each engine needs,

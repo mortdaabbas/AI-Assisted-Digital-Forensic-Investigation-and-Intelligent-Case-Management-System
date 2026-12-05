@@ -16,6 +16,7 @@ Completely separate from memory and eventlog models.
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -39,6 +40,7 @@ from model_manifest import (  # noqa: E402
     split_record,
     write_manifest,
 )
+from smote_utils import smote  # noqa: E402
 
 INPUT_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "host_training_data.csv"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
@@ -74,12 +76,16 @@ def model_params() -> dict:
     )
 
 
-def train():
+def train(use_smote: bool = False):
     print(f"Loading {INPUT_CSV} ...")
     df = pd.read_csv(INPUT_CSV)
     print(f"  Shape: {df.shape}")
     print(f"  Hosts: {df['host'].tolist()}")
     print(f"  Label distribution:\n{df['label'].value_counts().to_string()}")
+    if use_smote:
+        print(
+            "  SMOTE: enabled (training folds only; the exported CSV is unchanged)"
+        )
 
     X = df[FEATURE_COLUMNS].fillna(0)
     y = df["label"]
@@ -92,9 +98,19 @@ def train():
     if len(df) < 60:
         loo = LeaveOneOut()
         probs = []
-        for train_idx, test_idx in loo.split(X):
+        for fold_index, (train_idx, test_idx) in enumerate(loo.split(X), start=1):
+            X_train, y_train = X.iloc[train_idx], y.iloc[train_idx]
+            if use_smote:
+                X_fit, y_fit, _ = smote(
+                    X_train.to_numpy(dtype=float),
+                    y_train.to_numpy(dtype=int),
+                    seed=1000 + fold_index,
+                )
+                X_fit = pd.DataFrame(X_fit, columns=FEATURE_COLUMNS)
+            else:
+                X_fit, y_fit = X_train, y_train
             fold = xgb.XGBClassifier(**params)
-            fold.fit(X.iloc[train_idx], y.iloc[train_idx])
+            fold.fit(X_fit, y_fit)
             probs.append(float(fold.predict_proba(X.iloc[test_idx])[0, 1]))
         preds = (pd.Series(probs) >= 0.5).astype(int).to_numpy()
         metrics = classification_metrics(y, preds, probs)
@@ -106,8 +122,9 @@ def train():
             fit_scope="all_rows_refit",
             case_aware=True,
             notes=(
-                "Each fold holds out one host; the saved model is refit on all "
-                "hosts after the LOO estimate."
+                "Each fold holds out one host; SMOTE (when enabled) is applied "
+                "only to the training side of the fold. The saved model is refit "
+                "on all hosts after the LOO estimate."
             ),
         )
         print("\n=== Leave-one-host-out ===")
@@ -129,8 +146,17 @@ def train():
             notes="No hold-out was computed for this dataset size.",
         )
 
-    model = xgb.XGBClassifier(**params)
-    model.fit(X, y)
+    synthetic = 0
+    if use_smote:
+        X_fit, y_fit, synthetic = smote(
+            X.to_numpy(dtype=float), y.to_numpy(dtype=int), seed=42
+        )
+        X_fit = pd.DataFrame(X_fit, columns=FEATURE_COLUMNS)
+        model = xgb.XGBClassifier(**params)
+        model.fit(X_fit, y_fit)
+    else:
+        model = xgb.XGBClassifier(**params)
+        model.fit(X, y)
 
     gains = pd.Series(model.get_booster().get_score(importance_type="gain"), name="gain")
     print("\nTop feature gain:\n" + gains.sort_values(ascending=False).to_string())
@@ -180,11 +206,32 @@ def train():
         seed=42,
         notes=(
             "Metrics come from leave-one-host-out when the dataset is small; "
-            "the saved model is refit on all hosts."
+            "the saved model is refit on all hosts. "
+            + (
+                f"SMOTE added {synthetic} synthetic minority rows to the final "
+                "fit; synthetic rows are not written to the dataset CSV and the "
+                "LOO estimate applies SMOTE only inside each training fold."
+                if use_smote
+                else "SMOTE was not used."
+            )
         ),
     )
     print(f"Saved provenance manifest: {manifest.name}")
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train the Host XGBoost model.")
+    parser.add_argument(
+        "--smote",
+        action="store_true",
+        help=(
+            "oversample the minority class with SMOTE (experimental; with 3 "
+            "benign hosts this does not improve leave-one-host-out)"
+        ),
+    )
+    args = parser.parse_args()
+    train(use_smote=args.smote)
+
+
 if __name__ == "__main__":
-    train()
+    main()

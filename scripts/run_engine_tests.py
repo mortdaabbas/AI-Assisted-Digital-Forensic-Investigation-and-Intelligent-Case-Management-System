@@ -42,7 +42,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from app.engines.memory_engine import verdict_for  # noqa: E402
 from app.engines.policy import assess_case  # noqa: E402
 from build_host_features import extract_features  # noqa: E402
 from score_test_samples import (  # noqa: E402
@@ -87,38 +86,26 @@ def run_step(label: str, command: list[str]) -> None:
 
 def score_host_dir(host_dir: Path, case: str) -> dict:
     """Extract the 15 features from a KAPE C tree and score the Host model."""
-    import pandas as pd
-    import xgboost as xgb
+    from app.engines.host_engine import HOST_FEATURES, HostAnomalyEngine
 
     if not host_dir.exists():
         return {"available": False, "reason": f"missing host directory {host_dir}"}
 
     features = extract_features(host_dir, 0, case)
-    stats = json.loads((MODELS_DIR / "host_feature_stats.json").read_text(encoding="utf-8"))
-    names = stats["feature_names"]
-    model = xgb.XGBClassifier()
-    model.load_model(MODELS_DIR / "xgboost_host_model.json")
-
-    row = pd.Series({name: float(features[name]) for name in names}).to_frame().T
-    probability = float(model.predict_proba(row)[0, 1])
-    risk = round(probability * 100.0, 2)
-    verdict, level = verdict_for(risk)
-
+    engine = HostAnomalyEngine()
+    result = engine.score(features)
     return {
         "available": True,
-        "features": {name: features[name] for name in names},
-        "probabilities": {"malicious": round(probability, 6)},
-        "risk_score": risk,
-        "verdict": verdict,
-        "threat_level": level,
+        "features": {name: features[name] for name in HOST_FEATURES},
+        "probabilities": {"malicious": result["host_probability"]},
+        "risk_score": result["risk_score"],
+        "verdict": result["verdict"],
+        "threat_level": result["threat_level"],
         "corroborated": False,
         "corroboration_reasons": [],
-        "model_used": "xgboost_host_model.json (15 features)",
-        "note": (
-            "Host features are lifetime aggregate counts, not windowed. The "
-            "model is aggregate-only and cannot lift a case to CRITICAL by "
-            "itself; it needs Event Log or Memory corroboration."
-        ),
+        "flag_analysis": result["flag_analysis"],
+        "model_used": result["model_used"],
+        "note": result["note"],
     }
 
 
