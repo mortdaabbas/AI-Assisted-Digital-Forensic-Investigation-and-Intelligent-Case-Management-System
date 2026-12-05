@@ -145,6 +145,12 @@ original score and labels it instead of deleting or silently replacing it:
   (grouped 5-fold by host only), Host is `unvalidated`, Memory is
   `failed_test` (0/4 malicious test captures detected), and Cmdline/Host-Web
   are `unvalidated`.
+- The Host engine is deployed as **context-only**: its 15 lifetime
+  configuration counts cannot distinguish an attack window from normal use of
+  the same machine, so its verdict is capped at `SUSPICIOUS` and
+  `policy.assess_case` excludes it from the case-level two-suspicious lift. It
+  never corroborates. Imported Host runs keep their recorded verdict; only new
+  scoring uses the cap.
 
 Raw feature counts are never labelled with a derived-model schema. Atomic
 Event Log captures whose export lacks the pre-window family breakdown stay

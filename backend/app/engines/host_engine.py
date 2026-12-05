@@ -211,20 +211,36 @@ class HostAnomalyEngine:
         row = self._row(features)
         probability = float(self.model.predict_proba(row)[0, 1])
         risk = round(probability * 100.0, 2)
-        verdict, level = verdict_for(risk)
+        raw_verdict, _raw_level = verdict_for(risk)
+
+        # A lifetime configuration snapshot cannot prove that an attack ran.
+        # The same machine keeps the same vector before and after an intrusion,
+        # so the classifier's high score is machine-configuration similarity,
+        # not evidence. Never surface MALICIOUS from it: the best it can do is
+        # raise configuration context. Event Log and Memory own corroboration.
+        if raw_verdict == "MALICIOUS":
+            verdict, level = "SUSPICIOUS", "HIGH"
+        else:
+            verdict, level = raw_verdict, _raw_level
+
         analysis = self.flag_analysis(features)
         return {
             "host_probability": round(probability, 6),
             "risk_score": risk,
+            "configuration_risk_score": risk,
             "verdict": verdict,
             "threat_level": level,
+            "raw_verdict": raw_verdict,
+            "verdict_cap": "SUSPICIOUS",
+            "aggregate_only": True,
             "corroborated": False,
             "corroboration_reasons": [],
             "flag_analysis": analysis,
             "model_used": f"{self.model_path.name} (15 features)",
             "note": (
                 "Host features are lifetime aggregate counts, not windowed. The "
-                "model is aggregate-only and cannot lift a case to CRITICAL by "
-                "itself; it needs Event Log or Memory corroboration."
+                "engine is aggregate-only and context-only: its verdict is capped "
+                "at SUSPICIOUS and it never corroborates. Event Log or Memory must "
+                "supply a concrete artefact before a case can become MALICIOUS."
             ),
         }

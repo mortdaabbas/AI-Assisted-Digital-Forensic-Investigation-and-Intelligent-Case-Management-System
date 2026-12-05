@@ -234,8 +234,12 @@ def score_host(case: str, case_dir: Path, label: int,
         "features": {name: extracted[name] for name in HOST_FEATURES},
         "probabilities": {"malicious": result["host_probability"]},
         "risk_score": result["risk_score"],
+        "configuration_risk_score": result["configuration_risk_score"],
         "verdict": result["verdict"],
         "threat_level": result["threat_level"],
+        "raw_verdict": result["raw_verdict"],
+        "verdict_cap": result["verdict_cap"],
+        "aggregate_only": result["aggregate_only"],
         "corroborated": False,
         "corroboration_reasons": [],
         "flag_analysis": result["flag_analysis"],
@@ -477,7 +481,11 @@ def main() -> None:
             "Host model (15 aggregate features) and the Memory dump model. "
             "Per-engine SUSPICIOUS counts as a detection; the case_assessment applies "
             "the corroboration policy, so an aggregate-only high score is SUSPICIOUS "
-            "rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only "
+            "rather than MALICIOUS/CRITICAL. The Host engine is context-only: its "
+            "verdict is capped at SUSPICIOUS and its configuration-only result is "
+            "excluded from the case-level two-suspicious lift, because the 15 "
+            "lifetime counts cannot distinguish an attack window from normal use of "
+            "the same machine. Raw memory images are never copied; only "
             "Volatility JSON is read. Event Log features are counted only inside each "
             "capture's start_utc/end_utc window, with an equal-length pre-window "
             "baseline. A 1%-FPR calibration threshold is computed and stored in the "
@@ -513,7 +521,12 @@ def main() -> None:
             "The Host model cannot separate captures from the same machine: only 3 "
             "benign host rows exist, 8 of 15 training hosts lack window metadata, and "
             "scheduled_tasks_count/srum_size_mb dominate its SHAP output because they "
-            "describe machine configuration rather than attack evidence.",
+            "describe machine configuration rather than attack evidence. The engine "
+            "is context-only (verdict capped at SUSPICIOUS, never corroborated, not "
+            "counted toward the two-engine lift). A real Host detector needs distinct "
+            "benign/malicious machines or per-window host snapshots; it cannot be "
+            "recovered by relabelling configuration counts or by SMOTE with only 3 "
+            "benign hosts.",
             "Test3 memory could not be parsed by Volatility 3 2.28.0 "
             "(no kernel layer found); its SHA-256 matches test_meta.json, so the "
             "image needs to be re-acquired.",

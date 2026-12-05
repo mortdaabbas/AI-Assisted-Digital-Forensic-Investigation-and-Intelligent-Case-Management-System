@@ -134,8 +134,8 @@ different machine or campaign and be recorded with
 `split_role='holdout_independent'`.
 
 Model validation status is also explicit: Event Log is `validated_oof` only,
-Host is `unvalidated`, Memory is `failed_test`, and Cmdline/Host-Web are
-`unvalidated`. See `docs/DB_PROVENANCE.md` for the audit rules and the
+Host is `unvalidated` (and deployed as context-only, see below), Memory is
+`failed_test`, and Cmdline/Host-Web are `unvalidated`. See `docs/DB_PROVENANCE.md` for the audit rules and the
 `db_backfill.py --audit` command.
 
 ## Host-relative feature experiment
@@ -211,6 +211,46 @@ SMOTE buys a little recall (43.3% -> 46.6%) at a slightly worse false-positive
 rate and weaker Windows-APT transfer (0.761 -> 0.695). TestBenign moves only
 0.9240 -> 0.9203 and stays SUSPICIOUS/HIGH. It is not deployed; the deployed
 Event Log model and the 80/65/55 gate are unchanged.
+
+## Host is context-only (false-positive fix)
+
+The Host classifier is trained on 15 **lifetime configuration counts**, not
+per-window behaviour. The Atomic training captures and all five evaluation
+captures are snapshots of the same MOMO machine (`Users\momo1`, identical
+`prefs.js` mtime), and the configuration barely changes between them. The label
+is also a campaign label ("was an attack run here?"), while the features describe
+machine configuration, so a high Host score means "this looks like the malicious
+training machines", not "an attack happened".
+
+The engine therefore now works as context, not a detector:
+
+- `HostAnomalyEngine.score` caps the verdict at `SUSPICIOUS` (records
+  `raw_verdict`, `verdict_cap` and `configuration_risk_score`), and still never
+  corroborates (`strong_flags=[]`, `corroborated=false`).
+- `policy.assess_case` treats `host` as a **context-only** engine
+  (`CONTEXT_ONLY_ENGINES`): its verdict is reported but does not count toward the
+  "two suspicious engines" lift. A configuration-only match can no longer make a
+  case MALICIOUS or, by itself, SUSPICIOUS. The 80/65/55 gate and the
+  corroboration rules for Event Log/Memory are unchanged.
+
+Effect on the five captures (Host probability is still 0.9951, because it cannot
+tell them apart; only the decision changes):
+
+| Capture | Host raw | Host reported | Event Log | Case |
+|---|---|---|---|---|
+| Test1 | MALICIOUS | SUSPICIOUS (context) | MALICIOUS + corroborated | MALICIOUS/CRITICAL |
+| Test2 | MALICIOUS | SUSPICIOUS (context) | MALICIOUS + corroborated | MALICIOUS/CRITICAL |
+| Test3 | MALICIOUS | SUSPICIOUS (context) | MALICIOUS + corroborated | MALICIOUS/CRITICAL |
+| Test4 | MALICIOUS | SUSPICIOUS (context) | MALICIOUS + corroborated | MALICIOUS/CRITICAL |
+| TestBenign | MALICIOUS | SUSPICIOUS (context) | SUSPICIOUS, no artefact | **BENIGN** |
+
+Case-level false positives and misses are both empty. The Event Log engine still
+reads TestBenign as SUSPICIOUS/HIGH, so this fixes the Host contribution to the
+false positive, not the Event Log data-coverage limitation. A real Host detector
+requires distinct benign/malicious machines or per-window host snapshots plus
+behavioural features; the windowed prototype and SMOTE both failed to separate
+the same-machine captures (see `SKILL.md` and `references/results.md` in the
+`forensic-triage-ml` skill).
 
 ## One-command engine testing
 

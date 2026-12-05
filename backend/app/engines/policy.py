@@ -28,6 +28,15 @@ from app.parsers.eventlog_features import derive_model_features
 
 SCRIPT_BLOCK_PER_MINUTE = 1.0
 
+# Engines that produce configuration context but cannot corroborate and cannot
+# distinguish an attack window from normal use of the same machine. Their
+# verdicts are reported for the analyst but never escalate a case. The Host
+# engine's 15 features are lifetime counts (file sizes, task counts, log sizes),
+# which are identical before and after an intrusion, so treating them as
+# independent "suspicious" evidence double-counts a machine that simply looks
+# like the malicious training hosts.
+CONTEXT_ONLY_ENGINES = frozenset({"host"})
+
 
 def _count(payload: Mapping[str, Any], name: str) -> int:
     nested = payload.get("signals")
@@ -77,24 +86,37 @@ def assess_case(engines: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
 
     ``engines`` maps engine name to its result dict. A result may expose
     ``corroborated``/``corroboration_reasons`` (eventlog, memory) or just a
-    verdict (host). Aggregate-only engines cannot lift a case to CRITICAL.
+    verdict (host). Context-only engines (see ``CONTEXT_ONLY_ENGINES``) are
+    reported but excluded from the decision: they cannot corroborate and cannot
+    combine with each other to lift a case. The 80/65/55 thresholds themselves
+    are unchanged.
     """
     available = {
         name: result
         for name, result in engines.items()
         if result.get("available", True)
     }
+    context = {
+        name: result.get("verdict")
+        for name, result in available.items()
+        if name in CONTEXT_ONLY_ENGINES
+    }
+    decisive = {
+        name: result
+        for name, result in available.items()
+        if name not in CONTEXT_ONLY_ENGINES
+    }
     malicious = [
-        name for name, result in available.items()
+        name for name, result in decisive.items()
         if result.get("verdict") == "MALICIOUS"
     ]
     suspicious = [
-        name for name, result in available.items()
+        name for name, result in decisive.items()
         if result.get("verdict") == "SUSPICIOUS"
     ]
     corroborated = [
         name for name in malicious
-        if available[name].get("corroborated")
+        if decisive[name].get("corroborated")
     ]
 
     if malicious and corroborated:
@@ -104,10 +126,11 @@ def assess_case(engines: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
             "reason": (
                 "corroborated by "
                 + ", ".join(
-                    f"{name}: {'; '.join(available[name].get('corroboration_reasons', []))}"
+                    f"{name}: {'; '.join(decisive[name].get('corroboration_reasons', []))}"
                     for name in corroborated
                 )
             ),
+            "context_only": context,
         }
     if malicious or len(suspicious) >= 2:
         return {
@@ -118,9 +141,15 @@ def assess_case(engines: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
                 f"corroborated it (malicious={malicious or 'none'}, "
                 f"suspicious={suspicious or 'none'})"
             ),
+            "context_only": context,
         }
     return {
         "verdict": "BENIGN",
         "threat_level": "LOW",
-        "reason": "no engine flagged the capture",
+        "reason": (
+            "no corroborating engine flagged the capture"
+            if context
+            else "no engine flagged the capture"
+        ),
+        "context_only": context,
     }

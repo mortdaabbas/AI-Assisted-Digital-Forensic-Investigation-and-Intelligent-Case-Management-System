@@ -70,6 +70,33 @@ class HostFlagAnalysisTests(unittest.TestCase):
         labels = [flag["feature"] for flag in analysis["weak_flags"]]
         self.assertIn("lolbin_prefetch_count", labels)
 
+    def test_configuration_only_verdict_is_capped_at_suspicious(self) -> None:
+        # A vector close to the malicious Atomic rows: high probability, but the
+        # engine must never call a configuration snapshot MALICIOUS.
+        result = self.engine.score(host_features(
+            evtx_count=138,
+            prefetch_count=293,
+            registry_count=30,
+            browser_count=13,
+            total_files=1236,
+            total_size_mb=1120.74,
+            lolbin_prefetch_count=8,
+            evtx_total_size_mb=106.66,
+            security_evtx_size_mb=17.07,
+            powershell_evtx_size_mb=15.0,
+            scheduled_tasks_count=257,
+            lnk_jumplist_count=52,
+            srum_size_mb=4.44,
+            amcache_size_mb=2.25,
+        ))
+        self.assertTrue(result["aggregate_only"])
+        self.assertEqual(result["verdict_cap"], "SUSPICIOUS")
+        self.assertNotEqual(result["verdict"], "MALICIOUS")
+        self.assertEqual(result["configuration_risk_score"], result["risk_score"])
+        if result["raw_verdict"] == "MALICIOUS":
+            self.assertEqual(result["verdict"], "SUSPICIOUS")
+            self.assertEqual(result["threat_level"], "HIGH")
+
 
 class SmoteTests(unittest.TestCase):
     def test_balances_minority_and_preserves_majority(self) -> None:
