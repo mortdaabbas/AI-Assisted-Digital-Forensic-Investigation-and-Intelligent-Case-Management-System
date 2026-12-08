@@ -1,0 +1,18 @@
+host,label,label_source,machine_group,source_file,source_format,reg_run_values,reg_runonce_values,reg_policy_run_values,reg_services,reg_svchost_services,reg_disabled_services,reg_ifeo_subkeys,reg_ifeo_debuggers,reg_uninstall_entries,reg_usbstor_devices,reg_defender_exclusions,reg_appinit_dlls,reg_winlogon_shell_modified,reg_winlogon_userinit_modified,reg_autologon,reg_uac_enabled,reg_svchost_groups,reg_bho_subkeys
+Part1,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part1\KAPE_Out\C\Windows\System32\config,hive,1,0,,747,250,17,37,0,26,,5,0,0,0,0,1,64,1.0
+Part2,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part2\KAPE_Out\C\Windows\System32\config,hive,1,0,,747,250,17,37,0,26,,5,0,0,0,0,1,64,1.0
+Part3,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part3\KAPE_Out\C\Windows\System32\config,hive,1,0,,723,227,17,37,0,26,,5,0,0,0,0,1,64,1.0
+Part4,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part4\KAPE_Out\C\Windows\System32\config,hive,1,0,,723,227,17,37,0,26,,5,0,0,0,0,1,64,1.0
+Part6,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part6\KAPE_Out\C\Windows\System32\config,hive,1,0,,727,229,17,38,0,26,,5,0,0,0,0,1,68,1.0
+Benign_1_Busy,0,campaign_capture,MOMO,E:\AI-dataset\atomin red\Benign_1_Busy\KAPE_Out\C\Windows\System32\config,hive,2,0,,746,250,17,37,0,22,,1,0,0,0,0,1,64,1.0
+Benign_2_Clean,0,campaign_capture,MOMO,E:\AI-dataset\atomin red\Benign_2_Clean\KAPE_Out\C\Windows\System32\config,hive,2,0,,722,227,17,37,0,22,,1,0,0,0,0,1,64,1.0
+Mendeley_PC1,0,assumed_normal_unlabelled,Mendeley_PC1,E:\AI-dataset\mendeley_registry\registry1.reg,reg,1,0,,656,224,12,21,0,13,,0,0,0,0,0,1,39,
+Mendeley_PC2,0,assumed_normal_unlabelled,Mendeley_PC2,E:\AI-dataset\mendeley_registry\registry2.reg,reg,13,0,,761,221,15,27,0,47,4.0,0,0,0,0,0,1,38,4.0
+Mendeley_PC3,0,assumed_normal_unlabelled,Mendeley_PC3,E:\AI-dataset\mendeley_registry\registry3.reg,reg,15,0,,792,222,15,72,0,50,1.0,0,0,0,0,0,1,38,3.0
+reghive_win10_2004,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win10\VanillaWindowsRegistryHives\Windows10\2004\W10_2004_Pro_20211109_19041.1348\RegistryHives.zip,hive,2,0,,702,233,16,23,0,16,,0,0,0,0,1,1,42,1.0
+reghive_win10_20H2,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win10\VanillaWindowsRegistryHives\Windows10\20H2\W10_20H2__Pro_20220315_19041.1586\RegistryHives.zip,hive,2,0,,702,233,16,23,0,16,,0,0,0,0,1,1,42,1.0
+reghive_win10_21H1,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win10\VanillaWindowsRegistryHives\Windows10\21H1\W10_21H1__Pro_20220315_19041.1586\RegistryHives.zip,hive,2,0,,702,233,16,23,0,16,,0,0,0,0,1,1,42,1.0
+reghive_win10_21H2,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win10\VanillaWindowsRegistryHives\Windows10\21H2\W10_21H2_Pro_20230321_19044.2728\RegistryHives.zip,hive,2,0,,704,235,17,23,0,17,,0,0,0,0,1,1,43,1.0
+reghive_win10_22H2,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win10\VanillaWindowsRegistryHives\Windows10\22H2\W10_22H2_Pro_20230321_19045.2728\RegistryHives.zip,hive,2,0,,704,235,17,23,0,17,,0,0,0,0,1,1,43,1.0
+reghive_win11_21H2,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win11\21H2\RegistryHives18.zip,hive,1,0,,717,241,15,24,0,13,,0,0,0,0,0,1,49,1.0
+reghive_win11_22H2,0,vanilla_clean_install,reghive_vanilla,E:\AI-dataset\reghive\win11\22H2\RegistryHives7.zip,hive,2,0,,723,246,15,25,0,16,,0,0,0,0,0,1,52,1.0

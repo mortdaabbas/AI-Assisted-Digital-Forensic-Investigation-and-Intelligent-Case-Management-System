@@ -1,0 +1,871 @@
+{
+  "features": [
+    "reg_run_values",
+    "reg_runonce_values",
+    "reg_policy_run_values",
+    "reg_services",
+    "reg_svchost_services",
+    "reg_disabled_services",
+    "reg_ifeo_subkeys",
+    "reg_ifeo_debuggers",
+    "reg_uninstall_entries",
+    "reg_usbstor_devices",
+    "reg_defender_exclusions",
+    "reg_appinit_dlls",
+    "reg_winlogon_shell_modified",
+    "reg_winlogon_userinit_modified",
+    "reg_autologon",
+    "reg_uac_enabled",
+    "reg_svchost_groups",
+    "reg_bho_subkeys"
+  ],
+  "rows": 17,
+  "label_counts": {
+    "0": 12,
+    "1": 5
+  },
+  "machine_groups": {
+    "MOMO": 7,
+    "Mendeley_PC1": 1,
+    "Mendeley_PC2": 1,
+    "Mendeley_PC3": 1,
+    "reghive_vanilla": 7
+  },
+  "label_sources": {
+    "campaign_capture": 7,
+    "vanilla_clean_install": 7,
+    "assumed_normal_unlabelled": 3
+  },
+  "leave_one_out": {
+    "per_host": [
+      {
+        "host": "Part1",
+        "label": 1,
+        "machine_group": "MOMO",
+        "p": 0.9566
+      },
+      {
+        "host": "Part2",
+        "label": 1,
+        "machine_group": "MOMO",
+        "p": 0.9566
+      },
+      {
+        "host": "Part3",
+        "label": 1,
+        "machine_group": "MOMO",
+        "p": 0.9566
+      },
+      {
+        "host": "Part4",
+        "label": 1,
+        "machine_group": "MOMO",
+        "p": 0.9566
+      },
+      {
+        "host": "Part6",
+        "label": 1,
+        "machine_group": "MOMO",
+        "p": 0.9566
+      },
+      {
+        "host": "Benign_1_Busy",
+        "label": 0,
+        "machine_group": "MOMO",
+        "p": 0.0619
+      },
+      {
+        "host": "Benign_2_Clean",
+        "label": 0,
+        "machine_group": "MOMO",
+        "p": 0.0617
+      },
+      {
+        "host": "Mendeley_PC1",
+        "label": 0,
+        "machine_group": "Mendeley_PC1",
+        "p": 0.0334
+      },
+      {
+        "host": "Mendeley_PC2",
+        "label": 0,
+        "machine_group": "Mendeley_PC2",
+        "p": 0.0279
+      },
+      {
+        "host": "Mendeley_PC3",
+        "label": 0,
+        "machine_group": "Mendeley_PC3",
+        "p": 0.0489
+      },
+      {
+        "host": "reghive_win10_2004",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.012
+      },
+      {
+        "host": "reghive_win10_20H2",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.012
+      },
+      {
+        "host": "reghive_win10_21H1",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.012
+      },
+      {
+        "host": "reghive_win10_21H2",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.0137
+      },
+      {
+        "host": "reghive_win10_22H2",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.0137
+      },
+      {
+        "host": "reghive_win11_21H2",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.0346
+      },
+      {
+        "host": "reghive_win11_22H2",
+        "label": 0,
+        "machine_group": "reghive_vanilla",
+        "p": 0.0129
+      }
+    ],
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "at_0_5": {
+      "threshold": 0.5,
+      "tp": 5,
+      "fp": 0,
+      "tn": 12,
+      "fn": 0,
+      "accuracy": 1.0
+    }
+  },
+  "leave_one_machine_out": [
+    {
+      "held_out_machine": "MOMO",
+      "test_rows": 7,
+      "test_labels": [
+        0,
+        1
+      ],
+      "train_labels": [
+        0
+      ],
+      "predictions": [
+        {
+          "host": "Part1",
+          "label": 1,
+          "p": 0.0
+        },
+        {
+          "host": "Part2",
+          "label": 1,
+          "p": 0.0
+        },
+        {
+          "host": "Part3",
+          "label": 1,
+          "p": 0.0
+        },
+        {
+          "host": "Part4",
+          "label": 1,
+          "p": 0.0
+        },
+        {
+          "host": "Part6",
+          "label": 1,
+          "p": 0.0
+        },
+        {
+          "host": "Benign_1_Busy",
+          "label": 0,
+          "p": 0.0
+        },
+        {
+          "host": "Benign_2_Clean",
+          "label": 0,
+          "p": 0.0
+        }
+      ],
+      "note": "training side has only one class; probabilities are the base rate, so this fold cannot measure the missing class",
+      "at_0_5": {
+        "threshold": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "tn": 2,
+        "fn": 5,
+        "accuracy": 0.2857
+      }
+    },
+    {
+      "held_out_machine": "Mendeley_PC1",
+      "test_rows": 1,
+      "test_labels": [
+        0
+      ],
+      "train_labels": [
+        0,
+        1
+      ],
+      "predictions": [
+        {
+          "host": "Mendeley_PC1",
+          "label": 0,
+          "p": 0.0334
+        }
+      ],
+      "at_0_5": {
+        "threshold": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "accuracy": 1.0
+      }
+    },
+    {
+      "held_out_machine": "Mendeley_PC2",
+      "test_rows": 1,
+      "test_labels": [
+        0
+      ],
+      "train_labels": [
+        0,
+        1
+      ],
+      "predictions": [
+        {
+          "host": "Mendeley_PC2",
+          "label": 0,
+          "p": 0.0279
+        }
+      ],
+      "at_0_5": {
+        "threshold": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "accuracy": 1.0
+      }
+    },
+    {
+      "held_out_machine": "Mendeley_PC3",
+      "test_rows": 1,
+      "test_labels": [
+        0
+      ],
+      "train_labels": [
+        0,
+        1
+      ],
+      "predictions": [
+        {
+          "host": "Mendeley_PC3",
+          "label": 0,
+          "p": 0.0489
+        }
+      ],
+      "at_0_5": {
+        "threshold": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "accuracy": 1.0
+      }
+    },
+    {
+      "held_out_machine": "reghive_vanilla",
+      "test_rows": 7,
+      "test_labels": [
+        0
+      ],
+      "train_labels": [
+        0,
+        1
+      ],
+      "predictions": [
+        {
+          "host": "reghive_win10_2004",
+          "label": 0,
+          "p": 0.0304
+        },
+        {
+          "host": "reghive_win10_20H2",
+          "label": 0,
+          "p": 0.0304
+        },
+        {
+          "host": "reghive_win10_21H1",
+          "label": 0,
+          "p": 0.0304
+        },
+        {
+          "host": "reghive_win10_21H2",
+          "label": 0,
+          "p": 0.0396
+        },
+        {
+          "host": "reghive_win10_22H2",
+          "label": 0,
+          "p": 0.0396
+        },
+        {
+          "host": "reghive_win11_21H2",
+          "label": 0,
+          "p": 0.0768
+        },
+        {
+          "host": "reghive_win11_22H2",
+          "label": 0,
+          "p": 0.0322
+        }
+      ],
+      "at_0_5": {
+        "threshold": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "tn": 7,
+        "fn": 0,
+        "accuracy": 1.0
+      }
+    }
+  ],
+  "confound": "All malicious rows are from the single MOMO machine; the extra benign rows are other machines. LOO therefore rewards machine identity, and the leave-MOMO-machine-out fold has no malicious training rows, so cross-machine malicious recall is unmeasurable.",
+  "evaluation_captures": {
+    "rows": [
+      {
+        "host": "Test1",
+        "label": 1,
+        "label_source": "evaluation_capture",
+        "p": 0.9651,
+        "verdict": "malicious"
+      },
+      {
+        "host": "Test2",
+        "label": 1,
+        "label_source": "evaluation_capture",
+        "p": 0.9651,
+        "verdict": "malicious"
+      },
+      {
+        "host": "Test3",
+        "label": 1,
+        "label_source": "evaluation_capture",
+        "p": 0.9651,
+        "verdict": "malicious"
+      },
+      {
+        "host": "Test4",
+        "label": 1,
+        "label_source": "evaluation_capture",
+        "p": 0.9651,
+        "verdict": "malicious"
+      },
+      {
+        "host": "TestBenign",
+        "label": 0,
+        "label_source": "evaluation_capture",
+        "p": 0.9651,
+        "verdict": "malicious"
+      }
+    ],
+    "at_0_5": {
+      "threshold": 0.5,
+      "tp": 4,
+      "fp": 1,
+      "tn": 0,
+      "fn": 0,
+      "accuracy": 0.8
+    },
+    "note": "Test1-4/TestBenign registry hives are scored only; they are never added to the training CSV. All captures are the same physical MOMO machine as the training captures, so this is not a cross-machine test."
+  },
+  "evaluation_skipped": [],
+  "dataset": [
+    {
+      "host": "Part1",
+      "label": 1,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Part1\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 747,
+      "reg_svchost_services": 250,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 37,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 26,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 5,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 64,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Part2",
+      "label": 1,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Part2\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 747,
+      "reg_svchost_services": 250,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 37,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 26,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 5,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 64,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Part3",
+      "label": 1,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Part3\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 723,
+      "reg_svchost_services": 227,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 37,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 26,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 5,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 64,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Part4",
+      "label": 1,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Part4\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 723,
+      "reg_svchost_services": 227,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 37,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 26,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 5,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 64,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Part6",
+      "label": 1,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Part6\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 727,
+      "reg_svchost_services": 229,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 38,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 26,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 5,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 68,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Benign_1_Busy",
+      "label": 0,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Benign_1_Busy\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 746,
+      "reg_svchost_services": 250,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 37,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 22,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 1,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 64,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Benign_2_Clean",
+      "label": 0,
+      "label_source": "campaign_capture",
+      "machine_group": "MOMO",
+      "source_file": "E:\\AI-dataset\\atomin red\\Benign_2_Clean\\KAPE_Out\\C\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 722,
+      "reg_svchost_services": 227,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 37,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 22,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 1,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 64,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "Mendeley_PC1",
+      "label": 0,
+      "label_source": "assumed_normal_unlabelled",
+      "machine_group": "Mendeley_PC1",
+      "source_file": "E:\\AI-dataset\\mendeley_registry\\registry1.reg",
+      "source_format": "reg",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 656,
+      "reg_svchost_services": 224,
+      "reg_disabled_services": 12,
+      "reg_ifeo_subkeys": 21,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 13,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 39,
+      "reg_bho_subkeys": NaN
+    },
+    {
+      "host": "Mendeley_PC2",
+      "label": 0,
+      "label_source": "assumed_normal_unlabelled",
+      "machine_group": "Mendeley_PC2",
+      "source_file": "E:\\AI-dataset\\mendeley_registry\\registry2.reg",
+      "source_format": "reg",
+      "reg_run_values": 13,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 761,
+      "reg_svchost_services": 221,
+      "reg_disabled_services": 15,
+      "reg_ifeo_subkeys": 27,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 47,
+      "reg_usbstor_devices": 4.0,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 38,
+      "reg_bho_subkeys": 4.0
+    },
+    {
+      "host": "Mendeley_PC3",
+      "label": 0,
+      "label_source": "assumed_normal_unlabelled",
+      "machine_group": "Mendeley_PC3",
+      "source_file": "E:\\AI-dataset\\mendeley_registry\\registry3.reg",
+      "source_format": "reg",
+      "reg_run_values": 15,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 792,
+      "reg_svchost_services": 222,
+      "reg_disabled_services": 15,
+      "reg_ifeo_subkeys": 72,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 50,
+      "reg_usbstor_devices": 1.0,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 38,
+      "reg_bho_subkeys": 3.0
+    },
+    {
+      "host": "reghive_win10_2004",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win10\\VanillaWindowsRegistryHives\\Windows10\\2004\\W10_2004_Pro_20211109_19041.1348\\RegistryHives.zip",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 702,
+      "reg_svchost_services": 233,
+      "reg_disabled_services": 16,
+      "reg_ifeo_subkeys": 23,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 16,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 1,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 42,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "reghive_win10_20H2",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win10\\VanillaWindowsRegistryHives\\Windows10\\20H2\\W10_20H2__Pro_20220315_19041.1586\\RegistryHives.zip",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 702,
+      "reg_svchost_services": 233,
+      "reg_disabled_services": 16,
+      "reg_ifeo_subkeys": 23,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 16,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 1,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 42,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "reghive_win10_21H1",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win10\\VanillaWindowsRegistryHives\\Windows10\\21H1\\W10_21H1__Pro_20220315_19041.1586\\RegistryHives.zip",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 702,
+      "reg_svchost_services": 233,
+      "reg_disabled_services": 16,
+      "reg_ifeo_subkeys": 23,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 16,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 1,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 42,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "reghive_win10_21H2",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win10\\VanillaWindowsRegistryHives\\Windows10\\21H2\\W10_21H2_Pro_20230321_19044.2728\\RegistryHives.zip",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 704,
+      "reg_svchost_services": 235,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 23,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 17,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 1,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 43,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "reghive_win10_22H2",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win10\\VanillaWindowsRegistryHives\\Windows10\\22H2\\W10_22H2_Pro_20230321_19045.2728\\RegistryHives.zip",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 704,
+      "reg_svchost_services": 235,
+      "reg_disabled_services": 17,
+      "reg_ifeo_subkeys": 23,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 17,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 1,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 43,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "reghive_win11_21H2",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win11\\21H2\\RegistryHives18.zip",
+      "source_format": "hive",
+      "reg_run_values": 1,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 717,
+      "reg_svchost_services": 241,
+      "reg_disabled_services": 15,
+      "reg_ifeo_subkeys": 24,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 13,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 49,
+      "reg_bho_subkeys": 1.0
+    },
+    {
+      "host": "reghive_win11_22H2",
+      "label": 0,
+      "label_source": "vanilla_clean_install",
+      "machine_group": "reghive_vanilla",
+      "source_file": "E:\\AI-dataset\\reghive\\win11\\22H2\\RegistryHives7.zip",
+      "source_format": "hive",
+      "reg_run_values": 2,
+      "reg_runonce_values": 0,
+      "reg_policy_run_values": null,
+      "reg_services": 723,
+      "reg_svchost_services": 246,
+      "reg_disabled_services": 15,
+      "reg_ifeo_subkeys": 25,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 16,
+      "reg_usbstor_devices": NaN,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 52,
+      "reg_bho_subkeys": 1.0
+    }
+  ],
+  "verified_sources": [
+    {
+      "host": "Mendeley_PC1",
+      "file": "registry1.reg",
+      "bytes": 239290684,
+      "sha256": "04fef41fca459821c1995562ffa70c3dffc6e0979f2e22c419eefc32a4d4282f"
+    },
+    {
+      "host": "Mendeley_PC2",
+      "file": "registry2.reg",
+      "bytes": 353163328,
+      "sha256": "6129d4ba5ea36eb3573b881b942edfe9ec3c85a0fca4e61e943ca3e38af54a7e"
+    },
+    {
+      "host": "Mendeley_PC3",
+      "file": "registry3.reg",
+      "bytes": 413578278,
+      "sha256": "d666a108d7fdb62ce0315096df1e0c993bb4551e02bd13c34798ce297df036a4"
+    }
+  ],
+  "skipped_sources": [
+    {
+      "host": "Part5",
+      "reason": "no SOFTWARE/SYSTEM hives"
+    }
+  ],
+  "mendeley_label_note": "The Mendeley ghkms3cgbg description says the snapshots came from PCs that were not in active use; it does not provide benign/malicious labels. Rows from it are label 0 by assumption (label_source=assumed_normal_unlabelled), not ground truth. registry4.reg is a transformed/key-value version and is not counted as an independent host.",
+  "reghive_label_note": "VanillaWindowsRegistryHives is a recursive KAPE registry dump of clean (vanilla) Windows installs. label=0 is intrinsic to the corpus (label_source=vanilla_clean_install). Only the latest snapshot per OS version is used, and all of them share one machine_group (reghive_vanilla), because the win11 archives are sequential snapshots of one or two VMs rather than independent machines.",
+  "csv": "E:\\AI-test\\backend\\app\\models\\host_registry_training_data.csv"
+}

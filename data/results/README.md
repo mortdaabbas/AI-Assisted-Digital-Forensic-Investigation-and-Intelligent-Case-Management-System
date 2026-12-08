@@ -288,3 +288,46 @@ python scripts\db_sync.py --import data\results\memory_training_data.csv.gz --en
 ```
 
 Unchanged files are skipped using `sync_state`; use `--force` to re-import.
+
+## Registry-first Host experiment (not deployed)
+
+`scripts\experiment_host_registry.py` builds a separate 18-feature registry
+contract from `SOFTWARE` + `SYSTEM` (Run/RunOnce, services, IFEO, uninstall,
+USBSTOR, Defender exclusions, AppInit, Winlogon, UAC, Svchost groups, BHO). It
+is not the deployed 15-feature Host model and does not modify it.
+
+Real, checksum-verified benign sources were added:
+
+- Mendeley `ghkms3cgbg` `registry1-3.reg` (three different PCs, UTF-16 exports).
+  The dataset gives **no benign/malicious labels**; rows are `label=0` by
+  assumption (`label_source=assumed_normal_unlabelled`). `registry4.reg` is a
+  transformed duplicate and is not a separate host.
+- `VanillaWindowsRegistryHives` (clean Windows installs). The latest snapshot
+  per OS version is used: win10 2004/20H2/21H1/21H2/22H2 and win11
+  21H2/22H2, all `label_source=vanilla_clean_install`. Win11 archives are
+  sequential snapshots of one or two VMs, so all seven share one
+  `machine_group=reghive_vanilla` and are not treated as independent machines.
+  These zips use Deflate64; install `zipfile-deflate64` to read them.
+
+Result on 17 rows (5 malicious, 12 benign):
+
+- LOO ROC AUC 1.0 / PR AUC 1.0 / accuracy 1.0.
+- Leave-one-machine-out, the honest test: holding out `MOMO` leaves **zero**
+  malicious training rows, so all 7 malicious/benign MOMO rows score 0.0 and
+  accuracy is 0.286. Malicious recall on an unseen machine is unmeasurable.
+- Held-out benign machines are correctly low: Mendeley PC1-3 0.03-0.05,
+  reghive 0.03-0.08.
+- Evaluation captures (never trained on): Test1-Test4 and TestBenign all score
+  **0.9651**, i.e. TestBenign is a false positive. The registry state of the
+  five captures is nearly identical and `reg_run_values=1` matches the malicious
+  MOMO rows, so the model cannot separate them.
+
+Conclusion: adding the verified benign registry corpora fixes the benign
+shortage inside the training table, but does **not** produce a deployable Host
+detector. The LOO score is machine/version identity, the honest cross-machine
+fold has no malicious examples, and TestBenign still scores malicious. The
+deployed Host model stays unchanged and context-only.
+
+Artifacts: `backend\app\models\host_registry_training_data.csv`,
+`data\results\host_registry_experiment.json`. Evaluation hives are read in place
+and are never added to the CSV.
