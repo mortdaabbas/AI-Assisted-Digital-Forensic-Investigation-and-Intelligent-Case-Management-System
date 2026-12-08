@@ -6,6 +6,7 @@ Part4,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part4\KAPE_Out\C\Windows\
 Part6,1,campaign_capture,MOMO,E:\AI-dataset\atomin red\Part6\KAPE_Out\C\Windows\System32\config,hive,1,0,,727,229,17,38,0,26,,5,0,0,0,0,1,68,1.0
 Benign_1_Busy,0,campaign_capture,MOMO,E:\AI-dataset\atomin red\Benign_1_Busy\KAPE_Out\C\Windows\System32\config,hive,2,0,,746,250,17,37,0,22,,1,0,0,0,0,1,64,1.0
 Benign_2_Clean,0,campaign_capture,MOMO,E:\AI-dataset\atomin red\Benign_2_Clean\KAPE_Out\C\Windows\System32\config,hive,2,0,,722,227,17,37,0,22,,1,0,0,0,0,1,64,1.0
+LoneWolf,1,user_declared_malicious,LoneWolf,E:\AI-dataset\malicious\I\Windows\System32\config,hive,4,1,1.0,655,205,13,49,0,29,1.0,0,0,0,0,0,1,33,2.0
 Mendeley_PC1,0,assumed_normal_unlabelled,Mendeley_PC1,E:\AI-dataset\mendeley_registry\registry1.reg,reg,1,0,,656,224,12,21,0,13,,0,0,0,0,0,1,39,
 Mendeley_PC2,0,assumed_normal_unlabelled,Mendeley_PC2,E:\AI-dataset\mendeley_registry\registry2.reg,reg,13,0,,761,221,15,27,0,47,4.0,0,0,0,0,0,1,38,4.0
 Mendeley_PC3,0,assumed_normal_unlabelled,Mendeley_PC3,E:\AI-dataset\mendeley_registry\registry3.reg,reg,15,0,,792,222,15,72,0,50,1.0,0,0,0,0,0,1,38,3.0

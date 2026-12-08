@@ -19,13 +19,14 @@
     "reg_svchost_groups",
     "reg_bho_subkeys"
   ],
-  "rows": 17,
+  "rows": 18,
   "label_counts": {
     "0": 12,
-    "1": 5
+    "1": 6
   },
   "machine_groups": {
     "MOMO": 7,
+    "LoneWolf": 1,
     "Mendeley_PC1": 1,
     "Mendeley_PC2": 1,
     "Mendeley_PC3": 1,
@@ -34,7 +35,8 @@
   "label_sources": {
     "campaign_capture": 7,
     "vanilla_clean_install": 7,
-    "assumed_normal_unlabelled": 3
+    "assumed_normal_unlabelled": 3,
+    "user_declared_malicious": 1
   },
   "leave_one_out": {
     "per_host": [
@@ -42,114 +44,120 @@
         "host": "Part1",
         "label": 1,
         "machine_group": "MOMO",
-        "p": 0.9566
+        "p": 0.922
       },
       {
         "host": "Part2",
         "label": 1,
         "machine_group": "MOMO",
-        "p": 0.9566
+        "p": 0.922
       },
       {
         "host": "Part3",
         "label": 1,
         "machine_group": "MOMO",
-        "p": 0.9566
+        "p": 0.9245
       },
       {
         "host": "Part4",
         "label": 1,
         "machine_group": "MOMO",
-        "p": 0.9566
+        "p": 0.9245
       },
       {
         "host": "Part6",
         "label": 1,
         "machine_group": "MOMO",
-        "p": 0.9566
+        "p": 0.9245
       },
       {
         "host": "Benign_1_Busy",
         "label": 0,
         "machine_group": "MOMO",
-        "p": 0.0619
+        "p": 0.1547
       },
       {
         "host": "Benign_2_Clean",
         "label": 0,
         "machine_group": "MOMO",
-        "p": 0.0617
+        "p": 0.1608
+      },
+      {
+        "host": "LoneWolf",
+        "label": 1,
+        "machine_group": "LoneWolf",
+        "p": 0.0174
       },
       {
         "host": "Mendeley_PC1",
         "label": 0,
         "machine_group": "Mendeley_PC1",
-        "p": 0.0334
+        "p": 0.0361
       },
       {
         "host": "Mendeley_PC2",
         "label": 0,
         "machine_group": "Mendeley_PC2",
-        "p": 0.0279
+        "p": 0.2523
       },
       {
         "host": "Mendeley_PC3",
         "label": 0,
         "machine_group": "Mendeley_PC3",
-        "p": 0.0489
+        "p": 0.8025
       },
       {
         "host": "reghive_win10_2004",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.012
+        "p": 0.0276
       },
       {
         "host": "reghive_win10_20H2",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.012
+        "p": 0.0276
       },
       {
         "host": "reghive_win10_21H1",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.012
+        "p": 0.0276
       },
       {
         "host": "reghive_win10_21H2",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.0137
+        "p": 0.0276
       },
       {
         "host": "reghive_win10_22H2",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.0137
+        "p": 0.0276
       },
       {
         "host": "reghive_win11_21H2",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.0346
+        "p": 0.0308
       },
       {
         "host": "reghive_win11_22H2",
         "label": 0,
         "machine_group": "reghive_vanilla",
-        "p": 0.0129
+        "p": 0.0276
       }
     ],
-    "roc_auc": 1.0,
-    "pr_auc": 1.0,
+    "roc_auc": 0.8333,
+    "pr_auc": 0.8889,
     "at_0_5": {
       "threshold": 0.5,
       "tp": 5,
-      "fp": 0,
-      "tn": 12,
-      "fn": 0,
-      "accuracy": 1.0
+      "fp": 1,
+      "tn": 11,
+      "fn": 1,
+      "accuracy": 0.8889
     }
   },
   "leave_one_machine_out": [
@@ -161,46 +169,46 @@
         1
       ],
       "train_labels": [
-        0
+        0,
+        1
       ],
       "predictions": [
         {
           "host": "Part1",
           "label": 1,
-          "p": 0.0
+          "p": 0.012
         },
         {
           "host": "Part2",
           "label": 1,
-          "p": 0.0
+          "p": 0.012
         },
         {
           "host": "Part3",
           "label": 1,
-          "p": 0.0
+          "p": 0.012
         },
         {
           "host": "Part4",
           "label": 1,
-          "p": 0.0
+          "p": 0.012
         },
         {
           "host": "Part6",
           "label": 1,
-          "p": 0.0
+          "p": 0.012
         },
         {
           "host": "Benign_1_Busy",
           "label": 0,
-          "p": 0.0
+          "p": 0.012
         },
         {
           "host": "Benign_2_Clean",
           "label": 0,
-          "p": 0.0
+          "p": 0.012
         }
       ],
-      "note": "training side has only one class; probabilities are the base rate, so this fold cannot measure the missing class",
       "at_0_5": {
         "threshold": 0.5,
         "tp": 0,
@@ -208,6 +216,32 @@
         "tn": 2,
         "fn": 5,
         "accuracy": 0.2857
+      }
+    },
+    {
+      "held_out_machine": "LoneWolf",
+      "test_rows": 1,
+      "test_labels": [
+        1
+      ],
+      "train_labels": [
+        0,
+        1
+      ],
+      "predictions": [
+        {
+          "host": "LoneWolf",
+          "label": 1,
+          "p": 0.0174
+        }
+      ],
+      "at_0_5": {
+        "threshold": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 1,
+        "accuracy": 0.0
       }
     },
     {
@@ -224,7 +258,7 @@
         {
           "host": "Mendeley_PC1",
           "label": 0,
-          "p": 0.0334
+          "p": 0.0361
         }
       ],
       "at_0_5": {
@@ -250,7 +284,7 @@
         {
           "host": "Mendeley_PC2",
           "label": 0,
-          "p": 0.0279
+          "p": 0.2523
         }
       ],
       "at_0_5": {
@@ -276,16 +310,16 @@
         {
           "host": "Mendeley_PC3",
           "label": 0,
-          "p": 0.0489
+          "p": 0.8025
         }
       ],
       "at_0_5": {
         "threshold": 0.5,
         "tp": 0,
-        "fp": 0,
-        "tn": 1,
+        "fp": 1,
+        "tn": 0,
         "fn": 0,
-        "accuracy": 1.0
+        "accuracy": 0.0
       }
     },
     {
@@ -302,37 +336,37 @@
         {
           "host": "reghive_win10_2004",
           "label": 0,
-          "p": 0.0304
+          "p": 0.1299
         },
         {
           "host": "reghive_win10_20H2",
           "label": 0,
-          "p": 0.0304
+          "p": 0.1299
         },
         {
           "host": "reghive_win10_21H1",
           "label": 0,
-          "p": 0.0304
+          "p": 0.1299
         },
         {
           "host": "reghive_win10_21H2",
           "label": 0,
-          "p": 0.0396
+          "p": 0.1299
         },
         {
           "host": "reghive_win10_22H2",
           "label": 0,
-          "p": 0.0396
+          "p": 0.1299
         },
         {
           "host": "reghive_win11_21H2",
           "label": 0,
-          "p": 0.0768
+          "p": 0.1417
         },
         {
           "host": "reghive_win11_22H2",
           "label": 0,
-          "p": 0.0322
+          "p": 0.1299
         }
       ],
       "at_0_5": {
@@ -345,42 +379,42 @@
       }
     }
   ],
-  "confound": "All malicious rows are from the single MOMO machine; the extra benign rows are other machines. LOO therefore rewards machine identity, and the leave-MOMO-machine-out fold has no malicious training rows, so cross-machine malicious recall is unmeasurable.",
+  "confound": "There are only two malicious machines: the MOMO captures (campaign labels) and LoneWolf (the same image already present in the deployed Host CSV as row 'I'). All other rows are benign machines. A high LOO score still reflects machine identity, not attack behaviour: holding out LoneWolf makes it score 0.0, and holding out MOMO makes every MOMO row score 0.0. Two malicious machines are not enough to learn a cross-machine registry signature, and TestBenign (same MOMO machine) still scores malicious.",
   "evaluation_captures": {
     "rows": [
       {
         "host": "Test1",
         "label": 1,
         "label_source": "evaluation_capture",
-        "p": 0.9651,
+        "p": 0.9412,
         "verdict": "malicious"
       },
       {
         "host": "Test2",
         "label": 1,
         "label_source": "evaluation_capture",
-        "p": 0.9651,
+        "p": 0.9412,
         "verdict": "malicious"
       },
       {
         "host": "Test3",
         "label": 1,
         "label_source": "evaluation_capture",
-        "p": 0.9651,
+        "p": 0.9412,
         "verdict": "malicious"
       },
       {
         "host": "Test4",
         "label": 1,
         "label_source": "evaluation_capture",
-        "p": 0.9651,
+        "p": 0.9412,
         "verdict": "malicious"
       },
       {
         "host": "TestBenign",
         "label": 0,
         "label_source": "evaluation_capture",
-        "p": 0.9651,
+        "p": 0.9412,
         "verdict": "malicious"
       }
     ],
@@ -405,7 +439,7 @@
       "source_format": "hive",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 747,
       "reg_svchost_services": 250,
       "reg_disabled_services": 17,
@@ -431,7 +465,7 @@
       "source_format": "hive",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 747,
       "reg_svchost_services": 250,
       "reg_disabled_services": 17,
@@ -457,7 +491,7 @@
       "source_format": "hive",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 723,
       "reg_svchost_services": 227,
       "reg_disabled_services": 17,
@@ -483,7 +517,7 @@
       "source_format": "hive",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 723,
       "reg_svchost_services": 227,
       "reg_disabled_services": 17,
@@ -509,7 +543,7 @@
       "source_format": "hive",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 727,
       "reg_svchost_services": 229,
       "reg_disabled_services": 17,
@@ -535,7 +569,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 746,
       "reg_svchost_services": 250,
       "reg_disabled_services": 17,
@@ -561,7 +595,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 722,
       "reg_svchost_services": 227,
       "reg_disabled_services": 17,
@@ -579,6 +613,32 @@
       "reg_bho_subkeys": 1.0
     },
     {
+      "host": "LoneWolf",
+      "label": 1,
+      "label_source": "user_declared_malicious",
+      "machine_group": "LoneWolf",
+      "source_file": "E:\\AI-dataset\\malicious\\I\\Windows\\System32\\config",
+      "source_format": "hive",
+      "reg_run_values": 4,
+      "reg_runonce_values": 1,
+      "reg_policy_run_values": 1.0,
+      "reg_services": 655,
+      "reg_svchost_services": 205,
+      "reg_disabled_services": 13,
+      "reg_ifeo_subkeys": 49,
+      "reg_ifeo_debuggers": 0,
+      "reg_uninstall_entries": 29,
+      "reg_usbstor_devices": 1.0,
+      "reg_defender_exclusions": 0,
+      "reg_appinit_dlls": 0,
+      "reg_winlogon_shell_modified": 0,
+      "reg_winlogon_userinit_modified": 0,
+      "reg_autologon": 0,
+      "reg_uac_enabled": 1,
+      "reg_svchost_groups": 33,
+      "reg_bho_subkeys": 2.0
+    },
+    {
       "host": "Mendeley_PC1",
       "label": 0,
       "label_source": "assumed_normal_unlabelled",
@@ -587,7 +647,7 @@
       "source_format": "reg",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 656,
       "reg_svchost_services": 224,
       "reg_disabled_services": 12,
@@ -613,7 +673,7 @@
       "source_format": "reg",
       "reg_run_values": 13,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 761,
       "reg_svchost_services": 221,
       "reg_disabled_services": 15,
@@ -639,7 +699,7 @@
       "source_format": "reg",
       "reg_run_values": 15,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 792,
       "reg_svchost_services": 222,
       "reg_disabled_services": 15,
@@ -665,7 +725,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 702,
       "reg_svchost_services": 233,
       "reg_disabled_services": 16,
@@ -691,7 +751,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 702,
       "reg_svchost_services": 233,
       "reg_disabled_services": 16,
@@ -717,7 +777,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 702,
       "reg_svchost_services": 233,
       "reg_disabled_services": 16,
@@ -743,7 +803,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 704,
       "reg_svchost_services": 235,
       "reg_disabled_services": 17,
@@ -769,7 +829,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 704,
       "reg_svchost_services": 235,
       "reg_disabled_services": 17,
@@ -795,7 +855,7 @@
       "source_format": "hive",
       "reg_run_values": 1,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 717,
       "reg_svchost_services": 241,
       "reg_disabled_services": 15,
@@ -821,7 +881,7 @@
       "source_format": "hive",
       "reg_run_values": 2,
       "reg_runonce_values": 0,
-      "reg_policy_run_values": null,
+      "reg_policy_run_values": NaN,
       "reg_services": 723,
       "reg_svchost_services": 246,
       "reg_disabled_services": 15,

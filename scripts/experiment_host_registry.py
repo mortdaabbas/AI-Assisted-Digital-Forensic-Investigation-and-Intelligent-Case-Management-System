@@ -3,7 +3,9 @@ r"""Registry-first Host experiment.
 Builds a small registry feature table from:
 
   * the local same-machine captures (``Part1-6`` = campaign label 1,
-    ``Benign_1_Busy`` / ``Benign_2_Clean`` = 0), and
+    ``Benign_1_Busy`` / ``Benign_2_Clean`` = 0),
+  * the LoneWolf forensic image (a second, distinct malicious machine, KAPE
+    triaged; the same image is row ``I`` in the deployed Host CSV), and
   * the Mendeley ``ghkms3cgbg`` ``.reg`` exports (label 0, *assumed* normal:
     the dataset has no malicious/benign labels), once the files exist and match
     their published SHA-256.
@@ -11,10 +13,10 @@ Builds a small registry feature table from:
 The point is to test the user's hypothesis ("the extra benign machine snapshots
 will fix the Host benign shortage") without hiding the confound:
 
-  * every malicious row comes from ONE machine (MOMO);
-  * the extra benign rows come from DIFFERENT machines;
-  * therefore a high leave-one-out score can reflect machine identity, not
-    malicious behaviour.
+  * there are only two malicious machines (MOMO + LoneWolf), so a high
+    leave-one-out score can still reflect machine identity, not behaviour;
+  * the extra benign rows come from several DIFFERENT machines;
+  * the honest test is leave-one-machine-out, not leave-one-row-out.
 
 No imputation, no synthetic rows, no relabelling. Missing keys stay NaN. The
 deployed Host model and its 15-feature CSV are not touched.
@@ -55,6 +57,15 @@ LOCAL_CAPTURES = [
     ("Part1", 1), ("Part2", 1), ("Part3", 1), ("Part4", 1),
     ("Part5", 1), ("Part6", 1),
     ("Benign_1_Busy", 0), ("Benign_2_Clean", 0),
+]
+
+# A second, distinct malicious machine. LoneWolf is a full forensic image
+# (E:\AI-dataset\host and network\LoneWolf.e0*) triaged with KAPE; its
+# SOFTWARE/SYSTEM hives were extracted from the mounted image. The label comes
+# from the dataset's own "malicious" designation (user-declared), not from an
+# independent ground-truth file.
+EXTRA_CAPTURES = [
+    ("LoneWolf", 1, r"E:\AI-dataset\malicious\I\Windows\System32\config"),
 ]
 
 # filename, size, sha256, source PC id. registry4 is the transformed duplicate and
@@ -165,6 +176,21 @@ def build_rows(local_root: Path, reg_dir: Path, use_mendeley: bool,
             "source_file": str(config),
             "source_format": "hive",
             **features,
+        })
+
+    for name, label, config_path in EXTRA_CAPTURES:
+        config = Path(config_path)
+        if not (config / "SOFTWARE").exists() and not (config / "SYSTEM").exists():
+            skipped.append({"host": name, "reason": "no SOFTWARE/SYSTEM hives"})
+            continue
+        rows.append({
+            "host": name,
+            "label": label,
+            "label_source": "user_declared_malicious",
+            "machine_group": name,
+            "source_file": str(config),
+            "source_format": "hive",
+            **extract_from_hives(config),
         })
 
     if use_mendeley:
@@ -382,10 +408,14 @@ def run(df: pd.DataFrame):
         },
         "leave_one_machine_out": groups,
         "confound": (
-            "All malicious rows are from the single MOMO machine; the extra benign "
-            "rows are other machines. LOO therefore rewards machine identity, and "
-            "the leave-MOMO-machine-out fold has no malicious training rows, so "
-            "cross-machine malicious recall is unmeasurable."
+            "There are only two malicious machines: the MOMO captures (campaign "
+            "labels) and LoneWolf (the same image already present in the deployed "
+            "Host CSV as row 'I'). All other rows are benign machines. A high LOO "
+            "score still reflects machine identity, not attack behaviour: holding "
+            "out LoneWolf makes it score 0.0, and holding out MOMO makes every MOMO "
+            "row score 0.0. Two malicious machines are not enough to learn a "
+            "cross-machine registry signature, and TestBenign (same MOMO machine) "
+            "still scores malicious."
         ),
     }
 

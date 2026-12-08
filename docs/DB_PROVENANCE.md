@@ -156,11 +156,12 @@ original score and labels it instead of deleting or silently replacing it:
   checksum-verified benign registry data: Mendeley `ghkms3cgbg` PCs (label 0 by
   assumption, the dataset has no labels) and `VanillaWindowsRegistryHives`
   clean installs (label 0 by construction). It is **not** the deployed model.
-  LOO is perfect but confounded, leave-MOMO-out has no malicious training rows,
-  and all five evaluation captures still score 0.9651 (TestBenign is a false
-  positive). Training rows: 5 malicious (one MOMO machine) / 12 benign (MOMO +
-  three Mendeley PCs + seven clean-install snapshots). Evaluation hives are
-  scored only and never written to the CSV.
+  LOO is 0.8333 but confounded, leave-one-machine-out misses both LoneWolf and
+  MOMO, and all five evaluation captures still score 0.9412 (TestBenign is a
+  false positive). Training rows: 6 malicious (MOMO + LoneWolf) / 12 benign
+  (MOMO + three Mendeley PCs + seven clean-install snapshots). LoneWolf is the
+  same image already recorded as row `I` in the deployed Host CSV. Evaluation
+  hives are scored only and never written to the CSV.
 
 Raw feature counts are never labelled with a derived-model schema. Atomic
 Event Log captures whose export lacks the pre-window family breakdown stay

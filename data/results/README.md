@@ -298,6 +298,10 @@ is not the deployed 15-feature Host model and does not modify it.
 
 Real, checksum-verified benign sources were added:
 
+- **LoneWolf** (`E:\AI-dataset\host and network\LoneWolf.e0*`, KAPE triage at
+  `E:\AI-dataset\malicious\I`): a second, distinct malicious machine, label 1
+  declared by the dataset designation (`label_source=user_declared_malicious`).
+  The same image is already row `I` in the deployed 15-feature Host CSV.
 - Mendeley `ghkms3cgbg` `registry1-3.reg` (three different PCs, UTF-16 exports).
   The dataset gives **no benign/malicious labels**; rows are `label=0` by
   assumption (`label_source=assumed_normal_unlabelled`). `registry4.reg` is a
@@ -309,25 +313,48 @@ Real, checksum-verified benign sources were added:
   `machine_group=reghive_vanilla` and are not treated as independent machines.
   These zips use Deflate64; install `zipfile-deflate64` to read them.
 
-Result on 17 rows (5 malicious, 12 benign):
+Result on 18 rows (6 malicious, 12 benign):
 
-- LOO ROC AUC 1.0 / PR AUC 1.0 / accuracy 1.0.
-- Leave-one-machine-out, the honest test: holding out `MOMO` leaves **zero**
-  malicious training rows, so all 7 malicious/benign MOMO rows score 0.0 and
-  accuracy is 0.286. Malicious recall on an unseen machine is unmeasurable.
-- Held-out benign machines are correctly low: Mendeley PC1-3 0.03-0.05,
-  reghive 0.03-0.08.
+- LOO ROC AUC 0.8333 / PR AUC 0.8889 / accuracy 0.889 (one malicious
+  miss, one benign false positive). Adding a second malicious machine breaks
+  the earlier perfect but fake 1.0.
+- Leave-one-machine-out, the honest test: holding out `LoneWolf` scores 0.0
+  (missed), holding out `MOMO` scores all 7 MOMO rows 0.0 (all missed), and
+  holding out `Mendeley_PC3` gives 1.0 (false positive). Held-out benign
+  reghive rows are correctly low (0.03-0.08).
 - Evaluation captures (never trained on): Test1-Test4 and TestBenign all score
-  **0.9651**, i.e. TestBenign is a false positive. The registry state of the
-  five captures is nearly identical and `reg_run_values=1` matches the malicious
-  MOMO rows, so the model cannot separate them.
+  0.9412, i.e. TestBenign is still a false positive. The registry state of the
+  five captures is nearly identical, so the model cannot separate them.
 
-Conclusion: adding the verified benign registry corpora fixes the benign
-shortage inside the training table, but does **not** produce a deployable Host
-detector. The LOO score is machine/version identity, the honest cross-machine
-fold has no malicious examples, and TestBenign still scores malicious. The
-deployed Host model stays unchanged and context-only.
+Conclusion: adding the verified benign corpora and the LoneWolf malicious
+machine fixes the benign shortage inside the training table, but does **not**
+produce a deployable Host detector. Two malicious machines are not enough to
+learn a cross-machine registry signature, the honest leave-one-machine-out folds
+miss, and TestBenign still scores malicious. The deployed Host model stays
+unchanged and context-only. LoneWolf was already present in the deployed
+15-feature Host CSV as row `I`; this experiment only adds its registry block.
 
 Artifacts: `backend\app\models\host_registry_training_data.csv`,
 `data\results\host_registry_experiment.json`. Evaluation hives are read in place
 and are never added to the CSV.
+
+## Benign laptop EVTX test (`data\evtx_laptop`)
+
+`data\evtx_laptop` contains 8 EVTX files (Application, Security, System,
+PowerShell-Operational, Defender-Operational, Bits-Client, WinRM, WMI-Activity),
+43.5 MB, and **no registry hives**. It is therefore a valid Event Log benign
+test but cannot test the Host/registry contract.
+
+Run with the current eventlog model (2026-12-05 artifact, trained on 2,822 rows
+including the AInception benign data):
+
+```
+python scripts\run_engine_tests.py -e --case LaptopTest ^
+  --evtx-dir data\evtx_laptop --meta data\test_meta.json --label benign
+```
+
+Result: 41,645 events scanned, 17,276 in the 7-day window, 7/7 coverage,
+malicious probability 0.0816, verdict **BENIGN/LOW**, case **BENIGN**. The older
+`LaptopTest_engine_results.json` (2026-12-03) recorded 0.9928/SUSPICIOUS under a
+pre-retrain model; the current artifact no longer false-positives on this laptop.
+The label is user-declared benign and is metadata only; no accuracy is computed.
