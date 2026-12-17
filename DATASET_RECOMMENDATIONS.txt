@@ -1,42 +1,9 @@
-=== HOST, MEMORY & EVENT LOG DATASET RECOMMENDATIONS ===
+=== MEMORY & EVENT LOG DATASET RECOMMENDATIONS ===
 
-This ranks the best datasets to extend training for each of your three pipelines.
-
-================================================================================
-1. HOST FORENSICS PIPELINE — Extend Disk Image Training
-================================================================================
-
-CURRENT STATUS:
-  - Training data: 2 samples (1 malicious + 1 benign) from E:\AI-dataset\host_artifacts\
-  - Model: xgboost_host_model.json (7 features, ROC AUC 0.5000 — random due to few samples)
-  - Need: More disk images (malicious + benign) for meaningful training
-
-BEST DATASETS TO EXTEND TRAINING:
-
-1. Mendeley Data — Dataset of Windows Forensics Artefacts
-   URL: https://data.mendeley.com/datasets/8dfh724hvc/1
-   Why: Same type of CTF/NIST disk images you already have
-   Contains: 13 disk images (Magnet CTF 2019-2022, NIST, Stolen Szechuan Sauce)
-   Format: evt.csv + file.csv per case (same structure as your existing data)
-   License: CC BY 4.0
-   How to use: Extract evt.csv + file.csv, run:
-     python scripts\build_host_training_data.py
-     python scripts\build_host_features.py --image-dir <extracted-benign-dir> --label 0 --append
-
-2. Create Benign Disk Images from Clean Windows
-   Method: Use KAPE to extract from a clean Windows installation
-   Advantage: Same structure as your Bngin image (EVTX, prefetch, registry, browser)
-   How-to:
-     kape --tsource C: --tdest <dest> --target KapeTriage --gui=false --ifw
-     python scripts\build_host_features.py --image-dir <dest> --label 0 --append
-
-3. GitHub — malware-malware/Datasets
-   URL: https://github.com/topics/windows-forensics
-   Why: Community-contributed forensic disk images
-   Look for: "forensic", "disk", "image", "windows" topics
+This ranks the best datasets to extend training for each of your pipelines.
 
 ================================================================================
-2. EVENT LOG PIPELINE — Extend MITRE Tactics Training
+1. EVENT LOG PIPELINE — Extend MITRE Tactics Training
 ================================================================================
 
 CURRENT STATUS:
@@ -69,7 +36,7 @@ BEST DATASETS TO EXTEND TRAINING:
    Note: More network-focused, but contains useful event features
 
 ================================================================================
-3. MEMORY FORENSICS PIPELINE — Extend Memory Dump Training
+2. MEMORY FORENSICS PIPELINE — Extend Memory Dump Training
 ================================================================================
 
 CURRENT STATUS:
@@ -122,12 +89,7 @@ Ranking by " Effort vs. Impact " for YOUR project:
    - Time: ~2 hours to extract features + append to CSV
    - Impact: Improves tactic generalization
 
-2nd: HOST FORENSICS — Need more disk images, but you already have the pipeline
-   - Best: Mendeley CTF dataset (same structure as what you have)
-   - Time: ~1 hour per disk image to extract features
-   - Impact: More samples = better XGBoost model
-
-3rd: MEMORY FORENSICS — Pre-existing pipeline, need labeled data
+2nd: MEMORY FORENSICS — Pre-existing pipeline, need labeled data
    - Best: CIC-MalMem-2022 (58K instances ready-to-use)
    - Time: ~30 min to download + format check
    - Impact: Complements your existing pipelines
@@ -144,13 +106,7 @@ If you want to extend training IMMEDIATELY:
    # Extract features from EVTX files, label with MITRE tactics
    # Append to your training CSV
 
-2. HOST FORENSICS:
-   # Use your existing Mendeley dataset structure
-   # Add more CTF disk images and run:
-   python scripts\build_host_training_data.py
-   python scripts\train_host_xgb.py
-
-3. MEMORY:
+2. MEMORY:
    # The pipeline is ready; just needs data
    # Download CIC-MalMem-2022 or create memory dumps from infected VMs
 

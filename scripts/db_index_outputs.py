@@ -6,9 +6,7 @@ are never confused with raw host evidence such as EVTX, Prefetch or registry
 hives.
 
 Only ``*.json`` files under the case directory are indexed, including nested
-folders such as ``eventlogs/``. A ``host_web/`` subdirectory is deliberately
-skipped: when real artifacts arrive they are ingested by ``db_ingest.py`` with
-their proper families.
+folders such as ``eventlogs/``.
 
 Usage:
     python scripts\\db_index_outputs.py --case Lab2 --case Lab3 --hash
@@ -43,8 +41,6 @@ def iter_output_rows(
         if not path.is_file():
             continue
         relative = path.relative_to(case_dir)
-        if "host_web" in relative.parts:
-            continue
         stat = path.stat()
         suffix = path.suffix.lower().lstrip(".")
         yield {

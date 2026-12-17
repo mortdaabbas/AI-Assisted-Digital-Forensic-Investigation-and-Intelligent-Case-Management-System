@@ -58,15 +58,13 @@ MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
 # Filenames that should be ignored by the inbox scanner.
 IGNORED_NAMES = {"readme.md", ".gitkeep", ".gitignore", "desktop.ini"}
 
-# Known dataset names. Order matters: "host_web" must win over "host".
+# Known dataset names.
 KNOWN_DATASETS = {
-    "host_web": "host_web_training_data",
     "eventlog": "eventlog_training_data",
     "cmdline": "cmdline_training_data",
     "memory": "memory_training_data",
-    "host": "host_training_data",
 }
-ENGINE_ORDER = ("host_web", "eventlog", "cmdline", "memory", "host")
+ENGINE_ORDER = ("eventlog", "cmdline", "memory")
 
 
 # ---------------------------------------------------------------------------

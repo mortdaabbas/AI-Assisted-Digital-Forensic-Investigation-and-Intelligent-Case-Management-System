@@ -1,6 +1,6 @@
 ---
 name: Forensic Triage ML
-description: Work on the Event Log, Host and Memory XGBoost triage models in this repo — rebuild datasets, retrain, evaluate on Test1–Test4/TestBenign, run experiments, and avoid the documented validation and provenance traps.
+description: Work on the Event Log and Memory XGBoost triage models in this repo — rebuild datasets, retrain, evaluate on Test1–Test4/TestBenign, run experiments, and avoid the documented validation and provenance traps.
 ---
 
 # Forensic Triage ML
@@ -15,7 +15,7 @@ Repository root: the directory containing `backend/`, `scripts/`, `data/`,
 
 ## When to use this skill
 
-- Retraining or evaluating the Event Log (`eventlog`), Host (`host`), or Memory
+- Retraining or evaluating the Event Log (`eventlog`) or Memory
   (`memory`) model.
 - Adding/removing model features or changing a feature contract.
 - Running the five external captures (`Test1`–`Test4`, `TestBenign`).
@@ -50,7 +50,7 @@ Repository root: the directory containing `backend/`, `scripts/`, `data/`,
 ## Repo map
 
 ```
-backend/app/engines/        eventlog_engine.py, host_engine.py, memory_engine.py, policy.py
+backend/app/engines/        eventlog_engine.py, memory_engine.py, policy.py
 backend/app/parsers/        eventlog_parser.py, eventlog_features.py (derived-v2),
                             eventlog_features_v3.py, memory_parser.py
 backend/app/models/         training CSVs + deployed *.json + *.manifest.json
@@ -61,16 +61,15 @@ tests/                      unittest suite (33 tests as of this writing)
 docs/DB_PROVENANCE.md       model/dataset/run provenance + audit invariants
 ```
 
-## The three engines
+## The engines
 
 | Engine | Input | Model | Features | Validation status |
 |---|---|---|---|---|
 | Event Log | `EvtxExport/*.evtx` + capture window | `xgboost_eventlog_model.json` | 26, `derived-v2` | `validated_oof` (grouped 5-fold by host only) |
-| Host | `KAPE_Out/C` tree | `xgboost_host_model.json` | 15 lifetime aggregate counts | `unvalidated` — and **context-only**, see below |
 | Memory | Volatility 3 JSON | `xgboost_memory_full_model.json` (preferred) / `xgboost_memory_model.json` | 49 full / 10 partial | `failed_test` (0/4 malicious captures) |
 
 `backend/app/engines/policy.py` combines engines. Event Log and Memory can
-corroborate; Host is aggregate-only and never corroborates.
+corroborate; an aggregate-only high score is capped at `SUSPICIOUS`.
 
 ## Data sources
 
@@ -82,8 +81,6 @@ corroborate; Host is aggregate-only and never corroborates.
 | AInception SL300 v10 | 1,161 (57 malicious) | different benign profile + attack day |
 
 Total Event Log training: **2,822 rows** (457 malicious / 2,365 benign).
-Host training: **15 rows** (12 malicious / 3 benign). This is tiny; every Host
-metric is fragile.
 
 AInception archives live outside the repo:
 `E:\AI-dataset\SL300_variant_7.zip` (9.7 GB) and
@@ -116,20 +113,6 @@ history). Missing `start_utc`/`end_utc` → exclude unless
 `--include-unwindowed-eventlog`. Benign captures without metadata use a 4-hour
 pre-window ending at the KAPE acquisition time.
 
-### Host — 15 lifetime config counts
-
-`build_host_features.py::extract_features`:
-
-```
-evtx_count, prefetch_count, registry_count, browser_count, ntfs_metadata_count,
-total_files, total_size_mb, lolbin_prefetch_count, evtx_total_size_mb,
-security_evtx_size_mb, powershell_evtx_size_mb, scheduled_tasks_count,
-lnk_jumplist_count, srum_size_mb, amcache_size_mb
-```
-
-These are **lifetime configuration counts**, not per-window behaviour. See
-"Host failure" below before touching this contract.
-
 ### Memory — full/partial
 
 `MemoryParser.MODEL_FULL_FEATURE_NAMES` (49) and `PARTIAL_FEATURE_NAMES` (10).
@@ -147,11 +130,9 @@ python scripts\process_eventlog_dataset.py
 python scripts\train_eventlog_xgb.py
 ```
 
-### Train Host / Memory
+### Train Memory
 
 ```powershell
-python scripts\rebuild_host_training_data.py      # recompute the 15 features
-python scripts\train_host_xgb.py                  # add --smote only for the experiment
 python scripts\train_memory_xgb.py
 ```
 
@@ -164,20 +145,19 @@ python scripts\score_test_samples.py --root "E:\test_sampiles"
 Writes `data/results/test_samples_results.json` (input window, per-engine
 probability/verdict, feature vectors, `flag_analysis`, `case_assessment`,
 `model_audit` with SHA-256s, `known_limitations`). Expected directory layout per
-capture: `test_meta.json`, `EvtxExport/`, `KAPE_Out/C/`, `Memory/`.
+capture: `test_meta.json`, `EvtxExport/`, `KAPE_Out/C/` (benign Event Log
+fallback), `Memory/`.
 
 ### One-command per-engine runner
 
 ```powershell
 python scripts\run_engine_tests.py -e --case Case01 --evtx-dir path\EvtxExport --meta path\test_meta.json
 python scripts\run_engine_tests.py -m --case Case01 --dump path\mem.raw
-python scripts\run_engine_tests.py -H --case Case01 --host-dir path\KAPE_Out\C
-python scripts\run_engine_tests.py -e -m -H --case Case01 --evtx-dir ... --meta ... --dump ... --host-dir ...
+python scripts\run_engine_tests.py -e -m --case Case01 --evtx-dir ... --meta ... --dump ...
 ```
 
-`-e` builds windowed Event Log features + report, `-m` runs the 11 Volatility
-plugins + process report, `-H` extracts the 15 Host features and scores the Host
-engine. `--no-detail` skips reports. Writes
+`-e` builds windowed Event Log features + report, and `-m` runs the 11
+Volatility plugins + process report. `--no-detail` skips reports. Writes
 `data/results/<case>_engine_results.json`.
 
 ### Tests + export checks
@@ -195,7 +175,6 @@ pre-existing failures are blank Memory columns and untracked
 
 - Event Log: grouped 5-fold CV by host (`StratifiedGroupKFold`), plus
   leave-one-source-out (LOSO). Report benign p95/p99, FPR@80, recall@80.
-- Host: leave-one-host-out (LOO). With 15 rows a random hold-out is meaningless.
 - Atomic: leave-one-capture-out is the only generalisation number; in-sample
   scores are labelled as such.
 - External captures: tag as `holdout_same_machine_suspected`, never
@@ -210,9 +189,8 @@ Event Log (2,822 rows): grouped CV ROC AUC 0.9386, PR AUC 0.7897, benign p99
 Windows-APT 0.761) — the model learns source-specific benign behaviour. Treat
 AInception as diversity, not proof of transfer.
 
-Five captures (before the Host fix): Test1 99.24, Test2 98.66, Test3 87.51,
-Test4 99.00 → MALICIOUS/CRITICAL; TestBenign 92.40 SUSPICIOUS/HIGH (an FP).
-Host scored **0.9951 on all five**.
+Five captures: Test1 99.24, Test2 98.66, Test3 87.51, Test4 99.00 →
+MALICIOUS/CRITICAL; TestBenign 92.40 SUSPICIOUS/HIGH (an FP).
 
 ## The TestBenign false positive
 
@@ -233,45 +211,11 @@ MOMO Event Log windows across ≥3 distinct days, built with the same
 window+baseline pipeline, with TestBenign held out and a leave-one-day-out
 estimate. Do not train on TestBenign itself.
 
-## Host failure and the correct fix
-
-Why the Host model cannot separate the captures:
-
-1. Its 15 features are lifetime configuration counts. Every MOMO snapshot has
-   nearly the same vector, so all five score 0.9951 regardless of label.
-2. The label/feature target mismatches. Training labels are *campaign* labels
-   (was an attack run on this machine?), but the features describe machine
-   *configuration*. Atomic malicious parts are ordinary Win10 VMs; their
-   "malicious" label comes from the tests run, not the config.
-3. Same-machine snapshots: benign MOMO rows (`Benign_1_Busy` 477 prefetch,
-   `Benign_2_Clean` 84) do not bracket the later benign snapshot (328
-   prefetch), which sits next to the malicious Parts (~296).
-4. Windowed/differential features (prefetch recent/baseline counts, tool hits,
-   burstiness, recent task/LNK mtimes) were prototyped on the same hosts and
-   **do not separate**: TestBenign's "busy base" profile looks like malicious
-   Parts, while Test1–Test4 were captured after a dormant gap (base prefetch 0).
-   It is a collection-artifact, not attack behaviour.
-5. SMOTE was tried and made LOO worse (0.9167 → 0.8333); 3 benign hosts is below
-   SMOTE's useful range. Not deployed.
-
-Therefore the deployed Host engine is **context-only**:
-
-- It reports a configuration risk score and `flag_analysis`, but its verdict is
-  capped at `SUSPICIOUS` and it never sets `corroborated`.
-- `policy.assess_case` treats `host` as a context engine: its verdict does not
-  count toward the "two suspicious engines" lift. A configuration-only match
-  can never make a case MALICIOUS or by itself SUSPICIOUS.
-- A genuine Host detector needs a new dataset: multiple distinct benign and
-  malicious machines (or per-window host snapshots), with behavioural host
-  features. Do not fake this by relabelling config counts.
-
 ## SMOTE
 
 `scripts/smote_utils.py` is a dependency-free SMOTE (standardise minority,
 k-nearest-neighbour interpolation). It is opt-in:
 
-- `train_host_xgb.py --smote` (not deployed; LOO worsens)
-- `scripts/experiment_host_smote.py`
 - `scripts/experiment_eventlog_smote.py` (Event Log minority is malicious:
   recall@80 43.3% → 46.6%, FPR@80 1.40% → 1.56%, APT LOSO 0.761 → 0.695;
   TestBenign 0.9240 → 0.9203; not deployed)

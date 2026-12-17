@@ -1,8 +1,0 @@
-host,label,evtx_count,prefetch_count,registry_count,browser_count,ntfs_metadata_count,total_files,total_size_mb,lolbin_prefetch_count,evtx_total_size_mb,security_evtx_size_mb,powershell_evtx_size_mb,scheduled_tasks_count,lnk_jumplist_count,srum_size_mb,amcache_size_mb
-Part1,1,138,293,30,13,6,1236,1120.74,8,106.66,17.07,15.0,257,52,4.44,2.25
-Part2,1,138,293,30,13,6,1243,1111.67,8,107.66,18.07,15.0,260,52,4.44,2.25
-Part3,1,138,296,29,11,6,1283,1084.12,8,118.66,20.07,18.07,257,52,4.44,2.25
-Part4,1,138,296,29,11,6,1284,1095.08,8,125.66,20.07,25.07,257,52,4.44,2.25
-Part6,1,139,306,29,11,6,1308,1106.59,9,148.67,32.07,29.07,256,52,4.44,2.25
-Benign_1_Busy,0,141,477,30,14,6,1346,1070.56,8,130.05,20.0,10.07,256,48,4.5,2.25
-Benign_2_Clean,0,124,84,30,13,6,944,970.77,0,17.05,1.07,0.07,256,48,4.5,2.25

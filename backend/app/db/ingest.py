@@ -100,7 +100,7 @@ def iter_artifact_rows(
 
 def feature_engine(path: str | Path) -> str:
     stem = Path(path).stem.lower()
-    for engine in ("host_web", "memory", "eventlog", "cmdline"):
+    for engine in ("memory", "eventlog", "cmdline"):
         if stem.startswith(engine):
             return engine
     return stem.replace("_features", "") or "unknown"

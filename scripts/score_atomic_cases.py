@@ -1,10 +1,9 @@
-"""Score every Atomic Red Team capture with the retrained Event Log and Host models.
+"""Score every Atomic Red Team capture with the retrained Event Log model.
 
-Reads the two atomic tables written by ``build_atomic_red_dataset.py`` and
-prints one row per capture. The Event Log model is scored through
+Reads the atomic table written by ``build_atomic_red_dataset.py`` and prints
+one row per capture. The Event Log model is scored through
 ``EventLogAnomalyEngine`` (which applies the same proportion conversion used in
-training). The Host model is scored directly because the project has no host
-engine wrapper.
+training).
 
 Usage:
     python scripts\\score_atomic_cases.py
@@ -36,7 +35,6 @@ from train_eventlog_xgb import model_params  # noqa: E402
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
 TRAINING_CSV = MODELS_DIR / "eventlog_training_data.csv"
 EVENTLOG_ATOMIC = MODELS_DIR / "eventlog_atomic_data.csv"
-HOST_ATOMIC = MODELS_DIR / "host_atomic_data.csv"
 REPORT = PROJECT_ROOT / "data" / "results" / "atomic_red_scoring.json"
 
 
@@ -89,34 +87,9 @@ def leave_one_capture_out() -> dict[str, float]:
     return probabilities
 
 
-def score_host(path: Path) -> dict[str, dict]:
-    stats = json.loads((MODELS_DIR / "host_feature_stats.json").read_text(encoding="utf-8"))
-    features = stats["feature_names"]
-    model = xgb.XGBClassifier()
-    model.load_model(MODELS_DIR / "xgboost_host_model.json")
-
-    frame = pd.read_csv(path)
-    results = {}
-    for _, row in frame.iterrows():
-        values = row[features].astype(float).fillna(0)
-        probability = float(model.predict_proba(values.to_frame().T)[0, 1])
-        risk = round(probability * 100.0, 2)
-        verdict, level = verdict_for(risk)
-        results[row["host"]] = {
-            "label": int(row["label"]),
-            "probability": round(probability, 4),
-            "risk_score": risk,
-            "verdict": verdict,
-            "threat_level": level,
-            "features": {name: float(values[name]) for name in features},
-        }
-    return results
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score the Atomic Red Team captures.")
     parser.add_argument("--eventlog", default=str(EVENTLOG_ATOMIC))
-    parser.add_argument("--host", default=str(HOST_ATOMIC))
     parser.add_argument("--output", default=str(REPORT))
     args = parser.parse_args()
 
@@ -128,8 +101,6 @@ def main() -> None:
             eventlog[case]["leave_one_capture_out_verdict"] = verdict_for(
                 probability * 100.0
             )[0]
-    host = score_host(Path(args.host))
-
     print("=== Event Log model ===")
     print("  (deployed/refit score is optimistic: the model saw these rows)")
     for case, result in eventlog.items():
@@ -139,21 +110,13 @@ def main() -> None:
               f"{result.get('leave_one_capture_out_verdict', '?')} "
               f"[refit {result['verdict']}]")
 
-    print("\n=== Host model ===")
-    for case, result in host.items():
-        print(f"{case:16} label={result['label']} "
-              f"p={result['probability']:.4f} {result['verdict']} ({result['threat_level']})")
-
     payload = {
         "eventlog": eventlog,
-        "host": host,
         "notes": (
             "eventlog_probability/verdict come from the deployed model, which "
             "was refit on all training rows including these atomic captures, so "
             "they are optimistic. leave_one_capture_out_probability retrains "
-            "without the capture and is the honest generalisation estimate. "
-            "The host model is also refit on these rows; its leave-one-out "
-            "behaviour is recorded in host_feature_stats/manifest."
+            "without the capture and is the honest generalisation estimate."
         ),
     }
     output = Path(args.output)

@@ -20,8 +20,6 @@ produces supervised XGBoost-based classification models for threat detection.
 The pipelines are completely separate:
 - Memory pipeline: volatility-based features
 - Event log pipeline: EVTX + MITRE tactics/techniques
-- Host forensics pipeline: disk image artifact analysis
-- Network forensics pipeline: URL/metadata analysis
 
 Each pipeline independently:
 1. Extracts per-case features from raw forensic data
@@ -40,20 +38,6 @@ EVENT LOG PIPELINE (fully trained)
 - ROC AUC: 1.0 on held-out test set
 - Run: python scripts\run_eventlog_pipeline.py --case <name>
 
-HOST FORENSICS PIPELINE (code complete, needs data)
-- Model: backend/app/models/xgboost_host_model.json
-- Training data: backend/app/models/host_training_data.csv (6 malicious + 1 benign = 7 samples)
-- Features: 18 aggregated from evt.csv (event IDs, audit flags, filename categories) + file.csv (file types, allocation status)
-- Currently limited by small training set — add more host images for better models
-- Run: python scripts\run_host_pipeline.py --case <name>
-
-NETWORK FORENSICS PIPELINE (script ready)
-- Script: scripts\build_host_network_training_data.py
-- Data: m-url.zip/malicious_phish.csv (phishing/benign URLs)
-- Features: URL length, dot/hyphen/slash counts, http/https/IP presence
-- Labels: phishing=1, benign=0, defacement=1, malware=1
-- Run: python scripts\build_host_network_training_data.py
-
 MEMORY PIPELINE (pre-existing, untouched)
 - Files: backend/app/engines/memory_engine.py, backend/app/parsers/memory_parser.py
 - Models: xgboost_memory_model.json, memory_feature_stats.json
@@ -63,12 +47,6 @@ MEMORY PIPELINE (pre-existing, untouched)
 3. DATA SETS ON DISK
 ================================================================================
 
-E:\AI-dataset\host_artifacts\
-  iamges\malicious\        → NTFS metadata, memdump, pagefile (malicious)
-  iamges\Bngin\            → 2,263 files from C: drive (benign)
-  Dataset of Windows operating system forensics artefacts.zip → 12 CTF/NIST cases (evt.csv + file.csv)
-  m-url.zip                → malicious_phish.csv (URL classification)
-
 E:\AI-test\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip
   → 102,011 events, MITRE-labeled, 5 hosts
 
@@ -76,20 +54,7 @@ E:\AI-test\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip
 4. NEW FILES CREATED THIS SESSION
 ================================================================================
 
-scripts/
-  build_host_features.py           → Extract features from disk images
-  build_host_training_data.py      → Process evt.csv from CTF/NIST datasets
-  train_host_xgb.py                → Train XGBoost on host features
-  run_host_pipeline.py             → CLI: --case <name>
-  build_host_network_training_data.py → Process evt/file.csv + malicious_phish.csv
-
-backend/app/engines/
-  host_engine.py                   → Score host features with XGBoost
-
 backend/app/models/
-  xgboost_host_model.json          → Host XGBoost model (7 samples)
-  host_feature_stats.json          → Feature statistics
-  host_training_data.csv           → 6 malicious + 1 benign
   xgboost_eventlog_model.json      → Event log model (96,888 windows) ← pre-existing retrain
   eventlog_training_data.csv       ← pre-existing retrain
 
@@ -104,8 +69,8 @@ backend/app/models/
 - Memory pipeline files — untouched
 - Event log parser files — untouched
 
-All new code is isolated in scripts/ and backend/app/engines/host_engine.py.
-The three pipelines (memory, event log, host) are completely separate and
+All new code is isolated in scripts/.
+The two pipelines (memory, event log) are completely separate and
 can be run independently. Results are fused at the UI layer.
 
 ================================================================================
@@ -180,7 +145,6 @@ Usage:
 Exports in data/results/:
   memory_training_data.csv.gz    58,058 rows (29,227 benign / 28,831 malicious)
   cmdline_training_data.csv.gz   30,570 rows (15,171 / 15,399)
-  host_web_training_data.csv.gz   3 rows (1 / 2)
 manifest.json records columns, row/label counts, empty cells and SHA-256.
 
 Rules: the DB stores metadata and small JSON (<= 2 MB) only; exported row

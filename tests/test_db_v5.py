@@ -287,13 +287,6 @@ class ScoringImportTests(TempDbTestCase):
             feature_schema_version="eventlog_v1",
             dataset_id=self.dataset_id,
         )
-        self.host_model = store.record_model(
-            self.conn,
-            "host",
-            version="xgboost_host_model",
-            path="backend/app/models/xgboost_host_model.json",
-            feature_schema_version="host_v1",
-        )
         db_backfill.refresh_model_registry(self.conn)
 
         self.scoring_path = self.tmpdir / "atomic_red_scoring.json"
@@ -311,22 +304,6 @@ class ScoringImportTests(TempDbTestCase):
                     "leave_one_capture_out_probability": 0.91,
                     "leave_one_capture_out_verdict": "MALICIOUS",
                 }
-            },
-            "host": {
-                "Part1": {
-                    "label": 1,
-                    "risk_score": 72,
-                    "probability": 0.72,
-                    "verdict": "SUSPICIOUS",
-                    "features": {"persistence": 1},
-                },
-                "Benign_1_Busy": {
-                    "label": 0,
-                    "risk_score": 12,
-                    "probability": 0.12,
-                    "verdict": "BENIGN",
-                    "features": {"persistence": 0},
-                },
             },
         }
         self.write_scoring()
@@ -349,7 +326,7 @@ class ScoringImportTests(TempDbTestCase):
         counts = db_backfill.ingest_scoring(self.conn, self.scoring_path)
         self.assertEqual(
             counts,
-            {"scoring_runs": 3, "scoring_updated": 0, "scoring_features": 3},
+            {"scoring_runs": 1, "scoring_updated": 0, "scoring_features": 1},
         )
 
         cases = {
@@ -358,10 +335,9 @@ class ScoringImportTests(TempDbTestCase):
                 "SELECT name, label, kind, notes FROM cases ORDER BY name"
             )
         }
-        self.assertEqual(set(cases), {"AtomicRed/Part1", "AtomicRed/Benign_1_Busy"})
+        self.assertEqual(set(cases), {"AtomicRed/Part1"})
         self.assertEqual(cases["AtomicRed/Part1"]["label"], 1)
         self.assertEqual(cases["AtomicRed/Part1"]["kind"], "capture")
-        self.assertEqual(cases["AtomicRed/Benign_1_Busy"]["label"], 0)
 
         document_id = self.conn.execute(
             "SELECT id FROM documents WHERE path = ?",
@@ -373,7 +349,7 @@ class ScoringImportTests(TempDbTestCase):
                 "SELECT * FROM runs WHERE external_id IS NOT NULL ORDER BY id"
             )
         }
-        self.assertEqual(set(runs), {"eventlog:Part1", "host:Part1", "host:Benign_1_Busy"})
+        self.assertEqual(set(runs), {"eventlog:Part1"})
 
         eventlog = runs["eventlog:Part1"]
         self.assertEqual(eventlog["model_id"], self.eventlog_model)
@@ -408,49 +384,42 @@ class ScoringImportTests(TempDbTestCase):
             "train",
         )
 
-        host = runs["host:Part1"]
-        self.assertEqual(host["model_id"], self.host_model)
-        self.assertEqual(host["model_link"], "active_model_registry")
-        self.assertEqual(
-            runs["host:Benign_1_Busy"]["ground_truth_label"], 0
-        )
-
         features = self.conn.execute(
             "SELECT COUNT(*) FROM features"
         ).fetchone()[0]
-        self.assertEqual(features, 3)
+        self.assertEqual(features, 1)
 
         stats = store.stats(self.conn)
-        self.assertEqual(stats["captures"], 2)
+        self.assertEqual(stats["captures"], 1)
         self.assertEqual(stats["cases"], 0)
-        self.assertEqual(stats["cases_total"], 2)
-        self.assertEqual(stats["runs"], 3)
-        self.assertEqual(stats["runs_with_external_id"], 3)
-        self.assertEqual(stats["runs_with_ground_truth"], 3)
-        self.assertEqual(stats["runs_in_sample"], 3)
+        self.assertEqual(stats["cases_total"], 1)
+        self.assertEqual(stats["runs"], 1)
+        self.assertEqual(stats["runs_with_external_id"], 1)
+        self.assertEqual(stats["runs_with_ground_truth"], 1)
+        self.assertEqual(stats["runs_in_sample"], 1)
         self.assertEqual(stats["runs_holdout"], 0)
         self.assertEqual(stats["runs_holdout_same_machine"], 0)
         self.assertEqual(stats["runs_holdout_independent"], 0)
         self.assertEqual(stats["models_validated"], 1)
-        self.assertEqual(stats["models_unvalidated"], 1)
+        self.assertEqual(stats["models_unvalidated"], 0)
 
         stored = store.search_runs(self.conn, limit=10)
         by_external = {item["external_id"]: item for item in stored["items"]}
-        self.assertEqual(by_external["host:Part1"]["case_kind"], "capture")
+        self.assertEqual(by_external["eventlog:Part1"]["case_kind"], "capture")
         self.assertEqual(
             by_external["eventlog:Part1"]["source_document"],
             self.scoring_path.name,
         )
 
         self.assertEqual(
-            store.search_runs(self.conn, case_kind="capture")["total"], 3
+            store.search_runs(self.conn, case_kind="capture")["total"], 1
         )
-        self.assertEqual(store.search_runs(self.conn, truth_label=0)["total"], 1)
+        self.assertEqual(store.search_runs(self.conn, truth_label=0)["total"], 0)
         self.assertEqual(
             store.search_runs(
                 self.conn, case_kind="capture", truth_label=1
             )["total"],
-            2,
+            1,
         )
 
     def test_reimport_is_idempotent(self) -> None:
@@ -461,16 +430,16 @@ class ScoringImportTests(TempDbTestCase):
             {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0},
         )
         self.assertEqual(
-            self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 3
+            self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
         )
         self.assertEqual(
-            self.conn.execute("SELECT COUNT(*) FROM features").fetchone()[0], 3
+            self.conn.execute("SELECT COUNT(*) FROM features").fetchone()[0], 1
         )
         self.assertEqual(
             self.conn.execute(
                 "SELECT COUNT(*) FROM cases WHERE kind = 'capture'"
             ).fetchone()[0],
-            2,
+            1,
         )
 
     def test_changed_score_updates_existing_run(self) -> None:
@@ -491,7 +460,7 @@ class ScoringImportTests(TempDbTestCase):
         self.assertAlmostEqual(run["risk"], 95.0)
         self.assertAlmostEqual(run["probability"], 0.95)
         self.assertEqual(
-            self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 3
+            self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
         )
 
     def test_missing_or_invalid_scoring_file_is_a_noop(self) -> None:
@@ -526,11 +495,6 @@ class DerivedOutputIndexTests(TempDbTestCase):
         (eventlogs / "eventlog_features.json").write_text(
             '{"features": {}}', encoding="utf-8"
         )
-
-        host_web = case_dir / "host_web"
-        host_web.mkdir()
-        (host_web / "Security.evtx").write_bytes(b"not really evtx")
-        (host_web / "should_skip.json").write_text("{}", encoding="utf-8")
 
         result = db_index_outputs.index_case_outputs(
             conn, case_dir, "LabX", hash_files=True
@@ -640,14 +604,6 @@ class TestSamplesImportTests(TempDbTestCase):
                         "total_events": 10,
                         "windowed": True,
                     },
-                    "host": {
-                        "available": True,
-                        "features": {"evtx_count": 5},
-                        "probabilities": {"malicious": 0.4},
-                        "risk_score": 40.0,
-                        "verdict": "BENIGN",
-                        "model_used": "xgboost_host_model.json",
-                    },
                     "memory": {"available": False, "reason": "no dump"},
                     "case_assessment": {
                         "verdict": "MALICIOUS",
@@ -685,19 +641,12 @@ class TestSamplesImportTests(TempDbTestCase):
             path="backend/app/models/xgboost_eventlog_model.json",
             feature_schema_version="eventlog_v2",
         )
-        host_model = store.record_model(
-            conn,
-            "host",
-            version="xgboost_host_model",
-            path="backend/app/models/xgboost_host_model.json",
-            feature_schema_version="host_v1",
-        )
         path = self._write_samples()
 
         counts = db_backfill.ingest_test_samples(conn, path)
         self.assertEqual(
             counts,
-            {"test_runs": 3, "test_updated": 0, "test_features": 3},
+            {"test_runs": 2, "test_updated": 0, "test_features": 2},
         )
 
         cases = {
@@ -730,12 +679,6 @@ class TestSamplesImportTests(TempDbTestCase):
         config = json.loads(run["config_json"])
         self.assertEqual(config["case_assessment"]["reason"], "test")
 
-        host_run = conn.execute(
-            "SELECT * FROM runs WHERE external_id = 'test_samples:host:Test1'"
-        ).fetchone()
-        self.assertEqual(host_run["model_id"], host_model)
-        self.assertEqual(host_run["verdict"], "BENIGN")
-
         self.assertIsNone(
             conn.execute(
                 "SELECT id FROM runs WHERE external_id = 'test_samples:memory:Test1'"
@@ -745,14 +688,14 @@ class TestSamplesImportTests(TempDbTestCase):
             conn.execute(
                 "SELECT COUNT(*) FROM runs WHERE external_id LIKE 'test_samples:%'"
             ).fetchone()[0],
-            3,
+            2,
         )
         self.assertEqual(
             conn.execute(
                 "SELECT COUNT(*) FROM features WHERE case_id IN "
                 "(SELECT id FROM cases WHERE name LIKE 'Test%')"
             ).fetchone()[0],
-            3,
+            2,
         )
 
         again = db_backfill.ingest_test_samples(conn, path)
@@ -764,7 +707,7 @@ class TestSamplesImportTests(TempDbTestCase):
             conn.execute(
                 "SELECT COUNT(*) FROM runs WHERE external_id LIKE 'test_samples:%'"
             ).fetchone()[0],
-            3,
+            2,
         )
 
 

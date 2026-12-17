@@ -1,8 +1,8 @@
 """Evaluate SMOTE on the Event Log training table.
 
-The Event Log minority is *malicious* (457 of 2,822), so this experiment answers
-a different question from the Host one: does synthesising more attack windows
-improve detection without worsening the benign tail? SMOTE is applied only to
+The Event Log minority is *malicious* (457 of 2,822), so this experiment asks
+whether synthesising more attack windows improves detection without worsening
+the benign tail. SMOTE is applied only to
 the training side of each split (grouped by host for CV, by source for LOSO), so
 no synthetic row is ever scored.
 

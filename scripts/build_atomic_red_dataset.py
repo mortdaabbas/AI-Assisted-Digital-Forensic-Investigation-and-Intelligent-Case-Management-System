@@ -3,20 +3,14 @@
 For every capture under ``E:\\AI-dataset\\atomin red`` this script:
 
 1. Parses ``mitre_att_ck_host_event_log_reference.txt`` into
-   technique -> tactic + expected host features.
+   technique -> tactic.
 2. Checks each ``part_meta.json`` plan against that reference and against the
    six ready-to-run batches in Section 4 (missing / extra techniques).
 3. Counts the 7 event log families with the same channel-aware parser used at
    inference time (``EvtxExport`` for malicious captures, the seven matching
    channels from KAPE for benign captures).
-4. Extracts the 15 host features from ``KAPE_Out\\C``.
-5. Writes ``eventlog_atomic_data.csv``, ``host_atomic_data.csv`` and a
-   ``data/results/atomic_red_audit.json`` report.
-
-Part 5 is kept for event logs (its EVTX export is complete) but excluded from
-the host training rows by default because its KAPE copy stopped early
-(315 MB vs ~1.1 GB, SRUDB.dat missing). Use ``--include-incomplete-host`` to
-override.
+4. Writes ``eventlog_atomic_data.csv`` and a ``data/results/atomic_red_audit.json``
+   report.
 
 Usage:
     python scripts\\build_atomic_red_dataset.py
@@ -40,13 +34,11 @@ from app.parsers.eventlog_parser import (  # noqa: E402
     SIGNALS,
     build_features_from_files,
 )
-from build_host_features import FEATURE_FIELDS, extract_features  # noqa: E402
 
 DATASET_ROOT = Path(r"E:\AI-dataset\atomin red")
 REFERENCE = PROJECT_ROOT / "mitre_att_ck_host_event_log_reference.txt"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
 EVENTLOG_OUT = MODELS_DIR / "eventlog_atomic_data.csv"
-HOST_OUT = MODELS_DIR / "host_atomic_data.csv"
 AUDIT_OUT = PROJECT_ROOT / "data" / "results" / "atomic_red_audit.json"
 
 CASES = ["Part1", "Part2", "Part3", "Part4", "Part5", "Part6", "Benign_1_Busy", "Benign_2_Clean"]
@@ -62,19 +54,8 @@ BENIGN_CHANNEL_MATCHERS = (
 )
 BENIGN_CHANNEL_EXACT = ("security.evtx", "system.evtx", "application.evtx")
 
-FEATURE_CODE_TO_NAME = {
-    "EVTX": "evtx_count",
-    "PF": "prefetch_count",
-    "REG": "registry_count",
-    "BRW": "browser_count",
-    "NTFS": "ntfs_metadata_count",
-    "FILE": "total_files",
-    "SIZE": "total_size_mb",
-}
-
 SECTION_RE = re.compile(r"^\d+\.\s+(.+?)\s+\((TA\d{4})\)\s+-\s+(\d+)\s+Techniques")
 TECH_RE = re.compile(r"^(T\d{4}(?:\.\d{3})?)\s+-\s+(.+?)\s*$")
-FEATURE_RE = re.compile(r"^\s*\*\s+Features\s*:\s*(.+?)\s*$")
 BATCH_RE = re.compile(
     r"^--- BATCH (\d+)(?:\s+\(OPTIONAL[^)]*\))?:\s+(.+?)(?:\s+\((.+?)\))?\s*---"
 )
@@ -107,16 +88,7 @@ def parse_reference(path: Path) -> dict:
                 "name": tech_match.group(2).strip(),
                 "tactic": section["tactic"] if section else "",
                 "tactic_id": section["tactic_id"] if section else "",
-                "features": [],
             }
-            continue
-
-        feature_match = FEATURE_RE.match(line)
-        if feature_match and current:
-            codes = re.findall(r"\[([A-Z]+)\]", feature_match.group(1))
-            techniques[current]["features"] = [
-                FEATURE_CODE_TO_NAME[code] for code in codes if code in FEATURE_CODE_TO_NAME
-            ]
             continue
 
         batch_match = BATCH_RE.match(line)
@@ -200,7 +172,6 @@ def validate_plan(meta: dict, reference: dict, batch_number: int | None) -> dict
     known = reference["techniques"]
     missing = [tech for tech in planned if tech not in known]
     tactics = sorted({known[t]["tactic_id"] for t in planned if t in known})
-    features = sorted({f for t in planned if t in known for f in known[t]["features"]})
 
     batch = reference["batches"].get(batch_number or 0)
     batch_techs = list(batch["techniques"]) if batch else []
@@ -230,7 +201,6 @@ def validate_plan(meta: dict, reference: dict, batch_number: int | None) -> dict
         "planned_count": len(planned),
         "missing_from_reference": missing,
         "tactics": tactics,
-        "expected_host_features": features,
         "reference_batch": batch["name"] if batch else None,
         "batch_only_techniques": [t for t in batch_techs if t not in planned],
         "plan_only_techniques": [t for t in planned if t and t not in batch_techs],
@@ -238,23 +208,10 @@ def validate_plan(meta: dict, reference: dict, batch_number: int | None) -> dict
     }
 
 
-def dir_size_mb(path: Path) -> float:
-    total = 0
-    for item in path.rglob("*"):
-        if item.is_file():
-            total += item.stat().st_size
-    return round(total / (1024 * 1024), 2)
-
-
-def count_files(path: Path) -> int:
-    return sum(1 for item in path.rglob("*") if item.is_file())
-
-
 def main() -> None:
     global DATASET_ROOT
-    parser = argparse.ArgumentParser(description="Validate Atomic Red captures and build rows.")
+    parser = argparse.ArgumentParser(description="Validate Atomic Red captures and build eventlog rows.")
     parser.add_argument("--dataset-root", default=str(DATASET_ROOT))
-    parser.add_argument("--include-incomplete-host", action="store_true")
     parser.add_argument(
         "--include-unwindowed-eventlog",
         action="store_true",
@@ -267,7 +224,6 @@ def main() -> None:
         help="pre-acquisition baseline window for benign captures without metadata",
     )
     parser.add_argument("--skip-eventlog", action="store_true")
-    parser.add_argument("--skip-host", action="store_true")
     args = parser.parse_args()
 
     DATASET_ROOT = Path(args.dataset_root)
@@ -285,7 +241,6 @@ def main() -> None:
         "cases": {},
     }
     eventlog_rows = []
-    host_rows = []
 
     for index, case in enumerate(CASES, start=1):
         paths = case_paths(case)
@@ -332,34 +287,6 @@ def main() -> None:
                 "kape_exists": paths["kape_c"].exists(),
             },
         }
-
-        if paths["kape_c"].exists():
-            case_audit["artifacts"].update({
-                "kape_files_actual": count_files(paths["kape_c"]),
-                "kape_mb_actual": dir_size_mb(paths["kape_c"]),
-                "prefetch_count": sum(1 for f in (paths["kape_c"] / "Windows" / "Prefetch").glob("*") if f.is_file())
-                if (paths["kape_c"] / "Windows" / "Prefetch").exists() else 0,
-                "tasks_count": sum(1 for f in (paths["kape_c"] / "Windows" / "System32" / "Tasks").rglob("*") if f.is_file())
-                if (paths["kape_c"] / "Windows" / "System32" / "Tasks").exists() else 0,
-                "srum_present": (paths["kape_c"] / "Windows" / "System32" / "sru" / "SRUDB.dat").exists(),
-            })
-        else:
-            case_audit["artifacts"].update({
-                "kape_files_actual": 0,
-                "kape_mb_actual": 0.0,
-                "prefetch_count": 0,
-                "tasks_count": 0,
-                "srum_present": False,
-            })
-
-        if case in BENIGN:
-            # Benign captures have no part_meta.json; they are complete when the
-            # KAPE copy exists and the SRUM database (a routine artifact that a
-            # truncated copy would drop) is present.
-            complete = paths["kape_c"].exists() and case_audit["artifacts"]["srum_present"]
-        else:
-            complete = bool(meta.get("end_utc")) and meta.get("kape_files") is not None
-        case_audit["capture_complete"] = complete
 
         if not args.skip_eventlog:
             has_window = bool(window_start and window_end)
@@ -426,22 +353,6 @@ def main() -> None:
                     "evtx_files": len(evtx_files),
                 })
 
-        if not args.skip_host and paths["kape_c"].exists():
-            host = extract_features(paths["kape_c"], label, case)
-            case_audit["host"] = host
-            include = complete or args.include_incomplete_host
-            case_audit["host_training_row"] = include
-            if not include:
-                case_audit["host_exclusion_reason"] = (
-                    "KAPE capture incomplete (end_utc/kape_files missing); "
-                    "SRUDB.dat absent and only %s MB copied" % case_audit["artifacts"]["kape_mb_actual"]
-                )
-            print(f"  Host: {host['total_files']} files, {host['total_size_mb']} MB, "
-                  f"evtx={host['evtx_count']}, pf={host['prefetch_count']}, "
-                  f"lolbin_pf={host['lolbin_prefetch_count']}, tasks={host['scheduled_tasks_count']}")
-            if include:
-                host_rows.append(host)
-
         audit["cases"][case] = case_audit
 
     if eventlog_rows:
@@ -466,14 +377,6 @@ def main() -> None:
             writer.writeheader()
             writer.writerows(eventlog_rows)
         print(f"\nWrote {len(eventlog_rows)} eventlog rows to {EVENTLOG_OUT}")
-
-    if host_rows:
-        HOST_OUT.parent.mkdir(parents=True, exist_ok=True)
-        with open(HOST_OUT, "w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=FEATURE_FIELDS)
-            writer.writeheader()
-            writer.writerows(host_rows)
-        print(f"Wrote {len(host_rows)} host rows to {HOST_OUT}")
 
     AUDIT_OUT.parent.mkdir(parents=True, exist_ok=True)
     planned_all = {

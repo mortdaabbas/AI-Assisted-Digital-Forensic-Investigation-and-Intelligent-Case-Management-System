@@ -1,17 +1,5 @@
 # Troubleshooting
 
-## "The Host model says MALICIOUS on everything"
-
-Expected for the old deployment. The 15 lifetime features are nearly identical
-across snapshots of one machine, and the training labels are campaign labels,
-not configuration labels. The engine is now context-only: verdict capped at
-SUSPICIOUS, never `corroborated`, and excluded from the case-level
-"two suspicious engines" lift. If you see a Host MALICIOUS, the engine cap or
-the policy change is missing.
-
-Do not "fix" this by training on the five evaluation captures or by relabelling
-configuration counts. Collect distinct machines or per-window host snapshots.
-
 ## "TestBenign is still SUSPICIOUS/HIGH"
 
 Check which engines contributed:
@@ -20,10 +8,10 @@ Check which engines contributed:
 python -X utf8 -c "import json; d=json.load(open('data/results/test_samples_results.json',encoding='utf-8')); print(json.dumps(d['cases']['TestBenign']['case_assessment'],indent=2))"
 ```
 
-With the context-only Host fix the case should be BENIGN (only Event Log
-SUSPICIOUS). The Event Log engine itself still scores 0.9240 and shows
-SUSPICIOUS/HIGH; that is a separate data-coverage issue. Fix only with benign
-same-host Event Log windows; do not move the gate.
+Under the corroboration policy the case should be BENIGN (only Event Log
+SUSPICIOUS, no concrete artefact). The Event Log engine itself still scores
+0.9240 and shows SUSPICIOUS/HIGH; that is a separate data-coverage issue. Fix
+only with benign same-host Event Log windows; do not move the gate.
 
 ## "MOMO is not in the Event Log training hosts, so why call it same-machine?"
 
@@ -60,9 +48,8 @@ directly, strip them yourself or copy the path via the shell.
 
 ## KAPE copy stopped early
 
-Example: Part5 (315 MB, missing `SRUDB.dat`). Exclude that host row rather than
-imputing SRUM size. Its Event Log row can still be valid if the EVTX export is
-complete.
+Example: Part5 (315 MB, missing `SRUDB.dat`). Its Event Log row can still be
+valid if the EVTX export is complete.
 
 ## A model downloads as LFS pointer or is missing
 
@@ -79,12 +66,12 @@ under `C:\Users\user\AppData\Local\Temp\opencode\` and run it, or use
 ## SMOTE looks great
 
 Check that it was applied only to the training side of each split. If synthetic
-rows reached the held-out side, the score is invalid. With 3 benign Host rows
-SMOTE cannot help; see the experiment numbers.
+rows reached the held-out side, the score is invalid; see the experiment
+numbers.
 
 ## Quick smoke test
 
 ```powershell
-python -m py_compile backend\app\engines\host_engine.py backend\app\engines\policy.py
+python -m py_compile backend\app\engines\policy.py
 python -m unittest discover -s tests
 ```

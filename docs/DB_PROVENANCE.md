@@ -89,7 +89,7 @@ its provenance fields stay `NULL`; nothing is guessed.
 
 | Column | Meaning |
 |---|---|
-| `engine`, `role` | active model per engine; `role=full` for memory/host_web full variants |
+| `engine`, `role` | active model per engine; `role=full` for memory full variants |
 | `model_id` | model artifact currently used for new scoring |
 | `activated_at` | when this artifact became active |
 
@@ -132,8 +132,8 @@ so old runs keep resolving to the artifact that actually produced them.
 An in-sample score is not a generalisation estimate. The schema keeps the
 original score and labels it instead of deleting or silently replacing it:
 
-- Atomic Red `Part1`-`Part6` are training rows for the Event Log and Host
-  models. Their deployed scores are `evaluation_kind='in_sample'` and their
+- Atomic Red `Part1`-`Part6` are training rows for the Event Log model.
+  Their deployed scores are `evaluation_kind='in_sample'` and their
   cases have `split_role='train'`. The Event Log export also carries a
   leave-one-capture-out probability; it is stored in the `holdout_*` columns
   and the UI shows it beside the primary score.
@@ -142,26 +142,8 @@ original score and labels it instead of deleting or silently replacing it:
   `holdout_same_machine_suspected`, not `independent`. They are five windows
   from one machine, not a benchmark.
 - Current active-model validation is explicit: Event Log is `validated_oof`
-  (grouped 5-fold by host only), Host is `unvalidated`, Memory is
-  `failed_test` (0/4 malicious test captures detected), and Cmdline/Host-Web
-  are `unvalidated`.
-- The Host engine is deployed as **context-only**: its 15 lifetime
-  configuration counts cannot distinguish an attack window from normal use of
-  the same machine, so its verdict is capped at `SUSPICIOUS` and
-  `policy.assess_case` excludes it from the case-level two-suspicious lift. It
-  never corroborates. Imported Host runs keep their recorded verdict; only new
-  scoring uses the cap.
-- A separate registry-first experiment (`scripts\experiment_host_registry.py`,
-  `host_registry_training_data.csv`, `host_registry_experiment.json`) adds
-  checksum-verified benign registry data: Mendeley `ghkms3cgbg` PCs (label 0 by
-  assumption, the dataset has no labels) and `VanillaWindowsRegistryHives`
-  clean installs (label 0 by construction). It is **not** the deployed model.
-  LOO is 0.8333 but confounded, leave-one-machine-out misses both LoneWolf and
-  MOMO, and all five evaluation captures still score 0.9412 (TestBenign is a
-  false positive). Training rows: 6 malicious (MOMO + LoneWolf) / 12 benign
-  (MOMO + three Mendeley PCs + seven clean-install snapshots). LoneWolf is the
-  same image already recorded as row `I` in the deployed Host CSV. Evaluation
-  hives are scored only and never written to the CSV.
+  (grouped 5-fold by host only), Memory is `failed_test` (0/4 malicious test
+  captures detected), and Cmdline is `unvalidated`.
 
 Raw feature counts are never labelled with a derived-model schema. Atomic
 Event Log captures whose export lacks the pre-window family breakdown stay
@@ -179,8 +161,8 @@ Event Log captures whose export lacks the pre-window family breakdown stay
 - a `model_vector` feature row is missing any feature the model requires
 - an active registry model has no validation status
 - an imported test case has no split role
-- a holdout case records a hostname that is present in an active Event Log or
-  Host training dataset (the check reads the local CSV transiently; row data is
+- a holdout case records a hostname that is present in the active Event Log
+  training dataset (the check reads the local CSV transiently; row data is
   never stored)
 
 `db_backfill.py` and `db_sync.py` run the normalisation pass at the end of every
@@ -262,15 +244,13 @@ python scripts\db_index_outputs.py --all
 These rows use `family=analysis_output` and a metadata note stating that they
 are derived analysis outputs, not raw host artifacts. Only metadata is stored;
 the JSON files themselves stay in `data/parsed_json/<case>/`. The command is
-idempotent on `(case_id, path)`, and it deliberately skips `host_web/` so real
-artifacts can still be ingested with their proper families.
+idempotent on `(case_id, path)`.
 
 ## Regenerating
 
 ```powershell
 python scripts\db_init.py
 python scripts\train_eventlog_xgb.py
-python scripts\train_host_xgb.py
 python scripts\db_backfill.py
 ```
 

@@ -100,8 +100,8 @@ CREATE TABLE IF NOT EXISTS models (
 CREATE INDEX IF NOT EXISTS idx_models_engine ON models(engine);
 
 -- Active model per engine/role. ``role`` is ``default`` for the normal
--- artifact and ``full`` for the optional full-feature variant (memory,
--- host_web). Historical rows stay in ``models`` but leave the registry.
+-- artifact and ``full`` for the optional full-feature variant (memory).
+-- Historical rows stay in ``models`` but leave the registry.
 CREATE TABLE IF NOT EXISTS model_registry (
     model_id     INTEGER PRIMARY KEY REFERENCES models(id) ON DELETE CASCADE,
     engine       TEXT NOT NULL,

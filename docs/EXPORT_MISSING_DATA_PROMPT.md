@@ -4,7 +4,7 @@ Paste everything below into the agent that has access to `E:/AI-dataset`.
 
 ---
 
-You are exporting three training datasets from a machine that has the raw files, so that another machine can retrain models without receiving the raw images or archives.
+You are exporting two training datasets from a machine that has the raw files, so that another machine can retrain models without receiving the raw images or archives.
 
 Raw source root: `E:/AI-dataset`
 
@@ -14,8 +14,7 @@ Write outputs into `data/results/` in the project (create it if missing):
 
 1. `memory_training_data.csv.gz`
 2. `cmdline_training_data.csv.gz`
-3. `host_web_training_data.csv.gz`
-4. `manifest.json`
+3. `manifest.json`
 
 Use gzip-compressed CSV (UTF-8, comma separated, header row). If a dataset is genuinely easier to stream as JSON, use `*.jsonl.gz` with one JSON object per row instead — but keep the same columns.
 
@@ -83,46 +82,10 @@ Use `CommandLineEngine.extract_features()` from the project so the features matc
 
 Do not include the synthetic negatives generated inside the training script; they are rebuilt locally. Only archive rows are missing.
 
-## 3. Host & Web dataset
-
-Source: `E:/AI-dataset/host_artifacts`
-
-This one does not exist as a ready CSV. Build one row per case:
-- For each case directory, run `HostWebParser` from the project against its extracted artifacts.
-- Take the single output row.
-- Add `case_id` (the directory name) and `label` (0/1).
-- If labels are not present in folder names, look for a `labels.csv`, `label.txt`, or a parent directory such as `malicious/` or `benign/`. If a case's label cannot be determined, leave `label` empty and list that case in the manifest — do not guess.
-
-Required columns (59) after `case_id` and `label`:
-
-```
-exec.prefetch_count, exec.prefetch_unique_binaries, exec.prefetch_recent_24h,
-exec.userassist_entries, exec.userassist_suspicious, exec.shimcache_entries,
-exec.shimcache_executed, exec.amcache_entries, exec.amcache_unbacked,
-exec.bam_dam_entries, exec.jumplist_entries, exec.recentdocs_entries,
-exec.suspicious_exec_paths, exec.lolbin_executions, exec.unsigned_binaries,
-activity.lnk_count, activity.lnk_remote_targets, activity.lnk_usb_targets,
-activity.jumplist_count, activity.recentdocs_count, activity.shellbags_count,
-activity.shellbags_usb, activity.mru_entries, activity.office_mru,
-activity.activitiescache_entries, activity.opened_from_temp,
-activity.opened_from_usb, activity.archive_files_opened, fs.mft_records,
-fs.deleted_files, fs.ads_count, fs.ads_executable, fs.timestomp_suspected,
-fs.suspicious_extensions, fs.hidden_files, fs.usn_journal_records,
-fs.vss_snapshots, fs.entropy_outliers, fs.size_outliers,
-fs.path_depth_outliers, web.history_entries, web.unique_domains, web.downloads,
-web.downloads_executables, web.cookies, web.sessions, web.saved_logins,
-web.autofill_entries, web.extensions, web.suspicious_domains,
-web.typosquat_domains, web.file_scheme_visits, web.data_uri_visits,
-web.night_activity_ratio, meta.sqlite_files_parsed, meta.registry_hives_parsed,
-meta.families_present, meta.missing_families, meta.feature_coverage
-```
-
-If the artifact directory is not laid out as one folder per case, stop and report the actual layout instead of inventing a dataset.
-
-## 4. Manifest
+## 3. Manifest
 
 `data/results/manifest.json` must contain, for each exported file:
-- dataset name (`memory_training_data`, `cmdline_training_data`, `host_web_training_data`)
+- dataset name (`memory_training_data`, `cmdline_training_data`)
 - file name and size in bytes
 - source path used on `E:/AI-dataset`
 - export timestamp (UTC, ISO 8601)
@@ -138,10 +101,10 @@ If the artifact directory is not laid out as one folder per case, stop and repor
 
 Before finishing, verify and print:
 1. Each `.csv.gz` opens with pandas and has the expected number of columns.
-2. `label` contains only 0 and 1 in memory and host_web; report cmdline if it differs.
+2. `label` contains only 0 and 1 in memory; report cmdline if it differs.
 3. No required feature column is entirely empty.
 4. Row counts in the manifest match the files.
 5. SHA-256 values in the manifest match freshly computed hashes.
 6. The exported directory contains no raw images, archives, parquet, or scripts.
 
-Finally, print a short summary: the three files, their sizes, row counts, and label counts, so they can be dropped into `data/results/` and imported with `python scripts\db_sync.py --once`.
+Finally, print a short summary: the two files, their sizes, row counts, and label counts, so they can be dropped into `data/results/` and imported with `python scripts\db_sync.py --once`.

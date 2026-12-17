@@ -1,8 +1,8 @@
-"""Export the retrained Event Log and Host training tables to ``data/results``.
+"""Export the retrained Event Log training table to ``data/results``.
 
-Writes deterministic gzip copies and updates ``manifest.json`` with row counts,
+Writes a deterministic gzip copy and updates ``manifest.json`` with row counts,
 label counts, columns, empty-cell counts and SHA-256. Existing export entries
-are preserved; only the two datasets below are added or replaced.
+are preserved; only the dataset below is added or replaced.
 
 Usage:
     python scripts\\export_atomic_red_results.py
@@ -39,17 +39,6 @@ EXPORTS = [
             "counts plus window_minutes; the trainer derives the 26 derived-v2 "
             "features (shares, rates, deltas) through "
             "app/parsers/eventlog_features.py."
-        ),
-    },
-    {
-        "dataset": "host_training_data",
-        "source": MODELS_DIR / "host_training_data.csv",
-        "filename": "host_training_data.csv.gz",
-        "notes": (
-            "15 host features: the original 7 plus the 8 extras from MITRE reference "
-            "Section 3 Part B. Sources: F, I, C images, five inventory CSVs from the "
-            "artefacts ZIP, and 7 Atomic Red Team captures (Parts 1-4, 6; Part 5 is "
-            "excluded because its KAPE copy is incomplete)."
         ),
     },
 ]

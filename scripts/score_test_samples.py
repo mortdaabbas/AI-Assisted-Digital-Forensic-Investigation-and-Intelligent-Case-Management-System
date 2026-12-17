@@ -1,10 +1,9 @@
-"""Score a folder of triage captures with the Event Log, Host and Memory models.
+"""Score a folder of triage captures with the Event Log and Memory models.
 
 Each capture directory is expected to look like the Atomic Red Team captures:
 
     <case>/test_meta.json          label, hostname, plan, capture hashes
     <case>/EvtxExport/*.evtx       Windows event logs
-    <case>/KAPE_Out/C              KAPE triage tree used for the 15 host features
     <case>/Memory/mem.raw          raw memory image (Volatility JSON must already
                                    exist in data/parsed_json/<case>)
 
@@ -41,13 +40,6 @@ MEMORY_PLUGINS = (
     "malfind.json", "psxview.json", "modules.json", "svcscan.json",
     "callbacks.json", "cmdline.json", "netscan.json",
 )
-HOST_FEATURES = [
-    "evtx_count", "prefetch_count", "registry_count", "browser_count",
-    "ntfs_metadata_count", "total_files", "total_size_mb",
-    "lolbin_prefetch_count", "evtx_total_size_mb", "security_evtx_size_mb",
-    "powershell_evtx_size_mb", "scheduled_tasks_count", "lnk_jumplist_count",
-    "srum_size_mb", "amcache_size_mb",
-]
 
 
 def utc_now() -> str:
@@ -75,9 +67,6 @@ def model_audit() -> dict:
         "xgboost_eventlog_model.json",
         "eventlog_feature_stats.json",
         "xgboost_eventlog_model.manifest.json",
-        "xgboost_host_model.json",
-        "host_feature_stats.json",
-        "xgboost_host_model.manifest.json",
         "xgboost_memory_model.json",
         "memory_feature_stats.json",
         "xgboost_memory_full_model.json",
@@ -102,7 +91,7 @@ def model_audit() -> dict:
             "artifact exists; otherwise it falls back to the partial pair."
         ),
     }
-    for engine in ("eventlog", "host"):
+    for engine in ("eventlog",):
         manifest_path = MODELS_DIR / f"xgboost_{engine}_model.manifest.json"
         if not manifest_path.exists():
             continue
@@ -208,46 +197,6 @@ def score_eventlog(case: str) -> dict:
     }
 
 
-def load_host_model():
-    import xgboost as xgb
-
-    stats = json.loads((MODELS_DIR / "host_feature_stats.json").read_text(encoding="utf-8"))
-    features = stats["feature_names"]
-    model = xgb.XGBClassifier()
-    model.load_model(MODELS_DIR / "xgboost_host_model.json")
-    return model, features
-
-
-def score_host(case: str, case_dir: Path, label: int,
-               model, features: list[str]) -> dict:
-    from app.engines.host_engine import HOST_FEATURES, HostAnomalyEngine
-    from build_host_features import extract_features
-
-    kape_c = case_dir / "KAPE_Out" / "C"
-    if not kape_c.exists():
-        return {"available": False, "reason": f"missing {kape_c}"}
-    extracted = extract_features(kape_c, label, case)
-    engine = HostAnomalyEngine()
-    result = engine.score(extracted)
-    return {
-        "available": True,
-        "features": {name: extracted[name] for name in HOST_FEATURES},
-        "probabilities": {"malicious": result["host_probability"]},
-        "risk_score": result["risk_score"],
-        "configuration_risk_score": result["configuration_risk_score"],
-        "verdict": result["verdict"],
-        "threat_level": result["threat_level"],
-        "raw_verdict": result["raw_verdict"],
-        "verdict_cap": result["verdict_cap"],
-        "aggregate_only": result["aggregate_only"],
-        "corroborated": False,
-        "corroboration_reasons": [],
-        "flag_analysis": result["flag_analysis"],
-        "model_used": result["model_used"],
-        "note": result["note"],
-    }
-
-
 def score_memory(case: str) -> dict:
     from app.engines.memory_engine import MemoryAnomalyEngine, verdict_for
     from app.parsers.memory_parser import MemoryParser
@@ -325,7 +274,7 @@ def matches(label: int, verdict: str) -> bool:
 
 def summarize(cases: dict) -> dict:
     summary = {}
-    for engine_name in ("eventlog", "host", "memory"):
+    for engine_name in ("eventlog", "memory"):
         available = {
             name: data[engine_name]
             for name, data in cases.items()
@@ -358,11 +307,10 @@ def summarize(cases: dict) -> dict:
 def main() -> None:
     from app.engines.policy import assess_case
 
-    parser = argparse.ArgumentParser(description="Score test captures with all three engines.")
+    parser = argparse.ArgumentParser(description="Score test captures with the Event Log and Memory engines.")
     parser.add_argument("--root", default=r"E:\test_sampiles")
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT))
     parser.add_argument("--skip-memory", action="store_true")
-    parser.add_argument("--skip-host", action="store_true")
     parser.add_argument("--skip-eventlog", action="store_true")
     parser.add_argument(
         "--repair-audit",
@@ -382,7 +330,6 @@ def main() -> None:
     if not root.is_dir():
         raise FileNotFoundError(root)
 
-    host_model, host_features = load_host_model()
     cases = {}
     for case_dir in sorted(path for path in root.iterdir() if path.is_dir()):
         meta = load_meta(case_dir)
@@ -397,17 +344,13 @@ def main() -> None:
             {"available": False, "reason": "skipped"}
             if args.skip_eventlog else score_eventlog(case_dir.name)
         )
-        host = (
-            {"available": False, "reason": "skipped"}
-            if args.skip_host else score_host(case_dir.name, case_dir, label, host_model, host_features)
-        )
         memory = (
             {"available": False, "reason": "skipped"}
             if args.skip_memory else score_memory(case_dir.name)
         )
 
         assessment = assess_case({
-            "eventlog": eventlog, "host": host, "memory": memory,
+            "eventlog": eventlog, "memory": memory,
         })
         cases[case_dir.name] = {
             "capture": {
@@ -417,22 +360,19 @@ def main() -> None:
                 "start_utc": meta.get("start_utc"),
                 "end_utc": meta.get("end_utc"),
                 "memory_sha256": meta.get("memory_sha256"),
-                "kape_files": meta.get("kape_files"),
-                "kape_mb": meta.get("kape_mb"),
                 "plan": meta.get("plan", []),
             },
             "eventlog": eventlog,
-            "host": host,
             "memory": memory,
             "case_assessment": assessment,
             "engine_match": {
                 name: matches(label, data["verdict"])
-                for name, data in (("eventlog", eventlog), ("host", host), ("memory", memory))
+                for name, data in (("eventlog", eventlog), ("memory", memory))
                 if data.get("available")
             },
         }
 
-        for name in ("eventlog", "host", "memory"):
+        for name in ("eventlog", "memory"):
             data = cases[case_dir.name][name]
             if data.get("available"):
                 probability = data.get("probabilities", {}).get("malicious")
@@ -477,15 +417,11 @@ def main() -> None:
         "models_dir": str(MODELS_DIR),
         "notes": (
             "Each capture is scored by the Event Log model (derived v2 features: "
-            "family shares, rates, high-signal shares and pre-window deltas), the "
-            "Host model (15 aggregate features) and the Memory dump model. "
+            "family shares, rates, high-signal shares and pre-window deltas) and "
+            "the Memory dump model. "
             "Per-engine SUSPICIOUS counts as a detection; the case_assessment applies "
             "the corroboration policy, so an aggregate-only high score is SUSPICIOUS "
-            "rather than MALICIOUS/CRITICAL. The Host engine is context-only: its "
-            "verdict is capped at SUSPICIOUS and its configuration-only result is "
-            "excluded from the case-level two-suspicious lift, because the 15 "
-            "lifetime counts cannot distinguish an attack window from normal use of "
-            "the same machine. Raw memory images are never copied; only "
+            "rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only "
             "Volatility JSON is read. Event Log features are counted only inside each "
             "capture's start_utc/end_utc window, with an equal-length pre-window "
             "baseline. A 1%-FPR calibration threshold is computed and stored in the "
@@ -518,15 +454,6 @@ def main() -> None:
             "The two benign Atomic captures have no pre-window EVTX history "
             "(baseline_total_events = 0), so their baseline deltas and rate ratio are "
             "zero. This is recorded explicitly, not imputed.",
-            "The Host model cannot separate captures from the same machine: only 3 "
-            "benign host rows exist, 8 of 15 training hosts lack window metadata, and "
-            "scheduled_tasks_count/srum_size_mb dominate its SHAP output because they "
-            "describe machine configuration rather than attack evidence. The engine "
-            "is context-only (verdict capped at SUSPICIOUS, never corroborated, not "
-            "counted toward the two-engine lift). A real Host detector needs distinct "
-            "benign/malicious machines or per-window host snapshots; it cannot be "
-            "recovered by relabelling configuration counts or by SMOTE with only 3 "
-            "benign hosts.",
             "Test3 memory could not be parsed by Volatility 3 2.28.0 "
             "(no kernel layer found); its SHA-256 matches test_meta.json, so the "
             "image needs to be re-acquired.",

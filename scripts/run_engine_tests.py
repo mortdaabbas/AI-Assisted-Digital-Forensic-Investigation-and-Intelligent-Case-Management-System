@@ -1,6 +1,6 @@
-"""One-command runner for the Event Log, Host and Memory ML engines.
+"""One-command runner for the Event Log and Memory ML engines.
 
-Select one or more engines; the wrapper runs the preparation scripts each one
+Select one or both engines; the wrapper runs the preparation scripts each one
 needs, scores the capture, applies the corroboration policy, and writes a single
 evidence JSON.
 
@@ -14,20 +14,16 @@ Usage
     python scripts\\run_engine_tests.py -m --case Case01 ^
         --dump E:\\cases\\Case01\\Memory\\mem.raw
 
-    # Host only (needs the KAPE "C" tree)
-    python scripts\\run_engine_tests.py -H --case Case01 ^
-        --host-dir E:\\cases\\Case01\\KAPE_Out\\C
-
-    # All three at once
-    python scripts\\run_engine_tests.py -e -m -H --case Case01 ^
-        --evtx-dir ... --meta ... --dump ... --host-dir ...
+    # Both at once
+    python scripts\\run_engine_tests.py -e -m --case Case01 ^
+        --evtx-dir ... --meta ... --dump ...
 
 Outputs
 -------
     data/results/<case>_engine_results.json     combined evidence
     data/parsed_json/<case>/...                 Event Log features and Volatility JSON
 
-The raw memory image and the host tree are read in place; nothing is copied.
+The raw memory image is read in place; nothing is copied.
 """
 from __future__ import annotations
 
@@ -43,7 +39,6 @@ sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from app.engines.policy import assess_case  # noqa: E402
-from build_host_features import extract_features  # noqa: E402
 from score_test_samples import (  # noqa: E402
     model_audit,
     score_eventlog,
@@ -84,35 +79,6 @@ def run_step(label: str, command: list[str]) -> None:
     subprocess.run(command, cwd=PROJECT_ROOT, check=True)
 
 
-def score_host_dir(host_dir: Path, case: str) -> dict:
-    """Extract the 15 features from a KAPE C tree and score the Host model."""
-    from app.engines.host_engine import HOST_FEATURES, HostAnomalyEngine
-
-    if not host_dir.exists():
-        return {"available": False, "reason": f"missing host directory {host_dir}"}
-
-    features = extract_features(host_dir, 0, case)
-    engine = HostAnomalyEngine()
-    result = engine.score(features)
-    return {
-        "available": True,
-        "features": {name: features[name] for name in HOST_FEATURES},
-        "probabilities": {"malicious": result["host_probability"]},
-        "risk_score": result["risk_score"],
-        "configuration_risk_score": result["configuration_risk_score"],
-        "verdict": result["verdict"],
-        "threat_level": result["threat_level"],
-        "raw_verdict": result["raw_verdict"],
-        "verdict_cap": result["verdict_cap"],
-        "aggregate_only": result["aggregate_only"],
-        "corroborated": False,
-        "corroboration_reasons": [],
-        "flag_analysis": result["flag_analysis"],
-        "model_used": result["model_used"],
-        "note": result["note"],
-    }
-
-
 def read_window(case: str) -> dict:
     path = PROJECT_ROOT / "data" / "parsed_json" / case / "eventlogs" / "eventlog_features.json"
     if not path.exists():
@@ -130,7 +96,7 @@ def read_window(case: str) -> dict:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Run the Event Log, Host and/or Memory ML engines for one capture "
+            "Run the Event Log and/or Memory ML engines for one capture "
             "and write a combined evidence JSON."
         )
     )
@@ -138,8 +104,6 @@ def build_parser() -> argparse.ArgumentParser:
                         help="run the Event Log engine")
     parser.add_argument("-m", "--memory", action="store_true",
                         help="run the Memory engine (requires Volatility 3 `vol`)")
-    parser.add_argument("-H", "--host", action="store_true",
-                        help="run the Host engine")
     parser.add_argument("--case", required=True,
                         help="case name; used for data/parsed_json/<case> and output")
     parser.add_argument("--evtx-dir", help="folder containing the case .evtx files (-e)")
@@ -147,7 +111,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--start", help="capture window start, ISO-8601 UTC (-e)")
     parser.add_argument("--end", help="capture window end, ISO-8601 UTC (-e)")
     parser.add_argument("--dump", help="raw memory image path (-m)")
-    parser.add_argument("--host-dir", help="KAPE 'C' tree for the host features (-H)")
     parser.add_argument("--label", default="unknown",
                         choices=("malicious", "benign", "unknown"),
                         help="ground-truth label for the evidence file (metadata only)")
@@ -163,7 +126,7 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
-    for attribute in ("evtx_dir", "meta", "dump", "host_dir", "output"):
+    for attribute in ("evtx_dir", "meta", "dump", "output"):
         value = getattr(args, attribute)
         if value:
             setattr(args, attribute, clean_path(value))
@@ -171,10 +134,9 @@ def main() -> int:
     selected = {
         "eventlog": args.eventlog,
         "memory": args.memory,
-        "host": args.host,
     }
     if not any(selected.values()):
-        parser.error("select at least one engine: -e, -m and/or -H")
+        parser.error("select at least one engine: -e and/or -m")
 
     # Validate every input before running anything. A typo or an invisible
     # bidi character used to look like a successful zero-event score.
@@ -204,12 +166,6 @@ def main() -> int:
             dump_path = PROJECT_ROOT / dump_path
         if not dump_path.is_file():
             parser.error(f"--dump not found: {dump_path}")
-
-    if args.host:
-        if not args.host_dir:
-            parser.error("-H/--host requires --host-dir")
-        if not Path(args.host_dir).is_dir():
-            parser.error(f"--host-dir is not a directory: {args.host_dir}")
 
     python = sys.executable
     case = args.case
@@ -260,13 +216,6 @@ def main() -> int:
         engines["memory"] = score_memory(case)
         inputs["memory"] = {"dump": str(dump)}
 
-    if args.host:
-        if not args.host_dir:
-            parser.error("-H/--host requires --host-dir")
-        print("\n--- Host: extract features and score ---")
-        engines["host"] = score_host_dir(Path(args.host_dir), case)
-        inputs["host"] = {"host_dir": args.host_dir}
-
     assessment = assess_case(engines)
     payload = {
         "schema_version": 1,
@@ -280,9 +229,8 @@ def main() -> int:
         "notes": (
             "Combined evidence from the selected engines. Event Log and Memory "
             "results come from the same engine classes used by "
-            "score_test_samples.py; Host is scored from the supplied KAPE C "
-            "tree. The case_assessment applies the corroboration policy: an "
-            "aggregate-only high score (for example Host alone) is SUSPICIOUS, "
+            "score_test_samples.py. The case_assessment applies the "
+            "corroboration policy: an aggregate-only high score is SUSPICIOUS, "
             "not MALICIOUS/CRITICAL. Raw images are read in place and never "
             "copied. The label field is metadata only; no accuracy is computed."
         ),
@@ -294,7 +242,7 @@ def main() -> int:
 
     print("\n=== Combined result ===")
     print(f"case: {case}  label: {args.label}")
-    for name in ("eventlog", "host", "memory"):
+    for name in ("eventlog", "memory"):
         result = engines.get(name)
         if result is None:
             continue

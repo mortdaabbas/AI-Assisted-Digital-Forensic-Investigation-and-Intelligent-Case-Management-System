@@ -23,9 +23,7 @@ MANIFEST_PATH = OUT_DIR / "manifest.json"
 EXPECTED_FILES = {
     "memory_training_data.csv.gz",
     "cmdline_training_data.csv.gz",
-    "host_web_training_data.csv.gz",
     "eventlog_training_data.csv.gz",
-    "host_training_data.csv.gz",
     "manifest.json",
     "atomic_red_audit.json",
     "atomic_red_scoring.json",
@@ -35,9 +33,7 @@ EXPECTED_FILES = {
 EXPECTED_COLUMN_COUNTS = {
     "memory_training_data": 6 + 57,
     "cmdline_training_data": 3,
-    "host_web_training_data": 2 + 59,
     "eventlog_training_data": 40,
-    "host_training_data": 17,
 }
 FORBIDDEN_SUFFIXES = {
     ".raw", ".e01", ".dd", ".vmdk", ".vhd", ".vhdx", ".aff", ".mem", ".sys",
@@ -94,15 +90,9 @@ def main() -> int:
                 all(c in frame.columns for c in
                     ("Category", "case_id", "file", "filename", "label")),
             )
-        if dataset == "host_web_training_data":
-            check(
-                "1) host_web: case_id and label are the first two columns",
-                list(frame.columns[:2]) == ["case_id", "label"],
-            )
-
     # 2 - labels --------------------------------------------------------------
-    print("\n2) label contains only 0 and 1 (memory and host_web); cmdline reported")
-    for dataset in ("memory_training_data", "host_web_training_data"):
+    print("\n2) label contains only 0 and 1 (memory); cmdline reported")
+    for dataset in ("memory_training_data",):
         values = set(frames[dataset]["label"].dropna().unique().tolist())
         check(f"2) {dataset}: label values = {sorted(values)}",
               values <= {0, 1}, "" if values <= {0, 1} else f"unexpected {values}")
@@ -114,7 +104,6 @@ def main() -> int:
     print("\n3) No required feature column is entirely empty")
     feature_slices = {
         "memory_training_data": frames["memory_training_data"].columns[6:],
-        "host_web_training_data": frames["host_web_training_data"].columns[2:],
     }
     for dataset, feature_columns in feature_slices.items():
         blank_columns = []

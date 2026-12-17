@@ -30,12 +30,11 @@ SCRIPT_BLOCK_PER_MINUTE = 1.0
 
 # Engines that produce configuration context but cannot corroborate and cannot
 # distinguish an attack window from normal use of the same machine. Their
-# verdicts are reported for the analyst but never escalate a case. The Host
-# engine's 15 features are lifetime counts (file sizes, task counts, log sizes),
-# which are identical before and after an intrusion, so treating them as
-# independent "suspicious" evidence double-counts a machine that simply looks
-# like the malicious training hosts.
-CONTEXT_ONLY_ENGINES = frozenset({"host"})
+# verdicts are reported for the analyst but never escalate a case.
+#
+# No engine is context-only at present. The mechanism is kept so any future
+# context-only signal can be registered here.
+CONTEXT_ONLY_ENGINES: frozenset[str] = frozenset()
 
 
 def _count(payload: Mapping[str, Any], name: str) -> int:
@@ -86,7 +85,7 @@ def assess_case(engines: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
 
     ``engines`` maps engine name to its result dict. A result may expose
     ``corroborated``/``corroboration_reasons`` (eventlog, memory) or just a
-    verdict (host). Context-only engines (see ``CONTEXT_ONLY_ENGINES``) are
+    verdict. Context-only engines (see ``CONTEXT_ONLY_ENGINES``) are
     reported but excluded from the decision: they cannot corroborate and cannot
     combine with each other to lift a case. The 80/65/55 thresholds themselves
     are unchanged.

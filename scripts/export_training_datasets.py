@@ -5,7 +5,6 @@ writes only small, compressed CSV files plus a manifest into ``data/results/``:
 
     memory_training_data.csv.gz
     cmdline_training_data.csv.gz
-    host_web_training_data.csv.gz
     manifest.json
 
 No raw images, archives, parquet files, or scripts are ever copied to the output
@@ -43,7 +42,6 @@ OUT_DIR = PROJECT_ROOT / "data" / "results"
 
 MEMORY_SOURCE = RAW_ROOT / "archive" / "Obfuscated-MalMem2022.parquet"
 CMDLINE_SOURCE = RAW_ROOT / "ast_ps1_by_label.tar.gz"
-HOST_WEB_SOURCE = RAW_ROOT / "host_artifacts"
 
 MEMORY_EXPECTED_ROWS_HINT = 57866  # stated expectation; the real file is authoritative
 
@@ -94,20 +92,6 @@ USER_DIRS = [
 ]
 CMD_MIN_BYTES = 20
 CMD_READ_BYTES = 1200
-
-# --- Host & Web --------------------------------------------------------------
-HOST_WEB_FEATURE_NAMES = None  # imported lazily so --help works without backend deps
-
-# Parent directory names that carry the label.
-LABEL_DIRS = {
-    "bngin": 0, "benign": 0, "clean": 0, "normal": 0, "benign_samples": 0,
-    "malicious": 1, "malware": 1, "mal": 1, "infected": 1,
-}
-
-# Case folders outside the stated source root that were already part of host
-# training. They are included explicitly and flagged in the manifest.
-EXTRA_HOST_CASES = [RAW_ROOT / "malicious" / "I"]
-
 
 # --------------------------------------------------------------------------- io
 def utc_now() -> str:
@@ -395,196 +379,6 @@ def export_cmdline() -> dict:
     }
 
 
-# -------------------------------------------------------------------- host_web
-def looks_like_case(entries: dict[str, Path]) -> bool:
-    """A case root directly holds $MFT (all three images do).
-
-    Fallback for triage folders without $MFT: both Prefetch/ and Users/ at the
-    top level. Nested folders such as ProgramData/Microsoft/Windows cannot match
-    either rule.
-    """
-    mft = entries.get("$mft")
-    if mft is not None and mft.is_file():
-        return True
-    return "prefetch" in entries and "users" in entries
-
-
-def discover_host_cases(root: Path) -> tuple[list[Path], list[str]]:
-    """Find case roots: directories that directly hold the evidence markers."""
-    cases: list[Path] = []
-    skipped: list[str] = []
-    if not root.exists():
-        return cases, [f"{root} does not exist"]
-
-    for path in sorted(root.rglob("*")):
-        if not path.is_dir():
-            continue
-        name = path.name.lower()
-        if name in ("$extend", "$recycle.bin", "system volume information"):
-            continue
-        try:
-            entries = {entry.name.lower(): entry for entry in path.iterdir()}
-        except OSError as exc:
-            skipped.append(f"{path}: unreadable ({exc})")
-            continue
-        if looks_like_case(entries):
-            cases.append(path)
-
-    # Keep the topmost case root when one case is nested inside another (e.g. a
-    # mounted image inside an extracted folder), so evidence is not double-counted.
-    case_set = set(cases)
-    deduped = [c for c in cases if not any(parent in case_set for parent in c.parents)]
-    return deduped, skipped
-
-
-def infer_label(case_dir: Path, root: Path) -> tuple[int | None, str]:
-    """Infer a 0/1 label from labels.csv / label.txt / parent directory names."""
-    for base in (case_dir, root):
-        csv_path = base / "labels.csv"
-        if csv_path.is_file():
-            try:
-                with open(csv_path, newline="", encoding="utf-8-sig") as handle:
-                    for record in csv.DictReader(handle):
-                        key = (record.get("case_id") or record.get("case")
-                               or record.get("name") or record.get("folder") or "")
-                        if Path(str(key)).name == case_dir.name:
-                            raw = (record.get("label") or "").strip()
-                            if raw in ("0", "1"):
-                                return int(raw), f"labels.csv ({csv_path})"
-            except OSError:
-                pass
-        for filename in ("label.txt", "label"):
-            label_path = base / filename
-            if label_path.is_file():
-                raw = label_path.read_text(encoding="utf-8", errors="ignore").strip()
-                if raw in ("0", "1"):
-                    return int(raw), f"{filename} ({label_path})"
-
-    for parent in case_dir.parents:
-        mapped = LABEL_DIRS.get(parent.name.lower())
-        if mapped is not None:
-            return mapped, f"parent directory '{parent.name}'"
-        if parent == root.parent:
-            break
-    return None, "unknown"
-
-
-def export_host_web() -> dict:
-    global HOST_WEB_FEATURE_NAMES
-    print("=" * 78)
-    print("HOST & WEB")
-    print(f"  source: {HOST_WEB_SOURCE}")
-
-    from app.parsers.host_web_parser import (  # noqa: E402
-        HOST_WEB_FULL_FEATURE_NAMES,
-        HostWebParser,
-    )
-
-    HOST_WEB_FEATURE_NAMES = list(HOST_WEB_FULL_FEATURE_NAMES)
-
-    case_dirs, discovery_skips = discover_host_cases(HOST_WEB_SOURCE)
-    for extra in EXTRA_HOST_CASES:
-        if extra.is_dir() and extra not in case_dirs:
-            case_dirs.append(extra)
-
-    if not case_dirs:
-        raise RuntimeError(f"No case folders found under {HOST_WEB_SOURCE}")
-
-    print("  discovered case folders:")
-    for case_dir in case_dirs:
-        print(f"    - {case_dir}")
-
-    records: list[dict] = []
-    case_notes: list[dict] = []
-    unknown_cases: list[str] = []
-
-    for case_dir in case_dirs:
-        label, label_source = infer_label(case_dir, HOST_WEB_SOURCE)
-        if label is None:
-            unknown_cases.append(str(case_dir))
-
-        started = time.time()
-        parser = HostWebParser(case_dir)
-        frame = parser.parse()
-        elapsed = time.time() - started
-
-        row = {"case_id": case_dir.name, "label": label}
-        for column in HOST_WEB_FEATURE_NAMES:
-            row[column] = frame.iloc[0][column]
-        records.append(row)
-
-        inside_root = HOST_WEB_SOURCE in case_dir.parents or case_dir == HOST_WEB_SOURCE
-        case_notes.append({
-            "case_id": case_dir.name,
-            "source_path": str(case_dir),
-            "inside_stated_source_root": inside_root,
-            "label": label,
-            "label_source": label_source,
-            "families_present": int(frame.iloc[0]["meta.families_present"]),
-            "missing_families": str(frame.iloc[0]["meta.missing_families"]),
-            "feature_coverage": float(frame.iloc[0]["meta.feature_coverage"]),
-            "parse_seconds": round(elapsed, 2),
-        })
-        print(f"    parsed {case_dir.name}: label={label} ({label_source}), "
-              f"{elapsed:.1f}s, coverage={float(frame.iloc[0]['meta.feature_coverage']):.2%}")
-
-    columns = ["case_id", "label", *HOST_WEB_FEATURE_NAMES]
-    out = pd.DataFrame(records, columns=columns)
-    out["label"] = out["label"].astype("Int64")
-
-    path = OUT_DIR / "host_web_training_data.csv.gz"
-    write_dataframe_gz(out, path)
-
-    notes = [
-        f"Stated source root {HOST_WEB_SOURCE} is not a flat one-folder-per-case "
-        "layout. Actual layout: iamges/<label>/<case>, where Bngin and malicious are "
-        "label holding directories and C and F are the case folders. Each case folder "
-        "is a leaf directory directly containing evidence markers ($MFT, Users, "
-        "Windows, ProgramData, Prefetch), so it can be parsed without guessing.",
-        "Case I lives outside the stated root at E:/AI-dataset/malicious/I; it was "
-        "already part of host training and is included explicitly, flagged as "
-        "inside_stated_source_root=false.",
-        "Labels: inferred from the parent directory name (bngin/benign -> 0, "
-        "malicious/malware -> 1). labels.csv and label.txt are consulted first if "
-        "present. No case here required a guess.",
-        "meta.missing_families is a text column (comma-joined family names), not a "
-        "number; it matches host_web_parser.py. Coerce or drop it before fitting a "
-        "model that only accepts numeric features.",
-        "Several exec/activity/fs features are hard-coded placeholder zeroes in "
-        "host_web_parser.py (suspicious paths, lolbins, unsigned binaries, ADS, "
-        "hidden files, VSS, entropy/size/path outliers, MRU, activities cache). They "
-        "are reproduced exactly as the parser returns them.",
-        "Skipped: host_dataset/ (byte-identical duplicate of host_artifacts), "
-        "iamges/Bngin and iamges/malicious (label holding directories), raw images "
-        "(memdump.mem, pagefile.sys, LoneWolf.e01), the artefacts ZIP and m-url.zip "
-        "(archives), and m-url's malicious_phish.csv (URL reputation data, not host "
-        "artifacts).",
-        "The five Magnet/NIST/Stolen_Szechuan cases exist only as CSV inventories "
-        "inside the artefacts ZIP, not as extracted artifacts, so HostWebParser "
-        "cannot run on them. They belong to host_training_data, not host_web.",
-    ]
-
-    return {
-        "dataset": "host_web_training_data",
-        "filename": path.name,
-        "source_path": str(HOST_WEB_SOURCE),
-        "frame": out,
-        "rows": len(out),
-        "label_counts": label_counts(out["label"]),
-        "label_normalization": (
-            "label = 0 for cases under a benign folder (bngin/benign), 1 for cases "
-            "under a malicious folder (malicious/malware), or an explicit value from "
-            "labels.csv/label.txt. Unresolved cases are left empty and listed."
-        ),
-        "notes": notes,
-        "cases": case_notes,
-        "unknown_cases": unknown_cases,
-        "discovery_skips": discovery_skips,
-        "layout": "iamges/<label-holder>/<case> (one folder per case at the leaf)",
-        "non_numeric_columns": ["meta.missing_families"],
-    }
-
-
 # ---------------------------------------------------------------------- manifest
 def finalize(entry: dict, frame: pd.DataFrame | None = None) -> dict:
     path = OUT_DIR / entry["filename"]
@@ -617,7 +411,6 @@ def main() -> None:
 
     memory = export_memory()
     cmdline = export_cmdline()
-    host_web = export_host_web()
 
     manifest = {
         "schema_version": 1,
@@ -630,7 +423,6 @@ def main() -> None:
         "files": [
             finalize(memory, memory["frame"]),
             finalize(cmdline),
-            finalize(host_web, host_web["frame"]),
         ],
     }
 

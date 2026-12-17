@@ -35,8 +35,9 @@ transfer.
 | Test4 | malicious | 0.9900 | 99.00 | MALICIOUS | Sysmon injection, dense script blocks |
 | TestBenign | benign | 0.9240 | 92.40 | SUSPICIOUS | none — one routine service install |
 
-TestBenign is a false positive at the engine level. The case verdict is fixed by
-the Host context-only change (see `SKILL.md`), not by the Event Log model.
+TestBenign is a false positive at the engine level. The case verdict is BENIGN
+under the corroboration policy because no concrete artefact was found, not
+because the Event Log model was changed.
 
 ## Event Log feature-set experiment (`v3`)
 
@@ -51,70 +52,7 @@ the Host context-only change (see `SKILL.md`), not by the Event Log model.
 v3 improves the benign tail but worsens TestBenign and collapses Windows-APT
 transfer. Not deployed.
 
-## Host
-
-Dataset: 15 rows, 12 malicious / 3 benign. Model: `xgboost_host_model.json`.
-
-Leave-one-host-out (baseline):
-
-| Metric | Value |
-|---|---|
-| ROC AUC | 0.9167 |
-| PR AUC | 0.9812 |
-
-Per-host LOO probability:
-
-| Host | Label | p |
-|---|---|---|---|
-| F | 1 | 0.8744 |
-| I | 1 | 0.3800 |
-| C | 0 | 0.7856 |
-| Magnet_CTF_2019_Windows_Desktop | 1 | 0.8034 |
-| Magnet_CTF_2020_Windows_Desktop | 1 | 0.9914 |
-| Magnet_CTF_2022_Windows_Laptop | 1 | 0.6949 |
-| Stolen_Szechuan_Sauce_DC | 1 | 0.9853 |
-| NIST_Data_Leakage_Case | 1 | 0.9860 |
-| Part1 | 1 | 0.8617 |
-| Part2 | 1 | 0.8617 |
-| Part3 | 1 | 0.9188 |
-| Part4 | 1 | 0.9222 |
-| Part6 | 1 | 0.9005 |
-| Benign_1_Busy | 0 | 0.3787 |
-| Benign_2_Clean | 0 | 0.4463 |
-
-Five external captures (before the context-only fix): all 0.9951
-MALICIOUS/CRITICAL. Same configuration fingerprint: LOLBin prefetch = 9,
-PowerShell log above training p99.
-
-### Host SMOTE experiment
-
-SMOTE applied only inside each LOO training fold:
-
-| | LOO ROC AUC | LOO PR AUC | Benign_1 / Benign_2 | TestBenign |
-|---|---|---|---|---|
-| baseline | 0.9167 | 0.9812 | 0.3787 / 0.4463 | 0.9951 |
-| SMOTE | 0.8333 | 0.9655 | 0.5619 / 0.4963 | 0.9965 |
-
-Not deployed.
-
-### Host windowed-feature prototype (not deployed)
-
-Prototype features anchored to the newest prefetch mtime: recent-4h and
-prior-20h prefetch counts, log rate ratio, tool hits, LOLBin hits, recent
-svchost variants, 10-minute burst, recent task/LNK mtimes.
-
-Observations:
-
-- Malicious Atomic Parts: recent 90–158, base 56–130.
-- Benign training: recent 84–208, base 0.
-- Test1–Test4: recent 57–65, base 0 (dormant gap before attack).
-- TestBenign: recent 132, base 127.
-
-TestBenign looks like the malicious Parts on "busy base", while Test1–Test4
-look benign on "base 0". The split is a collection artifact (machine resumed
-then attacked), not attack behaviour. No honest model was fitted or deployed.
-
-### Host same-machine finding
+### Same-machine finding
 
 The Atomic training trees and all five external captures contain
 `Users\momo1\...\prefs.js` with the same mtime (2026-11-20 20:31). The external
@@ -130,16 +68,13 @@ reports two pre-existing failures related to blank Memory columns.
 
 ## Engine flags
 
-`eventlog_engine.py`, `host_engine.py`, `memory_engine.py` produce
-inspectable `flag_analysis` / evidence blocks:
+`eventlog_engine.py` and `memory_engine.py` produce inspectable
+`flag_analysis` / evidence blocks:
 
 - Event Log: strong flags (Sysmon injection, log clear, Defender detection,
   dense script blocks, event-rate spike), weak flags (service install, task
   registration, WMI, Defender config), per-indicator counts/rates, baseline
   comparison, family shifts.
-- Host: weak configuration flags (only out-of-training-range values + LOLBin
-  prefetch presence), out-of-distribution features, top gain drivers. Always
-  `strong_flags=[]`, `corroborated=false`.
 - Memory: `evidence_contributions` per process/feature.
 
 ## Commit history (this line of work)
@@ -147,5 +82,4 @@ inspectable `flag_analysis` / evidence blocks:
 - `3facaf5` Train Event Log model on AInception SL300 variants 7 and 10
 - `1b3673e` Expose why the Event Log engine flags a capture
 - `89440fe` Evaluate host-relative Event Log features without deploying them
-- `ba48c8a` Add Host flag analysis and an opt-in SMOTE path
 - `dc07362` Add Event Log SMOTE experiment and record its result

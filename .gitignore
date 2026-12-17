@@ -11,9 +11,6 @@
 *.002
 *.003
 
-# Dataset raw folders
-datasets/host_web/raw/
-
 # Case database (tracked so pulls update the reader; sidecars stay local)
 data/*.db
 !data/cases.db

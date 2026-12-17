@@ -1,8 +1,8 @@
 """Tests for the case corroboration policy.
 
-The Host engine is context-only: it cannot corroborate and cannot combine with
-another engine to lift a case. These tests pin that behaviour so a configuration
-snapshot cannot recreate the TestBenign false positive.
+An aggregate-only high score is not enough to call a case malicious: one
+suspicious engine without concrete corroboration stays BENIGN, while two
+suspicious engines or a corroborated engine lift the case.
 """
 from __future__ import annotations
 
@@ -26,24 +26,9 @@ def result(verdict: str, corroborated: bool = False, reasons=None) -> dict:
     }
 
 
-class HostContextOnlyTests(unittest.TestCase):
-    def test_host_is_registered_as_context_only(self) -> None:
-        self.assertIn("host", CONTEXT_ONLY_ENGINES)
-
-    def test_host_alone_cannot_make_a_case_suspicious(self) -> None:
-        assessment = assess_case({"host": result("MALICIOUS")})
-        self.assertEqual(assessment["verdict"], "BENIGN")
-        self.assertEqual(assessment["context_only"], {"host": "MALICIOUS"})
-
-    def test_eventlog_suspicious_plus_host_malicious_stays_benign(self) -> None:
-        # This is the TestBenign shape: aggregate Event Log suspicion and a
-        # configuration-only Host match, no concrete artefact.
-        assessment = assess_case({
-            "eventlog": result("SUSPICIOUS"),
-            "host": result("MALICIOUS"),
-        })
-        self.assertEqual(assessment["verdict"], "BENIGN")
-        self.assertEqual(assessment["threat_level"], "LOW")
+class CasePolicyTests(unittest.TestCase):
+    def test_no_engine_is_context_only(self) -> None:
+        self.assertEqual(CONTEXT_ONLY_ENGINES, frozenset())
 
     def test_corroborated_eventlog_still_lifts_case_to_critical(self) -> None:
         assessment = assess_case({
@@ -51,7 +36,7 @@ class HostContextOnlyTests(unittest.TestCase):
                 "MALICIOUS", corroborated=True,
                 reasons=["Sysmon injection events=1"],
             ),
-            "host": result("SUSPICIOUS"),
+            "memory": result("SUSPICIOUS"),
         })
         self.assertEqual(assessment["verdict"], "MALICIOUS")
         self.assertEqual(assessment["threat_level"], "CRITICAL")
@@ -61,7 +46,6 @@ class HostContextOnlyTests(unittest.TestCase):
         assessment = assess_case({
             "eventlog": result("SUSPICIOUS"),
             "memory": result("SUSPICIOUS"),
-            "host": result("BENIGN"),
         })
         self.assertEqual(assessment["verdict"], "SUSPICIOUS")
         self.assertEqual(assessment["threat_level"], "HIGH")
@@ -70,7 +54,6 @@ class HostContextOnlyTests(unittest.TestCase):
         assessment = assess_case({
             "eventlog": result("SUSPICIOUS"),
             "memory": result("BENIGN"),
-            "host": result("SUSPICIOUS"),
         })
         self.assertEqual(assessment["verdict"], "BENIGN")
 

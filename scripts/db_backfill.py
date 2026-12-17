@@ -1,7 +1,7 @@
 """Backfill the case database from data already on disk.
 
 Scans:
-  - data/parsed_json/<case>/*features*.json       -> features (+ artifacts if host_web/)
+  - data/parsed_json/<case>/*features*.json       -> features
   - data/parsed_json/**/investigation_case_summary.json -> runs + alerts
   - data/results/atomic_red_scoring.json          -> capture cases + features + runs
   - backend/app/models/xgboost_*_model.json       -> models (active registry + history)
@@ -36,7 +36,6 @@ from app.db import store  # noqa: E402
 from app.db.ingest import (  # noqa: E402
     discover_feature_files,
     feature_engine,
-    iter_artifact_rows,
     load_feature_payload,
     sha256_file,
 )
@@ -53,17 +52,8 @@ THRESHOLDS = {
     "suspicious_high": 65.0,
     "suspicious_medium": 55.0,
 }
-HOST_FEATURES = (
-    "evtx_count", "prefetch_count", "registry_count", "browser_count",
-    "ntfs_metadata_count", "total_files", "total_size_mb",
-    "lolbin_prefetch_count", "evtx_total_size_mb", "security_evtx_size_mb",
-    "powershell_evtx_size_mb", "scheduled_tasks_count", "lnk_jumplist_count",
-    "srum_size_mb", "amcache_size_mb",
-)
 EVENTLOG_DERIVED_SCHEMA = "eventlog-derived-v2"
 EVENTLOG_RAW_SCHEMA = "eventlog-raw-v1"
-HOST_COUNT_SCHEMA = "host-counts-v1"
-HOST_RAW_SCHEMA = "host-raw-v1"
 
 # Active-model validation is a code-level audit conclusion, not a manifest
 # field. It is stored so the reader cannot present an unvalidated model as if
@@ -74,12 +64,6 @@ MODEL_VALIDATION = {
         "Grouped 5-fold out-of-fold metrics only; no independent machine or "
         "campaign holdout. Atomic captures are in-sample.",
     ),
-    "host": (
-        "unvalidated",
-        "15 training rows, 3 benign, no manifest metrics. Leave-one-row-out "
-        "reproduction gives 13/15 with one benign false positive and one "
-        "missed malicious capture.",
-    ),
     "memory": (
         "failed_test",
         "0/4 malicious captures detected on Test1-Test4; 33 of 49 model "
@@ -88,10 +72,6 @@ MODEL_VALIDATION = {
     "cmdline": (
         "unvalidated",
         "No validation metrics recorded in the repository.",
-    ),
-    "host_web": (
-        "unvalidated",
-        "Three training rows; not enough data to validate.",
     ),
 }
 MODEL_HINT_RE = re.compile(r"(xgboost_[A-Za-z0-9_]+\.json)")
@@ -110,7 +90,6 @@ PROVENANCE_GAP_NOTE = {
         "Original parquet training input is not present locally; feature "
         "schema and params are recoverable from the model artifact."
     ),
-    "host_web": "Host/web training CSV is not present locally.",
 }
 
 # Original dataset location. Override with AI_DATASET_ROOT on other machines.
@@ -135,13 +114,6 @@ DATASET_REGISTRY: list[dict] = [
         ),
     },
     {
-        "name": "host_training_data",
-        "engine": "host",
-        "path": "backend/app/models/host_training_data.csv",
-        "kind": "csv",
-        "origin": "host_artifacts",
-    },
-    {
         "name": "memory_training_data",
         "engine": "memory",
         "path": "archive/Obfuscated-MalMem2022.parquet",
@@ -161,17 +133,6 @@ DATASET_REGISTRY: list[dict] = [
         "origin": "ast_ps1_by_label.tar.gz",
         "estimated_rows": 60462,
         "note": "Estimate derived from xgboost model stats.",
-    },
-    {
-        "name": "host_web_training_data",
-        "engine": "host_web",
-        "path": "datasets/host_web/host_web_training_data.csv",
-        "kind": "csv",
-        "origin": "host_artifacts",
-        "note": (
-            "Generate with scripts/build_host_features.py, then train with "
-            "scripts/train_host_web_xgb.py."
-        ),
     },
 ]
 
@@ -403,10 +364,6 @@ def ingest_summary(conn, path: Path, case_name: str, source: str) -> tuple[int, 
 
 def engine_from_model(name: str) -> str:
     lower = name.lower()
-    if "host_web" in lower:
-        return "host_web"
-    if "host" in lower:
-        return "host"
     if "eventlog" in lower:
         return "eventlog"
     if "cmdline" in lower:
@@ -587,7 +544,7 @@ def apply_validation_status(conn) -> int:
 def refresh_model_registry(conn) -> dict[str, int]:
     """Choose the active model per engine/role and retire older artifacts.
 
-    ``full`` variants (memory/host_web) are separate roles and stay active
+    ``full`` variants (memory) are separate roles and stay active
     alongside the default artifact. Other rows in the same engine/role are
     historical; they remain queryable but are marked ``retired_at``.
     """
@@ -757,31 +714,6 @@ def _eventlog_feature_payload(
     return payload, EVENTLOG_RAW_SCHEMA, "raw_counts"
 
 
-def _host_feature_payload(
-    entry: dict,
-    capture: str,
-    source: str,
-    model_schema: str | None = None,
-    case_name: str | None = None,
-) -> tuple[dict, str, str]:
-    features = entry.get("features")
-    if not isinstance(features, dict):
-        features = {}
-    complete = all(name in features for name in HOST_FEATURES)
-    schema = (model_schema or HOST_COUNT_SCHEMA) if complete else HOST_RAW_SCHEMA
-    payload = {
-        "engine": "host",
-        "source": source,
-        "schema_version": schema,
-        "features": features,
-    }
-    if case_name:
-        payload["case"] = case_name
-    else:
-        payload["capture"] = capture
-    return payload, schema, "model_vector" if complete else "raw_counts"
-
-
 def _ensure_feature(
     conn,
     case_id: int,
@@ -850,7 +782,7 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
     doc = conn.execute("SELECT id FROM documents WHERE path = ?", (rel,)).fetchone()
     source_document_id = int(doc["id"]) if doc else None
 
-    for engine in ("eventlog", "host"):
+    for engine in ("eventlog",):
         entries = payload.get(engine)
         if not isinstance(entries, dict):
             continue
@@ -883,7 +815,7 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                 label=case_label,
                 source=rel,
                 notes=(
-                    "Atomic Red Team capture; included in eventlog/host training, "
+                    "Atomic Red Team capture; included in eventlog training, "
                     "so the deployed scores are in-sample."
                 ),
                 kind="capture",
@@ -923,14 +855,9 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                 (engine, external_id),
             ).fetchone()
 
-            if engine == "eventlog":
-                feature_payload, feature_schema, feature_status = (
-                    _eventlog_feature_payload(entry, capture, rel, model_schema)
-                )
-            else:
-                feature_payload, feature_schema, feature_status = (
-                    _host_feature_payload(entry, capture, rel, model_schema)
-                )
+            feature_payload, feature_schema, feature_status = (
+                _eventlog_feature_payload(entry, capture, rel, model_schema)
+            )
             feature_id = None
             if feature_payload.get("features"):
                 feature_id, created = _ensure_feature(
@@ -1138,7 +1065,7 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
             metadata=case_meta,
         )
 
-        for engine in ("eventlog", "host", "memory"):
+        for engine in ("eventlog", "memory"):
             result = entry.get(engine)
             if not isinstance(result, dict):
                 continue
@@ -1163,20 +1090,13 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
 
             feature_id = None
             feature_schema = None
+            feature_payload = None
             if engine == "eventlog":
                 feature_payload, feature_schema, feature_status = (
                     _eventlog_feature_payload(
                         result, case_name, rel, model_schema, case_name=case_name
                     )
                 )
-            elif engine == "host":
-                feature_payload, feature_schema, feature_status = (
-                    _host_feature_payload(
-                        result, case_name, rel, model_schema, case_name=case_name
-                    )
-                )
-            else:
-                feature_payload = None
             if feature_payload is not None and feature_payload.get("features"):
                 feature_id, created = _ensure_feature(
                     conn, case_id, engine, feature_payload,
@@ -1369,13 +1289,6 @@ def normalize_feature_metadata(conn) -> int:
                 schema, status = EVENTLOG_RAW_SCHEMA, "raw_counts"
             elif features:
                 status = "unclassified"
-        elif row["engine"] == "host":
-            if features and all(name in features for name in HOST_FEATURES):
-                schema, status = HOST_COUNT_SCHEMA, "model_vector"
-            elif features:
-                schema, status = HOST_RAW_SCHEMA, "raw_counts"
-            elif features is not None:
-                status = "unclassified"
         elif status is None:
             status = "unclassified"
 
@@ -1414,7 +1327,7 @@ def finalize_provenance(conn) -> dict[str, int]:
 
 
 def _training_hosts(conn, root: Path = PROJECT_ROOT) -> set[str]:
-    """Read host names from the active eventlog/host training datasets.
+    """Read host names from the active eventlog training dataset.
 
     Only repo-relative dataset paths are opened; row data is read transiently
     and never stored. A missing or header-less file is skipped.
@@ -1423,7 +1336,7 @@ def _training_hosts(conn, root: Path = PROJECT_ROOT) -> set[str]:
     rows = conn.execute(
         "SELECT DISTINCT d.path FROM datasets d "
         "JOIN models m ON m.dataset_id = d.id "
-        "WHERE m.retired_at IS NULL AND m.engine IN ('eventlog', 'host')"
+        "WHERE m.retired_at IS NULL AND m.engine = 'eventlog'"
     ).fetchall()
     for row in rows:
         path = Path(str(row["path"] or ""))
@@ -1496,8 +1409,6 @@ def audit_provenance(conn, root: Path = PROJECT_ROOT) -> list[dict]:
             features = _payload_features(payload) or {}
             if row["engine"] == "eventlog":
                 expected = EVENTLOG_MODEL_FEATURES
-            elif row["engine"] == "host":
-                expected = HOST_FEATURES
             else:
                 expected = ()
             missing = [name for name in expected if name not in features]
@@ -1677,7 +1588,6 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
     """Sync parsed JSON, models and dataset metadata into an open connection."""
     counts = {
         "features": 0,
-        "artifacts": 0,
         "runs": 0,
         "alerts": 0,
         "models": 0,
@@ -1697,8 +1607,7 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
     if CASE_ROOT.exists():
         for case_dir in sorted(path for path in CASE_ROOT.iterdir() if path.is_dir()):
             feature_files = discover_feature_files(case_dir)
-            artifact_dir = case_dir / "host_web"
-            if not feature_files and not artifact_dir.exists():
+            if not feature_files:
                 continue
 
             case_id = store.upsert_case(conn, case_dir.name)
@@ -1710,10 +1619,6 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
                 )
                 if conn.total_changes > before:
                     counts["features"] += 1
-            if artifact_dir.exists():
-                counts["artifacts"] += store.add_artifacts(
-                    conn, case_id, iter_artifact_rows(artifact_dir)
-                )
 
             summary = case_dir / "investigation_case_summary.json"
             if summary.exists():

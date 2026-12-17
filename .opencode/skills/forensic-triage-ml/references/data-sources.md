@@ -6,10 +6,8 @@
 |---|---|---|---|
 | AInception SL300 variant 7 | `E:\AI-dataset\SL300_variant_7.zip` | 9,735,245,693 B | Event Log only |
 | AInception SL300 variant 10 | `E:\AI-dataset\SL300_variant_10.zip` | 15,149,275,063 B | Event Log only |
-| Windows-APT 2025 zip | `E:\AI-dataset\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip` | — | Event Log + Host |
-| Atomic Red Team captures | `E:\AI-dataset\atomin red\Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean` | — | Event Log + Host |
-| Raw host images | `E:\AI-dataset\malicious\I`, `E:\AI-dataset\host_artifacts\iamges\...` | — | Host (C/F may be absent in a fresh clone) |
-| Forensic inventory ZIP | `E:\AI-dataset\host_artifacts\Dataset of Windows operating system forensics artefacts.zip` | — | Host (Magnet/NIST/Stolen) |
+| Windows-APT 2025 zip | `E:\AI-dataset\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip` | — | Event Log |
+| Atomic Red Team captures | `E:\AI-dataset\atomin red\Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean` | — | Event Log |
 | Obfuscated-MalMem2022 | `archive/Obfuscated-MalMem2022.parquet` | — | Memory |
 | Memory dumps | `E:\AI-dataset\MemoryDump_Lab2.raw`, `MemoryDump_Lab3.raw` | — | Memory eval |
 
@@ -65,23 +63,6 @@ Training hosts:
 MOMO is **not** an Event Log training host label, but the Atomic captures are
 physically MOMO (see the same-machine note).
 
-## Host training CSV
-
-`backend/app/models/host_training_data.csv` — 15 rows, 17 columns:
-`host, label` + 15 features. Sources: raw images (F, I, C), five inventory CSVs
-(Magnet 2019/2020/2022, Stolen Szechuan Sauce DC, NIST Data Leakage), Atomic
-host rows.
-
-Part5 is absent: its KAPE copy stopped early (315 MB, `SRUDB.dat` missing). Its
-event log row is still valid; the host row is excluded. Part5 end time comes
-from `KAPE_Out/CopyLog.csv`.
-
-## Host CSV feature extraction
-
-`build_host_csv_features.py` derives the same 15 features from inventory CSVs:
-`file_path`, `name`, `extra` (contains `file_size: N;`). It streams the case
-directly from the ZIP.
-
 ## Memory
 
 - Full: 49 of the 55 VolMemLyzer features actually producible by the 9
@@ -97,13 +78,12 @@ directly from the ZIP.
 <capture>/
   test_meta.json          # label, hostname, plan, optional start_utc/end_utc
   EvtxExport/*.evtx       # -e
-  KAPE_Out/C/             # -H and benign Event Log fallback
+  KAPE_Out/C/             # benign Event Log fallback
   Memory/mem.raw          # -m (Volatility JSON must already exist)
 ```
 
 ## Feature/source invariants
 
 - Event Log rows come from the capture window only.
-- Host rows are one vector per machine snapshot; they are not windowed.
 - Event Log baseline = immediately preceding equal-length window per host.
 - AInception host keys are prefixed by variant so grouped splits cannot mix.
