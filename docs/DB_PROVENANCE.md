@@ -95,10 +95,12 @@ its provenance fields stay `NULL`; nothing is guessed.
 
 Historical models stay in `models` with `retired_at` set; they are never deleted,
 so old runs keep resolving to the artifact that actually produced them. If an
-engine is removed from the repository, its models are retired and dropped from
-`model_registry` while their rows and runs remain as history. Dataset rows whose
-local source file disappears are marked `status="missing"` without erasing their
-recorded row/label metadata.
+engine is removed from the repository, every row belonging to it (models, runs,
+features, feature values, alerts, registry entries, dataset/document metadata,
+and sync state) is purged instead of being shown as history. Cases that become
+empty are removed as well; shared cases keep their remaining engine data.
+Dataset rows whose local source file disappears are marked `status="missing"`
+without erasing their recorded row/label metadata.
 
 ## Columns added in schema v6
 

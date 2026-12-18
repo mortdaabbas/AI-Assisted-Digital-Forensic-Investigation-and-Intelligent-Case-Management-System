@@ -271,22 +271,94 @@ class ModelRegistryTests(TempDbTestCase):
             db_backfill.PROVENANCE_GAP_NOTE["memory"],
         )
 
-    def test_removed_engine_model_is_retired_and_unregistered(self) -> None:
+    def test_removed_engine_rows_are_purged_not_retained(self) -> None:
         conn = self.init()
+        removed_dataset = store.record_dataset(
+            conn,
+            "host_training_data",
+            path="data/results/host_training_data.csv.gz",
+            rows=15,
+            label_counts={"status": "missing"},
+        )
         model_id = store.record_model(
+            conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            dataset_id=removed_dataset,
+        )
+        db_backfill.refresh_model_registry(conn)
+        removed_model = store.record_model(
             conn, "host", version="xgboost_host_model", path="host.json"
         )
+        removed_model2 = store.record_model(
+            conn, "host_web", version="xgboost_host_web_model", path="hostweb.json"
+        )
+        store.upsert_model_registry(conn, "host", removed_model)
+
+        removed_case = store.upsert_case(conn, "RemovedOnly", label=1)
+        kept_case = store.upsert_case(conn, "SharedCase", label=1)
+        store.record_features(conn, removed_case, "host", {"features": {"a": 1}})
+        removed_feature = store.record_features(
+            conn, kept_case, "host", {"features": {"a": 1}}
+        )
+        store.record_features(conn, kept_case, "eventlog", {"features": {"a": 1}})
+        removed_run = store.record_run(
+            conn, removed_case, "host", feature_id=removed_feature
+        )
+        store.record_run(conn, kept_case, "eventlog")
+        conn.execute(
+            "INSERT INTO alerts(run_id, severity, rule, message) VALUES (?, 'HIGH', 'x', 'y')",
+            (removed_run,),
+        )
+        conn.execute(
+            "INSERT INTO documents(name, path, kind, engine) VALUES (?, ?, 'dataset', ?)",
+            ("host_training_data.csv.gz", "data/results/host_training_data.csv.gz", "host"),
+        )
+        conn.execute(
+            "INSERT INTO sync_state(path, kind) VALUES (?, 'dataset')",
+            ("data/results/host_training_data.csv.gz",),
+        )
+        conn.commit()
 
         counts = db_backfill.refresh_model_registry(conn)
-        self.assertEqual(counts, {"models_active": 0, "models_retired": 1})
+        self.assertEqual(counts, {"models_active": 1, "models_retired": 0})
 
-        row = store.get_model(conn, model_id)
-        self.assertIsNotNone(row["retired_at"])
-        self.assertIn("Engine removed", row["provenance_note"])
-        self.assertEqual(store.list_model_registry(conn), [])
+        self.assertIsNone(store.get_model(conn, removed_model))
+        self.assertIsNone(store.get_model(conn, removed_model2))
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM runs WHERE engine LIKE 'host%'").fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM features WHERE engine LIKE 'host%'").fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0], 0
+        )
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM datasets WHERE id = ?", (removed_dataset,)).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM documents WHERE engine = 'host'").fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM sync_state").fetchone()[0], 0
+        )
+        # Empty case owned only by the removed engine is gone; the shared case remains.
+        self.assertIsNone(
+            conn.execute("SELECT id FROM cases WHERE id = ?", (removed_case,)).fetchone()
+        )
+        self.assertIsNotNone(
+            conn.execute("SELECT id FROM cases WHERE id = ?", (kept_case,)).fetchone()
+        )
+        self.assertEqual(store.get_model(conn, model_id)["dataset_id"], None)
 
-        again = db_backfill.refresh_model_registry(conn)
-        self.assertEqual(again, {"models_active": 0, "models_retired": 0})
+        again = db_backfill.purge_removed_engines(conn)
+        self.assertEqual(again, 0)
 
 
 class ScoringImportTests(TempDbTestCase):

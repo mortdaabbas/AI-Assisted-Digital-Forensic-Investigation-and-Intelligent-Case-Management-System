@@ -75,6 +75,17 @@ MODEL_VALIDATION = {
     ),
 }
 SUPPORTED_ENGINES = frozenset(MODEL_VALIDATION)
+# Engines that no longer exist in the repository. Rows belonging to them are
+# removed from the auditable DB instead of being shown as retired history.
+REMOVED_ENGINES = frozenset({"host", "host_web"})
+REMOVED_DATASET_NAMES = frozenset({"host_training_data", "host_web_training_data"})
+REMOVED_PATH_TOKENS = (
+    "host_training_data",
+    "host_web_training_data",
+    "xgboost_host_model",
+    "host_feature_stats",
+    "xgboost_host_web_model",
+)
 MODEL_HINT_RE = re.compile(r"(xgboost_[A-Za-z0-9_]+\.json)")
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
@@ -542,13 +553,157 @@ def apply_validation_status(conn) -> int:
     return updated
 
 
+def _removed_path_clause(columns: tuple[str, ...]) -> tuple[str, list[str]]:
+    clauses: list[str] = []
+    params: list[str] = []
+    for column in columns:
+        for token in REMOVED_PATH_TOKENS:
+            clauses.append(f"lower(COALESCE({column}, '')) LIKE ?")
+            params.append(f"%{token}%")
+    return " OR ".join(clauses), params
+
+
+def purge_removed_engines(conn) -> int:
+    """Delete every row belonging to engines removed from the repository.
+
+    The project keeps historical models for engines that still exist, but a
+    removed engine is not history the reader should surface. Deletion order
+    respects the foreign keys and only drops cases that become empty after the
+    removed engine's runs/features are gone. Returns the number of deleted rows.
+    """
+    engines = tuple(sorted(REMOVED_ENGINES))
+    names = tuple(sorted(REMOVED_DATASET_NAMES))
+    eng_ph = ",".join("?" for _ in engines)
+    name_ph = ",".join("?" for _ in names)
+    total = 0
+
+    touched_cases: set[int] = set()
+    for table in ("runs", "features"):
+        rows = conn.execute(
+            f"SELECT DISTINCT case_id FROM {table} "
+            f"WHERE lower(COALESCE(engine, '')) IN ({eng_ph}) AND case_id IS NOT NULL",
+            engines,
+        ).fetchall()
+        touched_cases.update(int(row[0]) for row in rows)
+    removed_model_ids = [
+        int(row[0])
+        for row in conn.execute(
+            f"SELECT id FROM models WHERE lower(COALESCE(engine, '')) IN ({eng_ph})",
+            engines,
+        ).fetchall()
+    ]
+    removed_model_ph = ",".join("?" for _ in removed_model_ids) or "NULL"
+
+    statements: list[tuple[str, tuple]] = [
+        (
+            f"DELETE FROM feature_values WHERE feature_id IN "
+            f"(SELECT id FROM features WHERE lower(COALESCE(engine, '')) IN ({eng_ph}))",
+            engines,
+        ),
+        (
+            f"DELETE FROM alerts WHERE run_id IN "
+            f"(SELECT id FROM runs WHERE lower(COALESCE(engine, '')) IN ({eng_ph}))",
+            engines,
+        ),
+        (
+            f"DELETE FROM runs WHERE lower(COALESCE(engine, '')) IN ({eng_ph})",
+            engines,
+        ),
+    ]
+    if removed_model_ids:
+        statements.extend(
+            [
+                (
+                    f"UPDATE runs SET model_id = NULL WHERE model_id IN ({removed_model_ph})",
+                    tuple(removed_model_ids),
+                ),
+                (
+                    f"UPDATE models SET dataset_id = NULL WHERE dataset_id IN "
+                    f"(SELECT dataset_id FROM models WHERE id IN ({removed_model_ph}) "
+                    "AND dataset_id IS NOT NULL)",
+                    tuple(removed_model_ids),
+                ),
+            ]
+        )
+    statements.extend(
+        [
+            (
+                f"DELETE FROM model_registry WHERE lower(COALESCE(engine, '')) IN ({eng_ph})"
+                f"{' OR model_id IN (' + removed_model_ph + ')' if removed_model_ids else ''}",
+                engines + tuple(removed_model_ids),
+            ),
+            (
+                f"DELETE FROM features WHERE lower(COALESCE(engine, '')) IN ({eng_ph})",
+                engines,
+            ),
+            (
+                f"DELETE FROM models WHERE lower(COALESCE(engine, '')) IN ({eng_ph})",
+                engines,
+            ),
+        ]
+    )
+
+    doc_path_sql, doc_path_params = _removed_path_clause(("path", "name"))
+    statements.append(
+        (
+            f"DELETE FROM documents WHERE lower(COALESCE(engine, '')) IN ({eng_ph}) "
+            f"OR {doc_path_sql}",
+            engines + tuple(doc_path_params),
+        )
+    )
+    dataset_path_sql, dataset_path_params = _removed_path_clause(("path",))
+    statements.append(
+        (
+            f"DELETE FROM datasets WHERE lower(COALESCE(name, '')) IN ({name_ph}) "
+            f"OR {dataset_path_sql}",
+            names + tuple(dataset_path_params),
+        )
+    )
+    artifact_path_sql, artifact_path_params = _removed_path_clause(("path", "name"))
+    statements.append(
+        (
+            f"DELETE FROM artifacts WHERE lower(COALESCE(family, '')) IN ({eng_ph}) "
+            f"OR {artifact_path_sql}",
+            engines + tuple(artifact_path_params),
+        )
+    )
+    sync_path_sql, sync_path_params = _removed_path_clause(("path",))
+    statements.append(
+        (
+            f"DELETE FROM sync_state WHERE {sync_path_sql}",
+            tuple(sync_path_params),
+        )
+    )
+
+    for sql, params in statements:
+        cursor = conn.execute(sql, params)
+        if cursor.rowcount and cursor.rowcount > 0:
+            total += int(cursor.rowcount)
+
+    for case_id in sorted(touched_cases):
+        still_used = conn.execute(
+            "SELECT 1 FROM runs WHERE case_id = ? "
+            "UNION ALL SELECT 1 FROM features WHERE case_id = ? "
+            "UNION ALL SELECT 1 FROM artifacts WHERE case_id = ? "
+            "UNION ALL SELECT 1 FROM documents WHERE case_id = ? LIMIT 1",
+            (case_id, case_id, case_id, case_id),
+        ).fetchone()
+        if still_used is None:
+            cursor = conn.execute("DELETE FROM cases WHERE id = ?", (case_id,))
+            total += max(int(cursor.rowcount or 0), 0)
+    conn.commit()
+    return total
+
+
 def refresh_model_registry(conn) -> dict[str, int]:
     """Choose the active model per engine/role and retire older artifacts.
 
     ``full`` variants (memory) are separate roles and stay active
     alongside the default artifact. Other rows in the same engine/role are
-    historical; they remain queryable but are marked ``retired_at``.
+    historical; they remain queryable but are marked ``retired_at``. Rows for
+    engines removed from the repository are purged instead of retained.
     """
+    purge_removed_engines(conn)
     rows = conn.execute(
         "SELECT id, engine, path, version, manifest_path, retired_at "
         "FROM models ORDER BY id"
@@ -558,16 +713,6 @@ def refresh_model_registry(conn) -> dict[str, int]:
     for row in rows:
         engine = row["engine"] or "unknown"
         if engine not in SUPPORTED_ENGINES:
-            if row["retired_at"] is None:
-                conn.execute(
-                    "UPDATE models SET retired_at = datetime('now'), "
-                    "provenance_note = ? WHERE id = ?",
-                    (
-                        "Engine removed from the repository; historical model retained.",
-                        int(row["id"]),
-                    ),
-                )
-                retired += 1
             continue
         role = model_role(row["path"] or row["version"])
         groups.setdefault((engine, role), []).append(row)
@@ -1371,11 +1516,13 @@ def mark_missing_datasets(conn, root: Path = PROJECT_ROOT) -> int:
 
 
 def finalize_provenance(conn, root: Path = PROJECT_ROOT) -> dict[str, int]:
-    """Normalize feature metadata and relink feature versions after imports."""
+    """Purge removed engines, normalize feature metadata and relink runs."""
+    purged = purge_removed_engines(conn)
     normalized = normalize_feature_metadata(conn)
     sync_feature_versions(conn)
     missing_datasets = mark_missing_datasets(conn, root)
     return {
+        "removed_purged": purged,
         "features_normalized": normalized,
         "datasets_missing": missing_datasets,
     }
@@ -1656,6 +1803,7 @@ def run_backfill(conn, skip_models: bool = False) -> dict[str, int]:
         "test_updated": 0,
         "test_features": 0,
         "features_normalized": 0,
+        "removed_purged": 0,
         "datasets_added": 0,
         "datasets_updated": 0,
     }
@@ -1754,6 +1902,7 @@ def main() -> None:
     print(f"Database        : {db_path}")
     print(f"Features added  : {counts['features']}")
     print(f"Features fixed  : {counts['features_normalized']}")
+    print(f"Removed purged  : {counts.get('removed_purged', 0)}")
     print(f"Runs added      : {counts['runs']}")
     print(f"Alerts added    : {counts['alerts']}")
     if not args.skip_models:
