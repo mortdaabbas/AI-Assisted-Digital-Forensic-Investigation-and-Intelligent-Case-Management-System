@@ -110,7 +110,9 @@ class TrainFixture(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.root = Path(self._tmp.name)
+        # Normalize short 8.3 Windows temp paths (e.g. RUNNER~1) to match
+        # the resolved paths returned by JobContext.
+        self.root = Path(self._tmp.name).resolve()
         self.workspace = self.root / "workspace"
         self.workspace.mkdir(parents=True, exist_ok=True)
 

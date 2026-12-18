@@ -9,8 +9,10 @@ from `main`; only pushed version tags `v*` trigger a release.
 | `ci.yml` | `push` to `main`, `pull_request`, `workflow_dispatch` | Validate frontend, Python engine/scripts, sidecar freeze, and Rust backend on `windows-latest`. Read-only (`contents: read`). |
 | `release.yml` | `push` tag `v*` | Build, sign, package and publish the Windows installer, Sync Data Pack, SBOM and checksums to a GitHub Release (`contents: write`). |
 
-> Both workflows have been checked locally by YAML parsing, but have not yet
-> been run on GitHub from the authoring environment.
+> Both workflows are checked by YAML parsing locally. CI runs on GitHub; the
+> `rust` and `release` jobs set `CARGO_TARGET_DIR=D:/forensic-target` so Cargo and
+> `link.exe` paths stay below the Windows 260-character `MAX_PATH` limit
+> (GitHub's nested workspace path otherwise overflows it).
 
 ---
 
@@ -41,7 +43,8 @@ cancels superseded runs per ref.
 - Node 24 builds the frontend (`npm ci && npm run build`) because Tauri's
   `build.rs` context expects `dist/`.
 - `dtolnay/rust-toolchain@stable` + `Swatinem/rust-cache@v2` keyed on
-  `GUIWorkStation/src-tauri -> target`.
+  `GUIWorkStation/src-tauri -> ../../../../../forensic-target` (the relative path
+  to `D:/forensic-target`).
 - `cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib`
   (tests in `data_pack.rs` include a Tauri-generated minisign vector,
   tamper/allow-list/version-binding cases).
@@ -93,8 +96,9 @@ lockfile is added later, consider switching CI to `--locked`.
    `TAURI_SIGNING_PRIVATE_KEY*` in the environment. Produces the NSIS
    installer and `.exe.sig` updater artifact.
 10. **Collect installer, signature and release notes**: requires exactly one
-    `*-setup.exe` in `src-tauri/target/release/bundle/nsis/` and a non-empty
-    `.sig`; copies both to normalized names in `release-assets/`:
+    `*-setup.exe` in `${CARGO_TARGET_DIR}/release/bundle/nsis/` (for example
+    `D:/forensic-target/release/bundle/nsis/`) and a non-empty `.sig`; copies both
+    to normalized names in `release-assets/`:
     - `AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe`
     - `AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe.sig`
 

@@ -84,6 +84,10 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      # Keep build-script/exe paths well below the Windows 260-char MAX_PATH
+      # limit; the repeated GitHub workspace path pushed link.exe outputs over it.
+      CARGO_TARGET_DIR: D:/forensic-target
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,6 +103,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: GUIWorkStation/src-tauri -> target
+          workspaces: GUIWorkStation/src-tauri -> ../../../../../forensic-target
       - name: Rust unit tests
         run: cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib

@@ -106,7 +106,7 @@ class ModelAndPayloadUnitTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.workspace = Path(self._tmp.name)
+        self.workspace = Path(self._tmp.name).resolve()
         self.model_path = train_synthetic_model(
             self.workspace / "models" / "eventlog.json", MODEL_FEATURES
         )
@@ -307,7 +307,7 @@ class ScoringJobFixture(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.workspace = Path(self._tmp.name) / "workspace"
+        self.workspace = Path(self._tmp.name).resolve() / "workspace"
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.db_path = self.workspace / "cases.db"
         models_dir = self.workspace / "models"

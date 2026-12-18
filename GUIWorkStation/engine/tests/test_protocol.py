@@ -267,7 +267,7 @@ class ProtocolSubprocessTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.workspace = Path(self._tmp.name) / "workspace"
+        self.workspace = Path(self._tmp.name).resolve() / "workspace"
         self.workspace.mkdir(parents=True, exist_ok=True)
 
     def assert_protocol(self, completed, job_id: str) -> list[dict]:
@@ -420,7 +420,10 @@ class JobContextTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.root = Path(self._tmp.name)
+        # Resolve the temp root so expectations match JobContext, which
+        # resolves its workspace/project roots (Windows runners expose
+        # short 8.3 paths such as RUNNER~1 in TEMP).
+        self.root = Path(self._tmp.name).resolve()
         self.workspace = self.root / "workspace"
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.project = self.root / "project"
