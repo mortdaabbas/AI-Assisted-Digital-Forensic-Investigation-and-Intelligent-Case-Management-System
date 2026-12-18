@@ -319,10 +319,44 @@ class ModelRegistryTests(TempDbTestCase):
             "INSERT INTO sync_state(path, kind) VALUES (?, 'dataset')",
             ("data/results/host_training_data.csv.gz",),
         )
+        kept_run = store.record_run(
+            conn,
+            kept_case,
+            "eventlog",
+            config={"engine": "eventlog", "case_assessment": {"context_only": {"host": "SUSPICIOUS"}}},
+            reasons={"case_assessment": {"context_only": {"host": "SUSPICIOUS"}}},
+        )
+        conn.execute(
+            "INSERT INTO documents(name, path, kind, payload_json) VALUES (?, ?, 'document', ?)",
+            (
+                "scores.json",
+                "data/results/scores.json",
+                '{"eventlog":{},"host":{"Part1":{"verdict":"SUSPICIOUS"}},"summary":{"host":{}},'
+                '"cases":{"Part1":{"host":{},"engine_match":{"eventlog":true,"host":false}}},'
+                '"model_audit":{"artifacts":{"xgboost_host_model.json":{}}},'
+                '"notes":"Event log is scored. The host model is removed."}',
+            ),
+        )
         conn.commit()
 
         counts = db_backfill.refresh_model_registry(conn)
         self.assertEqual(counts, {"models_active": 1, "models_retired": 0})
+
+        kept_config = json.loads(
+            conn.execute("SELECT config_json FROM runs WHERE id = ?", (kept_run,)).fetchone()[0]
+        )
+        self.assertEqual(kept_config["case_assessment"]["context_only"], {})
+        payload = json.loads(
+            conn.execute(
+                "SELECT payload_json FROM documents WHERE name = 'scores.json'"
+            ).fetchone()[0]
+        )
+        self.assertNotIn("host", payload)
+        self.assertNotIn("host", payload["summary"])
+        self.assertNotIn("host", payload["cases"]["Part1"])
+        self.assertNotIn("host", payload["cases"]["Part1"]["engine_match"])
+        self.assertNotIn("xgboost_host_model.json", payload["model_audit"]["artifacts"])
+        self.assertNotIn("host model", payload["notes"].lower())
 
         self.assertIsNone(store.get_model(conn, removed_model))
         self.assertIsNone(store.get_model(conn, removed_model2))

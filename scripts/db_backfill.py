@@ -553,6 +553,124 @@ def apply_validation_status(conn) -> int:
     return updated
 
 
+_REMOVED_NESTED_TOKENS = (
+    "xgboost_host",
+    "host_feature",
+    "host_training",
+    "host_web",
+    "host_model",
+)
+_REMOVED_NOTE_RE = re.compile(r"\bhost[ -]model\b", re.I)
+
+
+def _scrub_removed_value(value, parent_key: str | None = None):
+    """Drop nested references to removed engines from decoded JSON.
+
+    Removed engines appear in three nested shapes in legacy outputs: a
+    top-level ``host`` result block, per-case keys inside batch reports, and
+    a removed-engine entry inside ``context_only`` maps or model artifact
+    lists. Note/limitation sentences about the removed model are dropped as
+    well so the audit text matches the engines that still exist.
+    """
+    if isinstance(value, dict):
+        cleaned: dict = {}
+        for raw_key, raw_value in value.items():
+            key = str(raw_key)
+            lower = key.lower()
+            if lower in REMOVED_ENGINES:
+                continue
+            if any(token in lower for token in _REMOVED_NESTED_TOKENS):
+                continue
+            if lower == "context_only" and isinstance(raw_value, dict):
+                kept = {
+                    name: item
+                    for name, item in raw_value.items()
+                    if str(name).lower() not in REMOVED_ENGINES
+                }
+                cleaned[key] = kept
+                continue
+            if lower == "engine_match" and isinstance(raw_value, dict):
+                kept = {
+                    name: item
+                    for name, item in raw_value.items()
+                    if str(name).lower() not in REMOVED_ENGINES
+                }
+                cleaned[key] = kept
+                continue
+            cleaned[key] = _scrub_removed_value(raw_value, lower)
+        return cleaned
+    if isinstance(value, list):
+        items = []
+        for item in value:
+            if isinstance(item, str) and _REMOVED_NOTE_RE.search(item):
+                continue
+            items.append(_scrub_removed_value(item, parent_key))
+        return items
+    if isinstance(value, str) and _REMOVED_NOTE_RE.search(value):
+        sentences = re.split(r"(?<=[.!?])\s+", value)
+        return " ".join(
+            sentence for sentence in sentences if not _REMOVED_NOTE_RE.search(sentence)
+        ).strip()
+    return value
+
+
+def _scrub_removed_nested(conn) -> int:
+    """Scrub removed-engine blocks embedded in JSON columns of surviving rows."""
+    updated = 0
+    for row in conn.execute(
+        "SELECT id, config_json, reasons_json FROM runs "
+        "WHERE config_json LIKE '%host%' OR reasons_json LIKE '%host%'"
+    ).fetchall():
+        row_id = int(row["id"])
+        changes: dict[str, str] = {}
+        for column in ("config_json", "reasons_json"):
+            raw = row[column]
+            if not isinstance(raw, str) or "host" not in raw.lower():
+                continue
+            try:
+                decoded = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            scrubbed = _scrub_removed_value(decoded)
+            encoded = json.dumps(scrubbed, ensure_ascii=False)
+            if encoded != raw:
+                changes[column] = encoded
+        if changes:
+            assignments = ", ".join(f"{column} = ?" for column in changes)
+            conn.execute(
+                f"UPDATE runs SET {assignments} WHERE id = ?",
+                (*changes.values(), row_id),
+            )
+            updated += 1
+
+    for row in conn.execute(
+        "SELECT id, payload_json, metadata_json FROM documents "
+        "WHERE payload_json LIKE '%host%' OR metadata_json LIKE '%host%'"
+    ).fetchall():
+        row_id = int(row["id"])
+        changes = {}
+        for column in ("payload_json", "metadata_json"):
+            raw = row[column]
+            if not isinstance(raw, str) or "host" not in raw.lower():
+                continue
+            try:
+                decoded = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            scrubbed = _scrub_removed_value(decoded)
+            encoded = json.dumps(scrubbed, ensure_ascii=False)
+            if encoded != raw:
+                changes[column] = encoded
+        if changes:
+            assignments = ", ".join(f"{column} = ?" for column in changes)
+            conn.execute(
+                f"UPDATE documents SET {assignments} WHERE id = ?",
+                (*changes.values(), row_id),
+            )
+            updated += 1
+    return updated
+
+
 def _removed_path_clause(columns: tuple[str, ...]) -> tuple[str, list[str]]:
     clauses: list[str] = []
     params: list[str] = []
@@ -691,6 +809,7 @@ def purge_removed_engines(conn) -> int:
         if still_used is None:
             cursor = conn.execute("DELETE FROM cases WHERE id = ?", (case_id,))
             total += max(int(cursor.rowcount or 0), 0)
+    total += _scrub_removed_nested(conn)
     conn.commit()
     return total
 

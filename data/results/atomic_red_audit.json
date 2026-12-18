@@ -78,14 +78,6 @@
           "TA0004",
           "TA0005"
         ],
-        "expected_host_features": [
-          "browser_count",
-          "evtx_count",
-          "ntfs_metadata_count",
-          "prefetch_count",
-          "registry_count",
-          "total_files"
-        ],
         "reference_batch": "EXECUTION + LOLBINS + PRIVILEGE ESCALATION",
         "batch_only_techniques": [],
         "plan_only_techniques": [],
@@ -167,27 +159,7 @@
         "missing_families": [
           "account"
         ]
-      },
-      "host": {
-        "host": "Part1",
-        "label": 1,
-        "evtx_count": 138,
-        "prefetch_count": 293,
-        "registry_count": 30,
-        "browser_count": 13,
-        "ntfs_metadata_count": 6,
-        "total_files": 1236,
-        "total_size_mb": 1120.74,
-        "lolbin_prefetch_count": 8,
-        "evtx_total_size_mb": 106.66,
-        "security_evtx_size_mb": 17.07,
-        "powershell_evtx_size_mb": 15.0,
-        "scheduled_tasks_count": 257,
-        "lnk_jumplist_count": 52,
-        "srum_size_mb": 4.44,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     },
     "Part2": {
       "label": 1,
@@ -266,13 +238,6 @@
           "TA0002",
           "TA0003",
           "TA0005"
-        ],
-        "expected_host_features": [
-          "evtx_count",
-          "ntfs_metadata_count",
-          "prefetch_count",
-          "registry_count",
-          "total_files"
         ],
         "reference_batch": "PERSISTENCE + DEFENSE EVASION REGISTRY/NTFS",
         "batch_only_techniques": [
@@ -378,27 +343,7 @@
           "log_clear": 0
         },
         "missing_families": []
-      },
-      "host": {
-        "host": "Part2",
-        "label": 1,
-        "evtx_count": 138,
-        "prefetch_count": 293,
-        "registry_count": 30,
-        "browser_count": 13,
-        "ntfs_metadata_count": 6,
-        "total_files": 1243,
-        "total_size_mb": 1111.67,
-        "lolbin_prefetch_count": 8,
-        "evtx_total_size_mb": 107.66,
-        "security_evtx_size_mb": 18.07,
-        "powershell_evtx_size_mb": 15.0,
-        "scheduled_tasks_count": 260,
-        "lnk_jumplist_count": 52,
-        "srum_size_mb": 4.44,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     },
     "Part3": {
       "label": 1,
@@ -496,15 +441,6 @@
         "tactics": [
           "TA0006",
           "TA0007"
-        ],
-        "expected_host_features": [
-          "browser_count",
-          "evtx_count",
-          "ntfs_metadata_count",
-          "prefetch_count",
-          "registry_count",
-          "total_files",
-          "total_size_mb"
         ],
         "reference_batch": "CREDENTIAL ACCESS + BROWSER + DISCOVERY",
         "batch_only_techniques": [],
@@ -657,27 +593,7 @@
         "missing_families": [
           "account"
         ]
-      },
-      "host": {
-        "host": "Part3",
-        "label": 1,
-        "evtx_count": 138,
-        "prefetch_count": 296,
-        "registry_count": 29,
-        "browser_count": 11,
-        "ntfs_metadata_count": 6,
-        "total_files": 1283,
-        "total_size_mb": 1084.12,
-        "lolbin_prefetch_count": 8,
-        "evtx_total_size_mb": 118.66,
-        "security_evtx_size_mb": 20.07,
-        "powershell_evtx_size_mb": 18.07,
-        "scheduled_tasks_count": 257,
-        "lnk_jumplist_count": 52,
-        "srum_size_mb": 4.44,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     },
     "Part4": {
       "label": 1,
@@ -745,14 +661,6 @@
         "tactics": [
           "TA0008",
           "TA0009"
-        ],
-        "expected_host_features": [
-          "evtx_count",
-          "ntfs_metadata_count",
-          "prefetch_count",
-          "registry_count",
-          "total_files",
-          "total_size_mb"
         ],
         "reference_batch": "LATERAL MOVEMENT + COLLECTION + STAGING",
         "batch_only_techniques": [],
@@ -845,27 +753,7 @@
         "missing_families": [
           "account"
         ]
-      },
-      "host": {
-        "host": "Part4",
-        "label": 1,
-        "evtx_count": 138,
-        "prefetch_count": 296,
-        "registry_count": 29,
-        "browser_count": 11,
-        "ntfs_metadata_count": 6,
-        "total_files": 1284,
-        "total_size_mb": 1095.08,
-        "lolbin_prefetch_count": 8,
-        "evtx_total_size_mb": 125.66,
-        "security_evtx_size_mb": 20.07,
-        "powershell_evtx_size_mb": 25.07,
-        "scheduled_tasks_count": 257,
-        "lnk_jumplist_count": 52,
-        "srum_size_mb": 4.44,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     },
     "Part5": {
       "label": 1,
@@ -933,14 +821,6 @@
           "TA0010",
           "TA0011",
           "TA0040"
-        ],
-        "expected_host_features": [
-          "browser_count",
-          "evtx_count",
-          "ntfs_metadata_count",
-          "prefetch_count",
-          "total_files",
-          "total_size_mb"
         ],
         "reference_batch": "C2 + EXFILTRATION + IMPACT",
         "batch_only_techniques": [],
@@ -1054,26 +934,6 @@
           "account"
         ]
       },
-      "host": {
-        "host": "Part5",
-        "label": 1,
-        "evtx_count": 138,
-        "prefetch_count": 296,
-        "registry_count": 6,
-        "browser_count": 11,
-        "ntfs_metadata_count": 0,
-        "total_files": 1236,
-        "total_size_mb": 315.01,
-        "lolbin_prefetch_count": 8,
-        "evtx_total_size_mb": 134.66,
-        "security_evtx_size_mb": 26.07,
-        "powershell_evtx_size_mb": 27.07,
-        "scheduled_tasks_count": 257,
-        "lnk_jumplist_count": 52,
-        "srum_size_mb": 0.0,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": false,
       "host_exclusion_reason": "KAPE capture incomplete (end_utc/kape_files missing); SRUDB.dat absent and only 315.01 MB copied"
     },
     "Part6": {
@@ -1106,11 +966,6 @@
         "missing_from_reference": [],
         "tactics": [
           "TA0005"
-        ],
-        "expected_host_features": [
-          "evtx_count",
-          "ntfs_metadata_count",
-          "total_files"
         ],
         "reference_batch": "INDICATOR REMOVAL / LOG CLEARING",
         "batch_only_techniques": [
@@ -1216,27 +1071,7 @@
           "account",
           "lateral"
         ]
-      },
-      "host": {
-        "host": "Part6",
-        "label": 1,
-        "evtx_count": 139,
-        "prefetch_count": 306,
-        "registry_count": 29,
-        "browser_count": 11,
-        "ntfs_metadata_count": 6,
-        "total_files": 1308,
-        "total_size_mb": 1106.59,
-        "lolbin_prefetch_count": 9,
-        "evtx_total_size_mb": 148.67,
-        "security_evtx_size_mb": 32.07,
-        "powershell_evtx_size_mb": 29.07,
-        "scheduled_tasks_count": 256,
-        "lnk_jumplist_count": 52,
-        "srum_size_mb": 4.44,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     },
     "Benign_1_Busy": {
       "label": 0,
@@ -1247,7 +1082,6 @@
         "planned_count": 0,
         "missing_from_reference": [],
         "tactics": [],
-        "expected_host_features": [],
         "reference_batch": null,
         "batch_only_techniques": [],
         "plan_only_techniques": [],
@@ -1328,27 +1162,7 @@
         "missing_families": [
           "account"
         ]
-      },
-      "host": {
-        "host": "Benign_1_Busy",
-        "label": 0,
-        "evtx_count": 141,
-        "prefetch_count": 477,
-        "registry_count": 30,
-        "browser_count": 14,
-        "ntfs_metadata_count": 6,
-        "total_files": 1346,
-        "total_size_mb": 1070.56,
-        "lolbin_prefetch_count": 8,
-        "evtx_total_size_mb": 130.05,
-        "security_evtx_size_mb": 20.0,
-        "powershell_evtx_size_mb": 10.07,
-        "scheduled_tasks_count": 256,
-        "lnk_jumplist_count": 48,
-        "srum_size_mb": 4.5,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     },
     "Benign_2_Clean": {
       "label": 0,
@@ -1359,7 +1173,6 @@
         "planned_count": 0,
         "missing_from_reference": [],
         "tactics": [],
-        "expected_host_features": [],
         "reference_batch": null,
         "batch_only_techniques": [],
         "plan_only_techniques": [],
@@ -1440,27 +1253,7 @@
         "missing_families": [
           "account"
         ]
-      },
-      "host": {
-        "host": "Benign_2_Clean",
-        "label": 0,
-        "evtx_count": 124,
-        "prefetch_count": 84,
-        "registry_count": 30,
-        "browser_count": 13,
-        "ntfs_metadata_count": 6,
-        "total_files": 944,
-        "total_size_mb": 970.77,
-        "lolbin_prefetch_count": 0,
-        "evtx_total_size_mb": 17.05,
-        "security_evtx_size_mb": 1.07,
-        "powershell_evtx_size_mb": 0.07,
-        "scheduled_tasks_count": 256,
-        "lnk_jumplist_count": 48,
-        "srum_size_mb": 4.5,
-        "amcache_size_mb": 2.25
-      },
-      "host_training_row": true
+      }
     }
   },
   "coverage": {
