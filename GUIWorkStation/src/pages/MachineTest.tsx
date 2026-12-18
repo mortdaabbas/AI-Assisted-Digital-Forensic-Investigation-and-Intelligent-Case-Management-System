@@ -1,0 +1,553 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  CircleSlash,
+  Download,
+  Eye,
+  FileCode2,
+  FileJson,
+  FolderOpen,
+  HardDriveDownload,
+  Loader2,
+  Lock,
+  MemoryStick,
+  Radar,
+  RefreshCw,
+  ShieldCheck,
+  SquareTerminal,
+  TerminalSquare,
+  XCircle,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import { useBootstrap } from "@/lib/queries";
+import { useJobStore } from "@/store/jobs";
+import { JobConsole } from "@/components/jobs/JobConsole";
+import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
+import { Pill, VerdictBadge } from "@/components/ui/Badge";
+import { ScoreDial } from "@/components/ui/Meter";
+import { JsonViewer } from "@/components/ui/JsonViewer";
+import { buildReportHtml } from "@/lib/report";
+import { formatDateTime, formatNumber, humanize } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import type { MachineScanResult } from "@/types";
+
+const CHANNELS: Array<{ id: string; label: string; channel: string }> = [
+  { id: "Security", label: "Security", channel: "Security" },
+  { id: "System", label: "System", channel: "System" },
+  { id: "Application", label: "Application", channel: "Application" },
+  { id: "PowerShell", label: "PowerShell", channel: "Microsoft-Windows-PowerShell/Operational" },
+  { id: "Sysmon", label: "Sysmon", channel: "Microsoft-Windows-Sysmon/Operational" },
+  { id: "Defender", label: "Defender", channel: "Microsoft-Windows-Windows Defender/Operational" },
+  { id: "TaskScheduler", label: "Task Scheduler", channel: "Microsoft-Windows-TaskScheduler/Operational" },
+];
+
+export function MachineTest() {
+  const queryClient = useQueryClient();
+  const { data: bootstrap } = useBootstrap();
+  const capabilities = useQuery({
+    queryKey: ["machine-capabilities"],
+    queryFn: () => api.machineCapabilities(),
+    staleTime: 30_000,
+  });
+
+  const [windowMinutes, setWindowMinutes] = useState(10);
+  const [channels, setChannels] = useState<string[]>([
+    "Security",
+    "System",
+    "PowerShell",
+    "Sysmon",
+    "Defender",
+    "TaskScheduler",
+  ]);
+  const [scanCmdline, setScanCmdline] = useState(true);
+  const [memoryDumpPath, setMemoryDumpPath] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedJobId, setSavedJobId] = useState<string | null>(null);
+
+  const jobId = useJobStore((state) => state.activeJobId);
+  const job = useJobStore((state) => (state.activeJobId ? state.jobs[state.activeJobId] : undefined));
+  const startJob = useJobStore((state) => state.startJob);
+  const clearJob = useJobStore((state) => state.clearJob);
+
+  const activeJob = job && job.kind === "machine_scan" ? job : undefined;
+  const preview = Boolean(bootstrap?.preview || !api.isTauri());
+  const caps = capabilities.data;
+  const engineReady = Boolean(caps?.backend_available) && !preview;
+  const running = activeJob?.status === "running";
+  const result = activeJob?.status === "succeeded" ? (activeJob.result as MachineScanResult | null) : null;
+
+  const savingRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeJob || activeJob.status !== "succeeded" || !result || !result.scan_id) return;
+    if (savedJobId === activeJob.jobId || savingRef.current === activeJob.jobId) return;
+    savingRef.current = activeJob.jobId;
+    setSaveError(null);
+    const combinedFields = (result as unknown as {
+      combined?: { verdict?: string | null; threat_level?: string | null; risk_score?: number | null; summary?: string | null };
+    }).combined;
+    api
+      .saveScan({
+        scan_id: result.scan_id,
+        started_at: result.started_at,
+        finished_at: result.finished_at ?? new Date().toISOString(),
+        status: result.status || "completed",
+        window_minutes: result.window_minutes ?? null,
+        channels: result.channels || [],
+        verdict: result.verdict ?? combinedFields?.verdict ?? null,
+        threat_level: result.threat_level ?? combinedFields?.threat_level ?? null,
+        risk_score: result.risk_score ?? combinedFields?.risk_score ?? null,
+        summary: result.summary ?? combinedFields?.summary ?? null,
+        report: result.report ?? result,
+        evidence_dir: result.evidence_dir ?? null,
+        artifacts: result.artifacts || [],
+      })
+      .then(() => {
+        setSavedJobId(activeJob.jobId);
+        void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      })
+      .catch((error: unknown) => {
+        setSaveError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        savingRef.current = null;
+      });
+  }, [activeJob, result, savedJobId, queryClient]);
+
+  const toggleChannel = (id: string) => {
+    setChannels((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  };
+
+  const pickDump = async () => {
+    const selected = await api.chooseFile("Select an existing memory image (read-only)", [
+      { name: "Memory images", extensions: ["raw", "dmp", "img", "mem", "vmem", "bin"] },
+      { name: "All files", extensions: ["*"] },
+    ]);
+    if (selected) setMemoryDumpPath(selected);
+  };
+
+  const startScan = async () => {
+    setSaveError(null);
+    setSavedJobId(null);
+    await startJob("machine_scan", "Machine Test — read-only live capture", {
+      window_minutes: windowMinutes,
+      channels: CHANNELS.filter((item) => channels.includes(item.id)),
+      scan_cmdline: scanCmdline,
+      memory_dump_path: memoryDumpPath.trim() || null,
+    });
+  };
+
+  const report = result?.report || result;
+  const combined = (result?.combined || (report as Record<string, unknown> | null)?.combined) as
+    | Record<string, unknown>
+    | undefined;
+  const verdict = (result?.verdict ?? combined?.verdict) as string | null | undefined;
+  const riskScore = (result?.risk_score ?? combined?.risk_score) as number | null | undefined;
+  const threatLevel = (result?.threat_level ?? combined?.threat_level) as string | undefined;
+  const summary = (result?.summary ?? combined?.summary) as string | undefined;
+  const engineReports = (report as Record<string, unknown> | null) || {};
+  const engineSections = ["eventlog", "cmdline", "memory"].map((name) => ({
+    name,
+    data: (engineReports[name] as Record<string, unknown> | undefined) || (result?.[name] as Record<string, unknown> | undefined),
+  }));
+  const unavailable = (result?.unavailable_sources || (report as Record<string, unknown> | null)?.unavailable_sources || []) as Array<Record<string, unknown>>;
+  const artifacts = (result?.artifacts || []) as Array<Record<string, unknown>>;
+
+  const exportJson = async () => {
+    if (!result) return;
+    await api.exportReport(`${result.scan_id || "machine-scan"}.json`, JSON.stringify(result, null, 2), "application/json");
+  };
+
+  const exportHtml = async () => {
+    if (!result) return;
+    const html = buildReportHtml({
+      title: "Machine Test Report",
+      subtitle: `Read-only live capture · ${result.scan_id}`,
+      generatedAt: formatDateTime(result.finished_at || new Date().toISOString()),
+      accent: verdict === "MALICIOUS" ? "coral" : verdict === "SUSPICIOUS" ? "amber" : "mint",
+      sections: [
+        {
+          heading: "Combined verdict",
+          rows: [
+            ["Verdict", verdict || "—"],
+            ["Threat level", threatLevel || "—"],
+            ["Risk score", riskScore !== null && riskScore !== undefined ? riskScore.toFixed(2) : "—"],
+            ["Summary", summary || "—"],
+            ["Window (minutes)", result.window_minutes ?? "—"],
+            ["Channels requested", (result.channels || []).join(", ") || "—"],
+            ["Evidence directory", result.evidence_dir || "—"],
+          ],
+        },
+        ...unavailable.map((item) => ({
+          heading: `Unavailable source · ${String(item.source || "source")}`,
+          body: String(item.reason || "Not available on this host."),
+        })),
+        { heading: "Full scan payload", json: result },
+      ],
+    });
+    await api.exportReport(`${result.scan_id || "machine-scan"}.html`, html, "text/html");
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        eyebrow="Engine room · Read-only live capture"
+        title="Machine Test"
+        description="Acquire evidence from this Windows host without changing it. Event channels are exported with wevtutil, command lines are read through CIM, and an existing memory image is scored only when Volatility is installed. Nothing is remediated, deleted or uploaded."
+        actions={
+          <>
+            <Pill tone="mint" icon={<Lock className="h-3 w-3" />}>Read-only</Pill>
+            <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void capabilities.refetch()}>
+              <RefreshCw className={cn("h-3.5 w-3.5", capabilities.isFetching && "animate-spin")} /> Refresh capabilities
+            </button>
+          </>
+        }
+      />
+
+      {preview && (
+        <Panel className="flex items-start gap-3 border-bronze-300/20 bg-bronze-400/[0.05] p-4 text-xs leading-relaxed text-bronze-100">
+          <Eye className="mt-0.5 h-4 w-4 shrink-0 text-bronze-300" />
+          <span>
+            Browser preview is a static snapshot and cannot inspect this machine or run the Python engine. Configuration is
+            inspectable, but starting a scan is disabled. Live Machine Test runs in the desktop EXE.
+          </span>
+        </Panel>
+      )}
+
+      {/* Capabilities */}
+      <Reveal>
+        <Panel className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="eyebrow">Environment capabilities</div>
+              <h2 className="display mt-1 text-lg font-semibold text-mist-50">What this host can honestly do</h2>
+            </div>
+            {capabilities.isLoading ? (
+              <span className="inline-flex items-center gap-2 text-xs text-mist-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Probing engine…</span>
+            ) : caps ? (
+              <span className="font-mono text-[10px] text-mist-500">{caps.platform || "unknown platform"}{caps.python_version ? ` · Python ${caps.python_version}` : ""}</span>
+            ) : null}
+          </div>
+
+          {capabilities.isError ? (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-coral-400/20 bg-coral-500/8 px-3 py-2.5 text-xs text-coral-200">
+              <AlertTriangle className="h-4 w-4" /> Could not probe machine capabilities: {capabilities.error instanceof Error ? capabilities.error.message : String(capabilities.error)}
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: "Python engine", ok: Boolean(caps?.backend_available), hint: "Sidecar for ML scoring" },
+                  { label: "XGBoost runtime", ok: Boolean(caps?.xgboost_available), hint: "Model inference & training" },
+                  { label: "EVTX export (wevtutil)", ok: Boolean(caps?.wevtutil_available), hint: "Raw channel export" },
+                  { label: "PowerShell / CIM", ok: Boolean(caps?.powershell_available), hint: "Optional command-line scan" },
+                  { label: "Volatility (vol)", ok: Boolean(caps?.volatility_available), hint: "Memory image scoring" },
+                ].map((item) => (
+                  <div key={item.label} className="flex items-center gap-3 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                    {item.ok ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-mint-400" />
+                    ) : (
+                      <XCircle className="h-4 w-4 shrink-0 text-amber-400" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate text-[11.5px] font-semibold text-mist-100">{item.label}</div>
+                      <div className="truncate text-[10px] text-mist-500">{item.ok ? item.hint : "Unavailable on this host"}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {caps?.reasons && caps.reasons.length > 0 && (
+                <ul className="mt-3 space-y-1.5 text-[11px] leading-relaxed text-mist-400">
+                  {caps.reasons.map((reason, index) => (
+                    <li key={index} className="flex items-start gap-2"><CircleSlash className="mt-0.5 h-3 w-3 shrink-0 text-mist-500" /> {reason}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </Panel>
+      </Reveal>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+        {/* Config */}
+        <Reveal delay={0.04}>
+          <Panel className="p-5">
+            <div className="flex items-center gap-2">
+              <Radar className="h-4 w-4 text-pulse-300" />
+              <h2 className="text-sm font-semibold text-mist-50">Capture configuration</h2>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="scan-window">Investigation window</label>
+                <select id="scan-window" value={windowMinutes} onChange={(event) => setWindowMinutes(Number(event.target.value))} className="input">
+                  {[5, 10, 15, 30, 60].map((minutes) => (
+                    <option key={minutes} value={minutes}>{minutes} minutes{minutes === 10 ? " (recommended)" : ""}</option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
+                  An equal-length pre-window baseline is derived automatically so normal host activity can be compared.
+                </p>
+              </div>
+              <div>
+                <div className="label">Optional sources</div>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                  <input type="checkbox" checked={scanCmdline} onChange={(event) => setScanCmdline(event.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-pulse-400" />
+                  <span>
+                    <span className="block text-[11.5px] font-semibold text-mist-100">Command-line scan</span>
+                    <span className="block text-[10px] leading-relaxed text-mist-500">Reads Win32_Process command lines via CIM and scores them with the active Cmdline model.</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="label">Event channels to export</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {CHANNELS.map((item) => (
+                  <label
+                    key={item.id}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[11.5px] transition",
+                      channels.includes(item.id)
+                        ? "border-pulse-400/20 bg-pulse-400/[0.055] text-mist-100"
+                        : "border-white/6 bg-white/[0.018] text-mist-400 hover:border-white/12",
+                    )}
+                  >
+                    <input type="checkbox" checked={channels.includes(item.id)} onChange={() => toggleChannel(item.id)} className="h-3.5 w-3.5 accent-pulse-400" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    <span className="hidden max-w-[150px] truncate font-mono text-[9px] text-mist-500 lg:block" title={item.channel}>{item.channel.split("/")[0]}</span>
+                  </label>
+                ))}
+              </div>
+              {channels.length === 0 && scanCmdline === false && !memoryDumpPath.trim() && (
+                <p className="mt-2 text-[11px] text-amber-300">Select at least one evidence source before starting a scan.</p>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <label className="label" htmlFor="memory-dump">Memory image (optional, read-only)</label>
+              <div className="flex gap-2">
+                <input
+                  id="memory-dump"
+                  value={memoryDumpPath}
+                  onChange={(event) => setMemoryDumpPath(event.target.value)}
+                  placeholder="Path to an existing .raw / .dmp image — never created automatically"
+                  className="input font-mono !text-[11px]"
+                />
+                <button type="button" className="btn shrink-0" onClick={() => void pickDump()}>
+                  <FolderOpen className="h-3.5 w-3.5" /> Browse
+                </button>
+              </div>
+              <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
+                {caps?.volatility_available
+                  ? "Volatility is available. The existing image will be parsed read-only into an evidence subfolder."
+                  : "Volatility (vol) is not available here. A memory image can still be recorded as a path, but it will be reported as an unavailable source rather than silently skipped or fabricated."}
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+              <button type="button" className="btn btn-primary" onClick={() => void startScan()} disabled={running || preview || !engineReady || (channels.length === 0 && !scanCmdline && !memoryDumpPath.trim())}>
+                {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}
+                {running ? "Scan in progress…" : "Run read-only Machine Test"}
+              </button>
+              {!preview && !caps?.backend_available && (
+                <span className="text-[11px] text-amber-300">Engine sidecar is unavailable — check Settings / logs.</span>
+              )}
+              <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] text-mist-500">
+                <ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> no writes to host · no uploads
+              </span>
+            </div>
+          </Panel>
+        </Reveal>
+
+        {/* Guarantees */}
+        <Reveal delay={0.08}>
+          <Panel className="h-full p-5">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 text-mint-400" />
+              <h2 className="text-sm font-semibold text-mist-50">Investigation contract</h2>
+            </div>
+            <ul className="mt-4 space-y-3">
+              {[
+                { icon: HardDriveDownload, title: "Raw evidence preserved locally", body: "Exported .evtx files, CIM JSON and derived payloads are written into a per-scan evidence folder with SHA-256 hashes." },
+                { icon: Eye, title: "Unavailable sources are reported", body: "If Volatility, a channel, or a dump is missing, the report lists the source as unavailable with the reason — it is never counted as benign evidence." },
+                { icon: Lock, title: "No remediation", body: "The workstation never deletes logs, kills processes, changes services, clears history or alters the host." },
+                { icon: SquareTerminal, title: "No silent upload", body: "Machine evidence stays on this computer. Sharing a report is always an explicit analyst action." },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.title} className="flex items-start gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/7 bg-white/[0.03] text-pulse-300">
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <div className="text-[12px] font-semibold text-mist-100">{item.title}</div>
+                      <div className="mt-0.5 text-[11px] leading-relaxed text-mist-400">{item.body}</div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        </Reveal>
+      </div>
+
+      {/* Active job console */}
+      {activeJob && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="eyebrow flex items-center gap-2"><TerminalSquare className="h-3.5 w-3.5 text-pulse-300" /> Engine console</div>
+            {activeJob.status !== "running" && (
+              <button type="button" className="btn btn-ghost !py-1 !text-[11px]" onClick={() => clearJob(activeJob.jobId)}>Dismiss console</button>
+            )}
+          </div>
+          <JobConsole job={activeJob} maxHeight={280} />
+          {saveError && (
+            <div className="rounded-xl border border-coral-400/20 bg-coral-500/8 px-3 py-2 text-[11px] text-coral-200">
+              Scan completed but could not be saved to Scan History: {saveError}
+            </div>
+          )}
+          {savedJobId === activeJob.jobId && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-mint-300">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Scan saved to <Link to="/scans" className="underline hover:text-mint-200">Scan History</Link> for analyst review.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Result */}
+      {result && (
+        <div className="space-y-5">
+          <Reveal>
+            <Panel className="relative overflow-hidden p-5 sm:p-6">
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(78,210,228,0.13),transparent_55%)]" />
+              <div className="relative flex flex-wrap items-start justify-between gap-5">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <Pill tone="pulse" icon={<FileJson className="h-3 w-3" />}>machine scan</Pill>
+                    {verdict ? <VerdictBadge verdict={verdict} size="lg" /> : <Pill tone="slate">no verdict</Pill>}
+                    {threatLevel && <Pill tone="slate">threat {threatLevel}</Pill>}
+                    <span className="font-mono text-[10px] text-mist-500">{result.scan_id}</span>
+                  </div>
+                  <div className="text-sm leading-relaxed text-mist-200">{summary || "No combined summary was produced."}</div>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] text-mist-500">
+                    <span>window {result.window_minutes ?? "—"} min</span>
+                    <span>artefacts {artifacts.length}</span>
+                    <span>{formatDateTime(result.finished_at || result.started_at)}</span>
+                    {result.evidence_dir && <span className="break-all">evidence {result.evidence_dir}</span>}
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void exportJson()}>
+                      <Download className="h-3.5 w-3.5" /> Export JSON
+                    </button>
+                    <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void exportHtml()}>
+                      <FileCode2 className="h-3.5 w-3.5" /> Export HTML report
+                    </button>
+                    <Link to="/scans" className="btn btn-ghost !py-1.5 !text-[11px]">Open Scan History</Link>
+                  </div>
+                </div>
+                <ScoreDial value={typeof riskScore === "number" ? riskScore : null} label="combined risk" size={150} />
+              </div>
+            </Panel>
+          </Reveal>
+
+          {unavailable.length > 0 && (
+            <Reveal delay={0.03}>
+              <Panel className="border-amber-400/20 bg-amber-400/[0.035] p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+                  <AlertTriangle className="h-4 w-4" /> Unavailable sources (not counted as evidence)
+                </div>
+                <div className="mt-2.5 grid gap-2 md:grid-cols-2">
+                  {unavailable.map((item, index) => (
+                    <div key={index} className="rounded-xl border border-amber-400/15 bg-ink-950/35 px-3 py-2.5">
+                      <div className="font-mono text-[11px] font-semibold text-amber-200">{humanize(String(item.source || "source"))}</div>
+                      <div className="mt-0.5 text-[11px] leading-relaxed text-mist-300">{String(item.reason || "Unavailable on this host.")}</div>
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+            </Reveal>
+          )}
+
+          <div className="grid gap-4 xl:grid-cols-3">
+            {engineSections.map(({ name, data }, index) => {
+              const available = data ? data.available !== false : false;
+              return (
+                <Reveal key={name} delay={0.05 + index * 0.03}>
+                  <Panel className="h-full p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {name === "eventlog" ? <Activity className="h-4 w-4 text-pulse-300" /> : name === "memory" ? <MemoryStick className="h-4 w-4 text-violet-300" /> : <SquareTerminal className="h-4 w-4 text-bronze-300" />}
+                        <h3 className="text-[13px] font-semibold text-mist-50">{name === "eventlog" ? "Event Log engine" : name === "memory" ? "Memory engine" : "Command Line engine"}</h3>
+                      </div>
+                      {available ? <Pill tone="mint" dot>available</Pill> : <Pill tone="amber" dot>unavailable</Pill>}
+                    </div>
+                    {!data ? (
+                      <p className="mt-3 text-xs text-mist-500">No result block returned for this source.</p>
+                    ) : !available ? (
+                      <p className="mt-3 text-xs leading-relaxed text-mist-400">{String(data.reason || "Source was not available for this scan.")}</p>
+                    ) : (
+                      <div className="mt-3 space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {data.verdict ? <VerdictBadge verdict={String(data.verdict)} /> : null}
+                          {data.threat_level ? <Pill tone="slate">{String(data.threat_level)}</Pill> : null}
+                          {typeof data.risk_score === "number" && <span className="font-mono text-[11px] text-mist-300">risk {data.risk_score.toFixed(2)}</span>}
+                        </div>
+                        {Boolean(data.summary) && <p className="text-[11.5px] leading-relaxed text-mist-300">{String(data.summary)}</p>}
+                        {Array.isArray(data.corroboration_reasons) && data.corroboration_reasons.length > 0 && (
+                          <ul className="space-y-1 text-[11px] text-mist-300">
+                            {(data.corroboration_reasons as unknown[]).map((reason, i) => (
+                              <li key={i} className="flex items-start gap-1.5"><CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-mint-400" /> {String(reason)}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {Boolean(data.policy_adjustment) && (
+                          <div className="rounded-lg border border-amber-400/15 bg-amber-400/[0.05] px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-200">{String(data.policy_adjustment)}</div>
+                        )}
+                        {typeof data.processes_scanned === "number" && (
+                          <div className="font-mono text-[10.5px] text-mist-500">{formatNumber(data.processes_scanned)} processes scanned · {formatNumber(Number(data.flagged_count || 0))} flagged</div>
+                        )}
+                        <JsonViewer label={`${name} detail`} value={data} maxHeight={260} defaultOpen={false} />
+                      </div>
+                    )}
+                  </Panel>
+                </Reveal>
+              );
+            })}
+          </div>
+
+          {artifacts.length > 0 && (
+            <Reveal delay={0.12}>
+              <Panel className="p-4 sm:p-5">
+                <div className="eyebrow mb-3">Evidence written by this scan ({artifacts.length})</div>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {artifacts.map((artifact, index) => (
+                    <div key={index} className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-mono text-[11px] text-mist-100">{String(artifact.name || artifact.path || "artifact")}</span>
+                        <Pill tone="slate">{String(artifact.kind || "file")}</Pill>
+                      </div>
+                      <div className="mt-1 break-all font-mono text-[9.5px] text-mist-500">{String(artifact.path || "")}</div>
+                      <div className="mt-1 break-all font-mono text-[9.5px] text-pulse-300/80">sha256 {String(artifact.sha256 || "not recorded")}</div>
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+            </Reveal>
+          )}
+
+          <Reveal delay={0.14}>
+            <Panel className="p-4">
+              <JsonViewer label="Full scan report JSON" value={report ?? result} maxHeight={340} defaultOpen={false} />
+            </Panel>
+          </Reveal>
+        </div>
+      )}
+    </div>
+  );
+}

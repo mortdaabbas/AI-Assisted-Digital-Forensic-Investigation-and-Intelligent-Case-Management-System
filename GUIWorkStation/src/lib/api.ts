@@ -1,0 +1,287 @@
+import type {
+  AuditChainVerification,
+  BootstrapData,
+  DataPackCheck,
+  JobEvent,
+  MachineCapabilities,
+  StageResult,
+  SyncStatus,
+  TableData,
+} from "@/types";
+
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: unknown;
+  }
+}
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
+}
+
+let previewPromise: Promise<BootstrapData> | null = null;
+
+async function loadPreview(): Promise<BootstrapData> {
+  if (!previewPromise) {
+    previewPromise = fetch("/dev-data.json", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) throw new Error(`Preview data unavailable (${response.status})`);
+      return (await response.json()) as BootstrapData;
+    });
+  }
+  return previewPromise;
+}
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(command, args);
+}
+
+export const api = {
+  isTauri: isTauriRuntime,
+
+  async bootstrap(): Promise<BootstrapData> {
+    if (isTauriRuntime()) return call<BootstrapData>("get_bootstrap");
+    return loadPreview();
+  },
+
+  async syncNow(): Promise<SyncStatus> {
+    if (isTauriRuntime()) {
+      await call<SyncStatus>("sync_now");
+      return call<SyncStatus>("get_sync_status");
+    }
+    const data = await loadPreview();
+    return {
+      ...data.sync,
+      state: "preview",
+      message: "Browser preview is a snapshot. Sync runs inside the desktop workstation.",
+    };
+  },
+
+  async setWorkspace(path: string): Promise<SyncStatus> {
+    if (!isTauriRuntime()) throw new Error("Workspace switching is available in the desktop app.");
+    return call<SyncStatus>("set_workspace", { path });
+  },
+
+  async getTableRows(table: string, limit = 250, offset = 0, search = ""): Promise<TableData> {
+    if (isTauriRuntime()) {
+      return call<TableData>("get_table_rows", { table, limit, offset, search });
+    }
+    const data = await loadPreview();
+    const found = data.tables.find((item) => item.name === table);
+    if (!found) throw new Error(`Unknown table: ${table}`);
+    let rows = found.rows;
+    const needle = search.trim().toLowerCase();
+    if (needle) {
+      rows = rows.filter((row) =>
+        row.some((cell) => String(cell ?? "").toLowerCase().includes(needle)),
+      );
+    }
+    return {
+      ...found,
+      rows: rows.slice(offset, offset + limit),
+      row_count: rows.length,
+      truncated: rows.length > offset + limit,
+    };
+  },
+
+  async startJob(kind: string, payload: Record<string, unknown>): Promise<{ job_id: string }> {
+    if (!isTauriRuntime()) {
+      throw new Error(
+        "The Python engine sidecar runs in the desktop app. Browser preview cannot execute training or machine scans.",
+      );
+    }
+    return call<{ job_id: string }>("start_job", { kind, payload });
+  },
+
+  async cancelJob(jobId: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await call<void>("cancel_job", { jobId });
+  },
+
+  async getJob(jobId: string): Promise<Record<string, unknown> | null> {
+    if (!isTauriRuntime()) return null;
+    return call<Record<string, unknown> | null>("get_job", { jobId });
+  },
+
+  async saveScan(scan: Record<string, unknown>): Promise<void> {
+    if (!isTauriRuntime()) {
+      throw new Error("Scan persistence is available in the desktop app.");
+    }
+    await call<void>("save_scan", { scan });
+  },
+
+  async saveCandidate(candidate: Record<string, unknown>): Promise<void> {
+    if (!isTauriRuntime()) {
+      throw new Error("Candidate persistence is available in the desktop app.");
+    }
+    await call<void>("save_candidate", { candidate });
+  },
+
+  async checkForUpdates(): Promise<SyncStatus> {
+    if (!isTauriRuntime()) {
+      return {
+        ...(await loadPreview()).sync,
+        state: "preview",
+        message: "Update checks are available in the desktop app.",
+      };
+    }
+    return call<SyncStatus>("check_for_updates");
+  },
+
+  async subscribeJobEvents(handler: (event: JobEvent) => void): Promise<() => void> {
+    if (!isTauriRuntime()) return () => undefined;
+    const { listen } = await import("@tauri-apps/api/event");
+    const unlisten = await listen<JobEvent>("job:event", (event) => handler(event.payload));
+    return unlisten;
+  },
+
+  async subscribeSyncEvents(handler: (status: SyncStatus) => void): Promise<() => void> {
+    if (!isTauriRuntime()) return () => undefined;
+    const { listen } = await import("@tauri-apps/api/event");
+    const unlisten = await listen<SyncStatus>("sync:status", (event) => handler(event.payload));
+    return unlisten;
+  },
+
+  async chooseWorkspace(): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const selected = await open({
+      directory: true,
+      multiple: false,
+      title: "Select the project folder containing data/cases.db",
+    });
+    return typeof selected === "string" ? selected : null;
+  },
+
+  async chooseFile(title: string, filters: Array<{ name: string; extensions: string[] }>): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const selected = await open({ directory: false, multiple: false, title, filters });
+    return typeof selected === "string" ? selected : null;
+  },
+
+  async chooseFolder(title: string): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const selected = await open({ directory: true, multiple: false, title });
+    return typeof selected === "string" ? selected : null;
+  },
+
+  async machineCapabilities(): Promise<MachineCapabilities> {
+    if (isTauriRuntime()) return call<MachineCapabilities>("machine_capabilities");
+    return {
+      preview: true,
+      platform: "browser preview",
+      python_version: null,
+      backend_available: false,
+      xgboost_available: false,
+      evtx_available: false,
+      volatility_available: false,
+      wevtutil_available: false,
+      powershell_available: false,
+      memory_requires_volatility: true,
+      read_only: true,
+      reasons: [
+        "Browser preview is a static snapshot. Live machine inspection and the Python engine sidecar run in the desktop app.",
+      ],
+    };
+  },
+
+  async labelScan(scanId: string, label: number, note: string, analyst: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      throw new Error("Scan labelling is available in the desktop app.");
+    }
+    await call<void>("label_scan", { scanId, label, note, analyst });
+  },
+
+  async stageLabeledScans(engine: string): Promise<StageResult> {
+    if (!isTauriRuntime()) {
+      throw new Error("Dataset staging is available in the desktop app.");
+    }
+    return call<StageResult>("stage_labeled_scans", { engine });
+  },
+
+  async verifyAuditChain(): Promise<AuditChainVerification> {
+    if (isTauriRuntime()) return call<AuditChainVerification>("verify_audit_chain");
+    const data = await loadPreview();
+    const entries = [...(data.audit_log || [])].sort((a, b) => a.id - b.id);
+    let previous: string | null = null;
+    for (const entry of entries) {
+      const linkedPrevious = entry.prev_hash || null;
+      if (linkedPrevious !== previous) {
+        return {
+          ok: false,
+          entries: entries.length,
+          verified_hashes: false,
+          broken_at: entry.id,
+          detail: `Preview snapshot: chain link breaks at audit entry #${entry.id}.`,
+        };
+      }
+      if (!entry.entry_hash) {
+        return {
+          ok: false,
+          entries: entries.length,
+          verified_hashes: false,
+          broken_at: entry.id,
+          detail: `Preview snapshot: audit entry #${entry.id} has no recorded hash.`,
+        };
+      }
+      previous = entry.entry_hash;
+    }
+    return {
+      ok: true,
+      entries: entries.length,
+      verified_hashes: false,
+      detail:
+        entries.length === 0
+          ? "Preview snapshot: audit log is empty — no recorded entries to verify."
+          : `Preview snapshot: ${entries.length} audit entries linked; full hash recomputation runs in the desktop runtime.`,
+    };
+  },
+
+  async installUpdate(): Promise<void> {
+    if (!isTauriRuntime()) throw new Error("Updates can only be installed in the desktop app.");
+    await call<void>("install_update");
+  },
+
+  async checkDataPack(path: string): Promise<DataPackCheck> {
+    if (!isTauriRuntime()) {
+      throw new Error("Signed Sync Data Packs can only be checked in the desktop app.");
+    }
+    return call<DataPackCheck>("check_data_pack", { path });
+  },
+
+  async installDataPack(path: string): Promise<SyncStatus> {
+    if (!isTauriRuntime()) {
+      throw new Error("Signed Sync Data Packs can only be installed in the desktop app.");
+    }
+    return call<SyncStatus>("install_data_pack", { path });
+  },
+
+  async exportReport(
+    fileName: string,
+    content: string,
+    mime = "application/json",
+  ): Promise<string | null> {
+    if (isTauriRuntime()) {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const extension = fileName.split(".").pop() || "txt";
+      const path = await save({
+        title: "Export report",
+        defaultPath: fileName,
+        filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+      });
+      if (!path) return null;
+      await call<string>("write_report", { path, content });
+      return path;
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    return fileName;
+  },
+};

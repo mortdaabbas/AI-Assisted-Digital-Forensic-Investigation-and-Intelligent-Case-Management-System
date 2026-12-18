@@ -1,0 +1,203 @@
+# Security, Provenance and Audit
+
+AI-Assisted Digital Forensic Investigation and Intelligent Case Management System is a local-first forensic workstation. This document
+records the trust model, integrity guarantees and the exact boundaries of what
+the application does and does not do.
+
+---
+
+## Trust model
+
+| Boundary | Trust / control |
+| --- | --- |
+| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened read-only; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by Machine Test. |
+| Integrated workstation database | App-owned SQLite file at `<app_data>/workstation.db`. All mutations go through Rust commands; the renderer has no direct filesystem/DB access. |
+| Python engine sidecar | Executes ML/parser/acquisition code with the analyst's privileges. Treat `forensic-engine.exe` / `engine/` as application code; it is not a sandbox. It receives one request per process and never writes the integrated database. |
+| Renderer (webview) | Runs the bundled React build under a strict CSP (`tauri.conf.json` `app.security.csp`). Commands are allow-listed in `src-tauri/src/lib.rs`; capabilities grant `dialog`, `opener`, `process`, `updater` and `core:default` only to the `main` window. |
+| Signing key | Single Tauri/minisign (Ed25519) publisher key signs both the installer updater artifact and Sync Data Pack manifests. Public key is embedded at compile time; private key and password exist only as GitHub Actions secrets (never committed). |
+| Sync Data Pack | Untrusted input until verified offline: signature, version binding, allow-listed paths, exact entry set, size/hash per file, SQLite integrity. Nothing in a pack is executed. |
+
+No telemetry, no cloud backend and no automatic upload of evidence, scans,
+labels or workspace contents exists anywhere in the codebase.
+
+---
+
+## Evidence integrity
+
+### Machine Test (read-only acquisition)
+
+- **Read-only sources only:** `wevtutil` exports event channels; PowerShell/
+  CIM queries command lines; Volatility 3 only reads an already-existing
+  memory dump. The app never stops/terminates processes, deletes or modifies
+  logs/registry/files, changes firewall/AV settings, quarantines, or captures
+  memory itself.
+- **Fresh per-scan directory:** every scan writes into
+  `<workspace>/evidence/machine_scans/<scan_id>/` created with
+  `mkdir(exist_ok=False)`; each artifact is recorded in `ws_scan_artifacts`
+  with engine, kind, name, path, **SHA-256** and size.
+- **Honest unavailability:** missing tools, denied channels, missing dumps and
+  missing Volatility are reported in `unavailable_sources`; the engine block
+  is marked `available: false` and is never counted as benign evidence. See
+  `docs/ENGINE_PROTOCOL.md`.
+- **Reports** written with `write_report` are written atomically (temp file +
+  rename with backup/restore on Windows), re-read to verify the written
+  SHA-256 matches the content, and recorded in the audit log
+  (`report_exported`) with path, byte count and SHA-256.
+
+### Sync snapshots
+
+- Local sync opens the workspace database read-only and copies it with SQLite
+  `VACUUM INTO`, computing the source file's SHA-256 first. The source file is
+  never written.
+- The staged snapshot is normalized and swapped atomically with a rollback
+  backup (`workstation.db.prev`). If the metadata/audit commit fails, the
+  backup is restored and the error reports both failures.
+- `ws_meta` records `source_db_sha256`, `data_sha256`, `data_version`,
+  `source_commit` and `last_synced_at`.
+
+### Sync Data Packs
+
+See [SYNC_AND_DATA_PACKS.md](SYNC_AND_DATA_PACKS.md) for limits and format.
+Security-relevant properties:
+
+- **Signature:** minisign/Ed25519 over `manifest.json` plus the global
+  signature over `(signature || trusted_comment)`, verified with
+  `minisign-verify` 0.2.4 against the embedded publisher key. The trusted
+  comment's `version:` must equal the manifest's `app_version`.
+- **No TOCTOU re-open:** the pack zip is hashed from the same opened `File`
+  handle that is passed to the zip reader after rewind.
+- **Strict allow-list:** only `payload/data/cases.db`,
+  `payload/backend/app/models/<flat>.json` and
+  `payload/data/results/<rel>.json` (plus `manifest.json` and
+  `manifest.json.sig`) are accepted. Absolute paths, `..`, backslashes,
+  colons, NULs, directories, duplicate entries, unlisted entries and missing
+  listed entries are rejected. Manifest path segments are limited to
+  `A-Za-z0-9._-`.
+- **Bounds:** manifest ≤ 4 MiB, signature ≤ 64 KiB, 1–4096 files, ≤ 2 GiB
+  total payload, per-entry reads bounded with `Read::take(max + 1)` so a zip
+  bomb cannot expand unbounded in memory.
+- **SQLite validation:** extracted `cases.db` is opened read-only and checked
+  with `PRAGMA integrity_check` and required tables `cases`, `runs`, `models`
+  before it is moved into the verified pack directory and merged.
+- **No code execution:** nothing in a pack is run or loaded as Python/JS. Only
+  SQLite data and JSON files are materialized.
+- **Fail-closed placeholder:** if the compiled build still carries the
+  placeholder updater pubkey, both data-pack verification and signed update
+  installs fail with an explicit "not configured" message.
+- **Explicit local import only:** packs are chosen via a native file picker;
+  there is no automatic remote fetch/poll of packs.
+
+---
+
+## Append-only, hash-chained audit log
+
+Table `ws_audit_log` (see `src-tauri/src/db.rs`):
+
+| Column | Meaning |
+| --- | --- |
+| `id` | Auto-increment entry number. |
+| `ts` | UTC ISO-8601 timestamp of the entry. |
+| `kind` | Event type (see below). |
+| `subject` | Optional identifier (job id, scan id, dataset, pack version, …). |
+| `detail_json` | JSON object with structured details. |
+| `prev_hash` | `entry_hash` of the previous entry (`null`/empty for genesis). |
+| `entry_hash` | `SHA-256(prev_hash_or_"GENESIS" | ts | kind | subject | detail_json)`. |
+
+- **Append-only enforced in SQLite:** triggers `ws_audit_log_no_update` and
+  `ws_audit_log_no_delete` abort `UPDATE` and `DELETE`.
+- **Hashing:** `entry_hash = SHA-256(prev_unwrap_or("GENESIS") + "|" + ts + "|" + kind + "|" + subject + "|" + detail_json)`, where `prev_*` is the previous row's `entry_hash` (empty/absent for the first entry) and `subject` is the empty string when absent.
+- **Verification:** `verify_audit_chain` (UI: **Audit & Health**) re-reads
+  every entry in order, checks that each `prev_hash` links to the previous
+  entry's `entry_hash`, and recomputes the expected hash. It returns
+  `{ ok, entries, verified_hashes, broken_at?, detail }`; a broken link or
+  content hash is surfaced with the failing entry id, never hidden.
+- **Preserved across sync and data packs:** sync copies `ws_audit_log`,
+  `ws_meta`, `ws_scans`, `ws_scan_artifacts`, `ws_jobs`, `ws_candidates` and
+  workstation-staged dataset rows from the live DB into the new snapshot
+  before the atomic swap; subsequent entries continue the existing chain.
+
+### Audit event kinds
+
+| Kind | Appended when |
+| --- | --- |
+| `sync_completed` | Local sync or data-pack merge committed (counts, row delta, hashes, source commit). Sync failures are not appended as audit rows; they update `ws_meta.sync_message` and emit an error sync status. |
+| `data_pack_installed` | Verified data pack merged (pack_version, manifest SHA-256, zip SHA-256, trusted comment, file list, extraction dir). Installs also append `sync_completed` with pack provenance. |
+| `scan_saved` | Machine Test scan persisted (unlabelled). |
+| `scan_labeled` | Analyst set/updated a scan's ground-truth label (records `previous_label`, analyst, note, and the prediction context as informational only). |
+| `dataset_staged` | Analyst-labelled scans staged into a new immutable dataset version. |
+| `candidate_saved` | Training candidate registered in `ws_candidates` with `status: "candidate"` (model/manifest SHA-256 recorded; model hash checked against manifest `model.sha256` when present). |
+| `job_completed` | Engine job finished (kind, ok, exit code, result recorded, stderr line count). |
+| `job_cancelled` | Analyst cancelled a running job. |
+| `report_exported` | Report exported with path, byte count and verified SHA-256. |
+| `update_check_failed` | Updater check failed (error text, current version). |
+| `update_available` / `update_checked` | Updater check found an update / confirmed up to date (versions, URL, notes ≤ 1000 chars). |
+| `update_install_started` / `update_installed` / `update_install_failed` | Signed installer flow outcomes (`verified_signature: true` on success). |
+
+Audit failures are best-effort in the sense that they never silently mask the
+primary operation error; integrity verification is always available to the
+analyst.
+
+---
+
+## Human-in-the-loop controls
+
+| Stage | Rule | Implementation |
+| --- | --- | --- |
+| Scan capture | Scans are saved **unlabelled** (`label = NULL`). Engine verdicts are stored as results, never as labels. | `workstation.rs::save_scan`, `machine_scan.py` |
+| Labelling | Only an analyst assigns label `0`/`1` with analyst name/note; re-labelling is allowed but audited with old→new values. | `workstation.rs::label_scan` |
+| Dataset staging | Labelled scans only, grouped by engine, written as a **new** versioned CSV + provenance manifest with `create_new` (no overwrite). Registered in `datasets` with label counts. | `staging.rs` |
+| Training | Consumes only the chosen dataset; outputs a new candidate folder + manifest; active models are never modified. | `engine/train.py` |
+| Candidate registration | Registered only in `ws_candidates` with `status: "candidate"`; its model and manifest SHA-256 values are computed and recorded, and the model hash is rejected if it disagrees with the manifest's `model.sha256`. Never promoted automatically. | `workstation.rs::save_candidate` |
+| Promotion | **Not implemented as automatic behaviour.** The UI labels candidates as awaiting analyst review; there is no silent active-model overwrite path. | `ModelVault.tsx`, `TrainingStudio.tsx` |
+| Dataset overwrite | No command replaces an existing dataset file; version numbers are chosen by scanning existing files and `create_new` fails on collision. | `staging.rs` |
+
+### Removed engines
+
+The retired `host` and `host_web` engines are purged by
+`db::purge_removed_engines` / `scrub_removed_value` on every sync and pack
+merge, both for rows/paths and nested JSON keys (`xgboost_host`,
+`host_feature`, `host_training`, `host_web`, `host_model`). The project's
+source result JSON files and the seed DB/dev preview payload were scrubbed so
+re-sync cannot reintroduce them.
+
+---
+
+## Updates and signing security
+
+- Updater checks and installs occur only in the desktop runtime; results are
+  audited. Installation requires an explicit `window.confirm` in Settings
+  after the update is found. Cancelling performs no download/install.
+- `install_update` re-checks the endpoint and passes the verified manifest to
+  `download_and_install`; Tauri verifies the signature with the embedded
+  public key before launching the NSIS installer (`installMode: passive`).
+- The update URL is fixed to the configured GitHub Releases endpoint; there is
+  no user-supplied URL input.
+- Release secrets (`TAURI_SIGNING_PRIVATE_KEY`,
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) are read only
+  from GitHub Actions secrets. The workflow fails fast if any is missing,
+  empty or a placeholder, or if `TAURI_UPDATER_PUBKEY` is not valid base64
+  minisign public-key text.
+- `tauri.conf.json` in the repository carries the placeholder
+  `REPLACE_WITH_TAURI_SIGNING_PUBLIC_KEY`; release builds patch it in the
+  workflow workspace before `cargo test`/`tauri build`. Nothing patches or
+  commits keys back to the repository.
+
+Full signing workflow: [UPDATER_AND_SIGNING.md](UPDATER_AND_SIGNING.md).
+
+---
+
+## Frontend safety
+
+- Browser preview (`npm run dev` without Tauri) serves only a static
+  metadata-only snapshot (`public/dev-data.json`). Every privileged action
+  (sync, workspace switch, engine jobs, labelling, staging, candidate
+  registration, updates, data-pack check/install, report writes to disk, DB
+  writes) is disabled with an honest message instead of being simulated.
+- External links are opened through `tauri-plugin-opener`; reports can be
+  saved with the native dialog or downloaded in preview.
+- Error boundary wraps the shell; job events are scoped by `job_id`.
+- Preferences that are stored (`reducedMotion`, `ambientMotion`, `disable3d`,
+  `denseTables`, `consoleFollow`) are all wired to real behaviour. The
+  previous dead `autoSync` toggle was removed; sync is manual by design.
+- Update check on desktop runs automatically once per mount of TopBar plus a
+  manual Check button; nothing installs automatically.

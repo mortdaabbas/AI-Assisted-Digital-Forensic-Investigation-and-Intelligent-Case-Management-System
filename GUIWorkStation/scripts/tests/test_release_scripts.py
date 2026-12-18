@@ -1,0 +1,351 @@
+"""Tests for the workstation release helper scripts.
+
+Run with:
+    python -m unittest discover -s GUIWorkStation/scripts/tests -v
+
+The tests only use the Python standard library and temporary directories.
+"""
+from __future__ import annotations
+
+import base64
+import importlib.util
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def load_script(relative: str, name: str):
+    path = ROOT / relative / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"release_script_test_{name}", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+data_pack = load_script(".github/scripts", "build_data_pack")
+latest_json = load_script(".github/scripts", "build_latest_json")
+patch_config = load_script(".github/scripts", "patch_tauri_config")
+checksums = load_script(".github/scripts", "build_checksums")
+sbom = load_script(".github/scripts", "build_sbom")
+sidecar = load_script("GUIWorkStation/scripts", "build_sidecar")
+
+
+def make_source_database(path: Path) -> None:
+    conn = sqlite3.connect(path)
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE cases (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+            CREATE TABLE runs (id INTEGER PRIMARY KEY, case_id INTEGER, engine TEXT);
+            CREATE TABLE models (id INTEGER PRIMARY KEY, engine TEXT, path TEXT);
+            INSERT INTO cases (name) VALUES ('Synthetic test case');
+            INSERT INTO runs (case_id, engine) VALUES (1, 'eventlog');
+            INSERT INTO models (engine, path) VALUES ('eventlog', 'model.json');
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def fake_signature(version: str = "1.0.0-beta.1") -> str:
+    text = (
+        "untrusted comment: signature from tauri secret key\n"
+        "RWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+        f"trusted comment: timestamp:1797614270\tfile:manifest.json\tversion:{version}\n"
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\n"
+    )
+    return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
+def stage_pack(base: Path) -> Path:
+    source_db = base / "cases.db"
+    make_source_database(source_db)
+    models = base / "models"
+    models.mkdir()
+    (models / "xgboost_eventlog_model.json").write_text('{"model": "eventlog"}', encoding="utf-8")
+    (models / "xgboost_host_model.json").write_text('{"model": "removed"}', encoding="utf-8")
+    (models / "notes.txt").write_text("not a model", encoding="utf-8")
+    results = base / "results"
+    (results / "run_a").mkdir(parents=True)
+    (results / "run_a" / "result.json").write_text('{"verdict": "suspicious"}', encoding="utf-8")
+    (results / "host_training_data").mkdir()
+    (results / "host_training_data" / "result.json").write_text("{}", encoding="utf-8")
+    out = base / "pack"
+    data_pack.prepare_pack(
+        source_db=source_db,
+        models_dir=models,
+        results_dir=results,
+        out_dir=out,
+        pack_version="1.0.0-beta.1",
+        app_version="1.0.0-beta.1",
+        source_commit="a" * 40,
+        created_at="2026-12-18T00:00:00Z",
+        notes="Synthetic test pack",
+    )
+    (out / "manifest.json.sig").write_text(fake_signature(), encoding="utf-8")
+    return out
+
+
+class DataPackTests(unittest.TestCase):
+    def test_prepare_filters_removed_models_and_packages_deterministically(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            pack_dir = stage_pack(base)
+            manifest = json.loads((pack_dir / "manifest.json").read_text(encoding="utf-8"))
+            paths = [item["path"] for item in manifest["files"]]
+            self.assertIn("payload/data/cases.db", paths)
+            self.assertIn("payload/backend/app/models/xgboost_eventlog_model.json", paths)
+            self.assertIn("payload/data/results/run_a/result.json", paths)
+            self.assertNotIn("payload/backend/app/models/xgboost_host_model.json", paths)
+            self.assertNotIn("payload/data/results/host_training_data/result.json", paths)
+            self.assertEqual(manifest["thresholds"], {"malicious": 80, "suspicious_high": 65, "suspicious_low": 55})
+
+            first = data_pack.package_pack(pack_dir, base / "pack_one.zip")
+            second = data_pack.package_pack(pack_dir, base / "pack_two.zip")
+            self.assertEqual(first["sha256"], second["sha256"])
+            with zipfile.ZipFile(base / "pack_one.zip") as archive:
+                names = sorted(archive.namelist())
+            self.assertEqual(
+                names,
+                sorted(["manifest.json", "manifest.json.sig", *paths]),
+            )
+
+    def test_package_rejects_tampered_extra_or_unsafe_content(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            pack_dir = stage_pack(base)
+            target = pack_dir / "payload" / "data" / "results" / "run_a" / "result.json"
+            original = target.read_bytes()
+            target.write_bytes(original + b"tampered")
+            with self.assertRaises(data_pack.PackError):
+                data_pack.package_pack(pack_dir, base / "tampered.zip")
+            target.write_bytes(original)
+
+            (pack_dir / "extra.txt").write_text("unexpected", encoding="utf-8")
+            with self.assertRaises(data_pack.PackError):
+                data_pack.package_pack(pack_dir, base / "extra.zip")
+            (pack_dir / "extra.txt").unlink()
+
+            manifest_path = pack_dir / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["files"].append(
+                {"path": "payload/engine/evil.exe", "size": 1, "sha256": "0" * 64}
+            )
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(data_pack.PackError):
+                data_pack.package_pack(pack_dir, base / "unsafe.zip")
+
+    def test_package_requires_signature(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            pack_dir = stage_pack(base)
+            (pack_dir / "manifest.json.sig").unlink()
+            with self.assertRaises(data_pack.PackError):
+                data_pack.package_pack(pack_dir, base / "unsigned.zip")
+
+    def test_safe_payload_path_matches_rust_allowlist(self) -> None:
+        self.assertTrue(data_pack.safe_payload_path("payload/data/cases.db"))
+        self.assertTrue(
+            data_pack.safe_payload_path("payload/backend/app/models/xgboost_memory_model.json")
+        )
+        self.assertTrue(data_pack.safe_payload_path("payload/data/results/nested/result.json"))
+        self.assertFalse(data_pack.safe_payload_path("payload/data/results/../../escape.json"))
+        self.assertFalse(data_pack.safe_payload_path("payload/engine/forensic-engine.exe"))
+        self.assertFalse(data_pack.safe_payload_path("payload/backend/app/models/nested/model.json"))
+        self.assertFalse(data_pack.safe_payload_path("payload/backend/app/models/script.py"))
+        self.assertFalse(data_pack.safe_payload_path("payload/data/results/windows\\evil.json"))
+        self.assertFalse(data_pack.safe_payload_path("manifest.json"))
+
+
+class LatestJsonTests(unittest.TestCase):
+    def test_builds_windows_manifest(self) -> None:
+        signature = base64.b64encode(b"signature bytes").decode("ascii")
+        payload = latest_json.build_latest_json(
+            version="v1.0.0-beta.1",
+            tag="v1.0.0-beta.1",
+            repository="owner/repo",
+            asset_name="AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_1.0.0-beta.1_x64-setup.exe",
+            signature=signature,
+            notes="Release notes",
+            pub_date="2026-12-18T00:00:00Z",
+        )
+        self.assertEqual(payload["version"], "1.0.0-beta.1")
+        self.assertEqual(payload["platforms"]["windows-x86_64"]["signature"], signature)
+        self.assertIn("/releases/download/v1.0.0-beta.1/", payload["platforms"]["windows-x86_64"]["url"])
+        self.assertEqual(payload["pub_date"], "2026-12-18T00:00:00Z")
+
+    def test_rejects_invalid_inputs(self) -> None:
+        signature = base64.b64encode(b"signature bytes").decode("ascii")
+        with self.assertRaises(latest_json.LatestJsonError):
+            latest_json.build_latest_json("not-semver", "v1", "owner/repo", "a.exe", signature, "")
+        with self.assertRaises(latest_json.LatestJsonError):
+            latest_json.build_latest_json("1.0.0", "v1", "owner/repo", "bad name.exe", signature, "")
+        with self.assertRaises(latest_json.LatestJsonError):
+            latest_json.build_latest_json("1.0.0", "v1", "owner/repo", "a.exe", "not base64", "")
+
+
+class ConfigPatchTests(unittest.TestCase):
+    def test_patches_pubkey_and_engine_resource_once(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            config_path = base / "tauri.conf.json"
+            config_path.write_text(
+                json.dumps({"bundle": {"resources": ["resources/seed.db"]}, "plugins": {"updater": {"pubkey": "REPLACE_WITH_KEY"}}}),
+                encoding="utf-8",
+            )
+            engine = base / "resources" / "engine" / "forensic-engine.exe"
+            engine.parent.mkdir(parents=True)
+            engine.write_bytes(b"fake exe")
+            pubkey = base64.b64encode(
+                b"untrusted comment: minisign public key: TEST\nRWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
+            ).decode("ascii")
+            patch_config.patch_config(
+                config_path,
+                pubkey,
+                engine_resource="resources/engine/forensic-engine.exe",
+                require_engine_file=True,
+            )
+            patch_config.patch_config(
+                config_path,
+                pubkey,
+                engine_resource="resources/engine/forensic-engine.exe",
+                require_engine_file=True,
+            )
+            patched = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(patched["plugins"]["updater"]["pubkey"], pubkey)
+            self.assertEqual(
+                patched["bundle"]["resources"],
+                ["resources/seed.db", "resources/engine/forensic-engine.exe"],
+            )
+
+    def test_rejects_placeholder_and_missing_engine(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            config_path = base / "tauri.conf.json"
+            config_path.write_text('{"plugins": {"updater": {"pubkey": "REPLACE_WITH_KEY"}}}', encoding="utf-8")
+            with self.assertRaises(patch_config.ConfigPatchError):
+                patch_config.patch_config(config_path, "REPLACE_WITH_KEY")
+            pubkey = base64.b64encode(b"untrusted comment: minisign public key: TEST\nAAAA\n").decode("ascii")
+            with self.assertRaises(patch_config.ConfigPatchError):
+                patch_config.patch_config(
+                    config_path,
+                    pubkey,
+                    engine_resource="resources/engine/forensic-engine.exe",
+                    require_engine_file=True,
+                )
+
+
+class ChecksumTests(unittest.TestCase):
+    def test_writes_sorted_sha256sums_excluding_output(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            (base / "b.bin").write_bytes(b"bravo")
+            (base / "a.bin").write_bytes(b"alpha")
+            output = base / "SHA256SUMS.txt"
+            count = checksums.write_checksums(base, output)
+            self.assertEqual(count, 2)
+            lines = output.read_text(encoding="utf-8").splitlines()
+            self.assertEqual([line.split("  ")[1] for line in lines], ["a.bin", "b.bin"])
+            self.assertTrue(all(len(line.split("  ")[0]) == 64 for line in lines))
+
+
+class SbomTests(unittest.TestCase):
+    def make_repo(self, base: Path) -> None:
+        gui = base / "GUIWorkStation"
+        (gui / "engine").mkdir(parents=True)
+        (gui / "src-tauri").mkdir()
+        (gui / "package-lock.json").write_text(
+            json.dumps(
+                {
+                    "lockfileVersion": 3,
+                    "packages": {
+                        "": {"name": "gui-workstation"},
+                        "node_modules/foo": {"version": "1.2.3"},
+                        "node_modules/@scope/bar": {"version": "2.0.0"},
+                        "node_modules/foo/node_modules/baz": {"version": "3.0.0"},
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (gui / "engine" / "requirements.txt").write_text("numpy==2.5.5\n", encoding="utf-8")
+        (gui / "engine" / "requirements-build.txt").write_text(
+            "-r requirements.txt\npyinstaller==6.22.3\n", encoding="utf-8"
+        )
+        (gui / "src-tauri" / "Cargo.lock").write_text(
+            """
+version = 4
+
+[[package]]
+name = "forensic-workstation"
+version = "1.0.0-beta.1"
+
+[[package]]
+name = "serde"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+""".strip()
+            + "\n",
+            encoding="utf-8",
+        )
+
+    def test_builds_deterministic_cyclonedx(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            self.make_repo(base)
+            first = base / "one.cdx.json"
+            second = base / "two.cdx.json"
+            for output in (first, second):
+                code = sbom.main(
+                    [
+                        "--repo-root",
+                        str(base),
+                        "--output",
+                        str(output),
+                        "--version",
+                        "1.0.0-beta.1",
+                        "--timestamp",
+                        "2026-12-18T00:00:00Z",
+                        "--require-cargo-lock",
+                    ]
+                )
+                self.assertEqual(code, 0)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            payload = json.loads(first.read_text(encoding="utf-8"))
+            self.assertEqual(payload["bomFormat"], "CycloneDX")
+            self.assertEqual(payload["specVersion"], "1.5")
+            purls = {item["purl"] for item in payload["components"]}
+            self.assertIn("pkg:npm/foo@1.2.3", purls)
+            self.assertIn("pkg:npm/%40scope/bar@2.0.0", purls)
+            self.assertIn("pkg:pypi/numpy@2.5.5", purls)
+            self.assertIn("pkg:pypi/pyinstaller@6.22.3", purls)
+            self.assertIn("pkg:cargo/serde@1.0.0", purls)
+            self.assertNotIn("pkg:cargo/forensic-workstation@1.0.0-beta.1", purls)
+
+
+class SidecarHelperTests(unittest.TestCase):
+    def test_find_built_binary_prefers_expected_name(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            expected = base / ("forensic-engine.exe" if sidecar.os.name == "nt" else "forensic-engine")
+            expected.write_bytes(b"binary")
+            self.assertEqual(sidecar.find_built_binary(base), expected)
+
+    def test_find_built_binary_reports_missing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            with self.assertRaises(FileNotFoundError):
+                sidecar.find_built_binary(Path(raw))
+
+
+if __name__ == "__main__":
+    unittest.main()

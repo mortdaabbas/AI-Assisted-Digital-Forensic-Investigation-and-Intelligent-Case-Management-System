@@ -1,0 +1,710 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Accessibility,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  CloudDownload,
+  Copy,
+  Database,
+  Download,
+  Eye,
+  FolderOpen,
+  Gauge,
+  HardDrive,
+  Laptop,
+  Layers3,
+  Loader2,
+  Lock,
+  MonitorCog,
+  RefreshCw,
+  RotateCcw,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  TerminalSquare,
+  UploadCloud,
+  XCircle,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import { useBootstrap, useCheckUpdates, useSyncNow } from "@/lib/queries";
+import { useAppStore, type AppSettings } from "@/store/app";
+import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
+import { Pill, StatusDot } from "@/components/ui/Badge";
+import { formatDateTime, formatNumber, relativeTime, truncateMiddle } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import type { DataPackCheck, SyncStatus } from "@/types";
+
+const SETTING_META: Array<{
+  key: keyof AppSettings;
+  label: string;
+  hint: string;
+  icon: typeof Eye;
+  group: "appearance" | "workspace";
+}> = [
+  {
+    key: "reducedMotion",
+    label: "Reduce motion",
+    hint: "Disable ambient animation, animated dials and scan-line effects across the workstation.",
+    icon: Accessibility,
+    group: "appearance",
+  },
+  {
+    key: "ambientMotion",
+    label: "Ambient 3D motion",
+    hint: "Slow scene rotation and star drift in the Evidence Constellation. Ignored when reduced motion is on.",
+    icon: Sparkles,
+    group: "appearance",
+  },
+  {
+    key: "disable3d",
+    label: "Disable 3D constellation",
+    hint: "Render the accessible 2D evidence map instead of WebGL for low-power or remote-desktop sessions.",
+    icon: MonitorCog,
+    group: "appearance",
+  },
+  {
+    key: "denseTables",
+    label: "Dense data tables",
+    hint: "Compact row padding in Database Explorer and table views to fit more records on screen.",
+    icon: Layers3,
+    group: "appearance",
+  },
+  {
+    key: "consoleFollow",
+    label: "Follow job console output",
+    hint: "Auto-scroll the streaming engine console as new log lines arrive. Pauses when you scroll up.",
+    icon: TerminalSquare,
+    group: "workspace",
+  },
+];
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition",
+        checked ? "border-pulse-400/40 bg-pulse-400/25" : "border-white/10 bg-white/[0.045]",
+        disabled && "cursor-not-allowed opacity-45",
+      )}
+    >
+      <span
+        className={cn(
+          "inline-block h-4 w-4 rounded-full bg-mist-100 shadow transition-transform",
+          checked ? "translate-x-[22px] bg-pulse-200" : "translate-x-[3px] bg-mist-400",
+        )}
+      />
+    </button>
+  );
+}
+
+export function Settings() {
+  const queryClient = useQueryClient();
+  const { data } = useBootstrap();
+  const settings = useAppStore((state) => state.settings);
+  const setSetting = useAppStore((state) => state.setSetting);
+  const syncNow = useSyncNow();
+  const checkUpdates = useCheckUpdates();
+
+  const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null);
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [workspaceMessage, setWorkspaceMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [updateResult, setUpdateResult] = useState<SyncStatus | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [installing, setInstalling] = useState(false);
+  const [installMessage, setInstallMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [packPath, setPackPath] = useState<string | null>(null);
+  const [packCheck, setPackCheck] = useState<DataPackCheck | null>(null);
+  const [packBusy, setPackBusy] = useState(false);
+  const [packInstalling, setPackInstalling] = useState(false);
+  const [packError, setPackError] = useState<string | null>(null);
+  const [packMessage, setPackMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
+
+  const preview = Boolean(data?.preview || !api.isTauri());
+  const sync = data?.sync;
+  const syncing = syncNow.isPending || sync?.state === "syncing";
+  const updateInfo = updateResult || checkUpdates.data || null;
+
+  const diagnostics = useMemo(
+    () => ({
+      generated_at: new Date().toISOString(),
+      runtime: api.isTauri() ? "tauri-desktop" : "browser-preview",
+      app: data?.app || null,
+      workspace: data?.workspace || null,
+      sync: data?.sync || null,
+      stats: data?.stats || null,
+      health: data?.health
+        ? {
+            integrity: data.health.integrity,
+            foreign_key_issues: data.health.foreign_key_issues,
+            schema_version: data.health.schema_version,
+            audit_issue_count: (data.health.audit || []).length,
+            audit_ok: data.health.audit_ok,
+            seed_sha256: data.health.seed_sha256,
+          }
+        : null,
+      preferences: settings,
+      updates: updateInfo
+        ? {
+            update_available: updateInfo.update_available ?? false,
+            latest_app_version: updateInfo.latest_app_version ?? null,
+            message: updateInfo.message,
+          }
+        : null,
+    }),
+    [data, settings, updateInfo],
+  );
+
+  const pickWorkspace = async () => {
+    setWorkspaceMessage(null);
+    const selected = await api.chooseWorkspace();
+    if (selected) setPendingWorkspace(selected);
+  };
+
+  const applyWorkspace = async () => {
+    if (!pendingWorkspace) return;
+    setWorkspaceBusy(true);
+    setWorkspaceMessage(null);
+    try {
+      const status = await api.setWorkspace(pendingWorkspace);
+      await queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      await queryClient.invalidateQueries({ queryKey: ["table-rows"] });
+      setWorkspaceMessage({ tone: "ok", text: status.message || "Workspace switched. The integrated database was reloaded." });
+      setPendingWorkspace(null);
+    } catch (error) {
+      setWorkspaceMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  };
+
+  const runUpdateCheck = async () => {
+    setUpdateError(null);
+    setInstallMessage(null);
+    try {
+      const result = await checkUpdates.mutateAsync();
+      setUpdateResult(result);
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const installUpdate = async () => {
+    const confirmed = window.confirm(
+      "Install the signed application update now?\n\nThe app will download the verified release from GitHub and restart. Data packs and evidence are not uploaded. Save any running jobs first.",
+    );
+    if (!confirmed) return;
+    setInstalling(true);
+    setInstallMessage(null);
+    try {
+      await api.installUpdate();
+      setInstallMessage({ tone: "ok", text: "Signed update installed. The app will restart if the updater did not already relaunch it." });
+    } catch (error) {
+      setInstallMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  const checkPack = async () => {
+    setPackError(null);
+    setPackMessage(null);
+    setPackCheck(null);
+    const selected = await api.chooseFile("Select a signed Sync Data Pack (.zip)", [
+      { name: "Sync Data Pack", extensions: ["zip"] },
+    ]);
+    if (!selected) return;
+    setPackPath(selected);
+    setPackBusy(true);
+    try {
+      const result = await api.checkDataPack(selected);
+      setPackCheck(result);
+    } catch (error) {
+      setPackError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setPackBusy(false);
+    }
+  };
+
+  const installPack = async () => {
+    if (!packPath || !packCheck) return;
+    const confirmed = window.confirm(
+      `Install verified Sync Data Pack ${packCheck.pack_version}?\n\nThe signed database snapshot and verified JSON model/result files will be merged atomically into the workstation database. Workstation scans, analyst labels, candidates and the audit chain are preserved. The pack is never executed as code and nothing is uploaded.`,
+    );
+    if (!confirmed) return;
+    setPackInstalling(true);
+    setPackError(null);
+    setPackMessage(null);
+    try {
+      const status = await api.installDataPack(packPath);
+      setPackMessage({ tone: "ok", text: status.message || "Verified Sync Data Pack installed." });
+      setPackCheck(null);
+      setPackPath(null);
+      await queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      await queryClient.invalidateQueries({ queryKey: ["table-rows"] });
+      await queryClient.invalidateQueries({ queryKey: ["audit-chain"] });
+    } catch (error) {
+      setPackMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setPackInstalling(false);
+    }
+  };
+
+  const copyDiagnostics = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(diagnostics, null, 2));
+      setDiagnosticsCopied(true);
+      window.setTimeout(() => setDiagnosticsCopied(false), 1600);
+    } catch {
+      /* clipboard can be unavailable */
+    }
+  };
+
+  const exportDiagnostics = async () => {
+    await api.exportReport(
+      `workstation-diagnostics-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(diagnostics, null, 2),
+      "application/json",
+    );
+  };
+
+  const resetPreferences = () => {
+    (
+      [
+        ["reducedMotion", false],
+        ["disable3d", false],
+        ["ambientMotion", true],
+        ["denseTables", false],
+        ["consoleFollow", true],
+      ] as Array<[keyof AppSettings, boolean]>
+    ).forEach(([key, value]) => setSetting(key, value));
+  };
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        eyebrow="System · Workstation configuration"
+        title="Settings"
+        description="Workspace location, local sync, signed application updates, accessibility preferences and diagnostics. Machine evidence stays on this computer; only explicit update checks contact GitHub."
+        actions={
+          <>
+            <Pill tone={preview ? "bronze" : "mint"} icon={<Lock className="h-3 w-3" />}>{preview ? "preview snapshot" : "local-first desktop"}</Pill>
+            <Pill tone="slate">v{data?.app.display_version || "1.0beta"}</Pill>
+          </>
+        }
+      />
+
+      {preview && (
+        <Panel className="flex items-start gap-3 border-bronze-300/20 bg-bronze-400/[0.05] p-4 text-xs leading-relaxed text-bronze-100">
+          <Eye className="mt-0.5 h-4 w-4 shrink-0 text-bronze-300" />
+          <span>
+            You are viewing the browser preview of the static seed snapshot. Workspace switching, local sync and signed
+            updater installation are enabled in the Tauri desktop build — buttons that need the desktop runtime are
+            disabled here rather than simulated.
+          </span>
+        </Panel>
+      )}
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+        <div className="space-y-5">
+          {/* Workspace */}
+          <Reveal>
+            <Panel className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <HardDrive className="h-4 w-4 text-pulse-300" />
+                  <h2 className="text-sm font-semibold text-mist-50">Project workspace & integrated database</h2>
+                </div>
+                <span className="font-mono text-[10px] text-mist-500">mode: {data?.workspace.mode || "—"}</span>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-mist-400">
+                The workstation keeps its own clean integrated database and syncs a clean snapshot of the selected project
+                folder's case database, model metadata and result metadata. Workstation scans, labels, candidates and the
+                audit chain are preserved; the project's raw evidence is never modified.
+              </p>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-3 sm:col-span-2">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Active workspace path</div>
+                  <div className="mt-1 break-all font-mono text-[11px] leading-relaxed text-mist-100">{data?.workspace.path || "not set"}</div>
+                </div>
+                <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-3">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Integrated database</div>
+                  <div className="mt-1 break-all font-mono text-[10.5px] leading-relaxed text-mist-300">{data?.workspace.db_path || "—"}</div>
+                </div>
+                <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-3">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Workspace name</div>
+                  <div className="mt-1 break-all font-mono text-[11px] text-mist-300">{data?.workspace.name || "—"}</div>
+                </div>
+              </div>
+
+              {!preview && (
+                <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void pickWorkspace()} disabled={workspaceBusy}>
+                      <FolderOpen className="h-3.5 w-3.5" /> Choose project folder…
+                    </button>
+                    {pendingWorkspace && (
+                      <>
+                        <button type="button" className="btn btn-primary !py-1.5 !text-[11px]" onClick={() => void applyWorkspace()} disabled={workspaceBusy}>
+                          {workspaceBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                          {workspaceBusy ? "Switching…" : "Switch to this workspace"}
+                        </button>
+                        <button type="button" className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => setPendingWorkspace(null)} disabled={workspaceBusy}>
+                          Cancel
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {pendingWorkspace && (
+                    <div className="mt-2 break-all font-mono text-[10.5px] text-mist-400">
+                      Selected: {pendingWorkspace}
+                      <div className="mt-1 font-sans text-[10.5px] text-amber-200/90">
+                        The folder must contain data/cases.db (or a supported project DB). Switching reloads the integrated
+                        database from that workspace; the previous workspace is not modified.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {workspaceMessage && (
+                <div
+                  className={cn(
+                    "mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed",
+                    workspaceMessage.tone === "ok"
+                      ? "border-mint-400/20 bg-mint-400/[0.05] text-mint-200"
+                      : "border-coral-400/20 bg-coral-500/[0.07] text-coral-200",
+                  )}
+                >
+                  {workspaceMessage.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                  {workspaceMessage.text}
+                </div>
+              )}
+            </Panel>
+          </Reveal>
+
+          {/* Preferences */}
+          <Reveal delay={0.04}>
+            <Panel className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-bronze-300" />
+                  <h2 className="text-sm font-semibold text-mist-50">Appearance, accessibility & workflow</h2>
+                </div>
+                <button type="button" className="btn btn-ghost !py-1.5 !text-[11px]" onClick={resetPreferences}>
+                  <RotateCcw className="h-3 w-3" /> Reset preferences
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-mist-400">
+                Stored locally in this app's webview profile. The operating system reduced-motion preference is always
+                respected in addition to this setting.
+              </p>
+              <div className="mt-4 space-y-2">
+                {SETTING_META.map((item) => {
+                  const Icon = item.icon;
+                  const checked = settings[item.key];
+                  const lockedByReducedMotion = item.key === "ambientMotion" && settings.reducedMotion;
+                  return (
+                    <div
+                      key={item.key}
+                      className={cn(
+                        "flex items-start gap-3 rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-3",
+                        item.key === "ambientMotion" && item.group === "appearance" && settings.reducedMotion ? "opacity-70" : "",
+                      )}
+                    >
+                      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/7 bg-white/[0.03]", checked && !lockedByReducedMotion ? "text-pulse-300" : "text-mist-500")}>
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12px] font-semibold text-mist-100">{item.label}</div>
+                        <div className="mt-0.5 text-[10.5px] leading-relaxed text-mist-500">
+                          {item.hint}
+                          {lockedByReducedMotion ? " Currently overridden by Reduce motion." : ""}
+                        </div>
+                      </div>
+                      <Toggle
+                        checked={checked && !lockedByReducedMotion}
+                        onChange={(value) => setSetting(item.key, value)}
+                        label={item.label}
+                        disabled={lockedByReducedMotion}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </Panel>
+          </Reveal>
+        </div>
+
+        <div className="space-y-5">
+          {/* Sync + updates */}
+          <Reveal delay={0.05}>
+            <Panel className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 text-pulse-300" />
+                  <h2 className="text-sm font-semibold text-mist-50">Local sync & application updates</h2>
+                </div>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-mist-500">
+                  <StatusDot tone={sync?.state === "error" ? "coral" : sync?.state === "syncing" ? "amber" : "mint"} pulse={sync?.state === "syncing"} />
+                  {sync?.state || "unknown"}
+                </span>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-white/6 bg-ink-950/45 p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-semibold text-mist-100">Integrated data sync</div>
+                    <div className="mt-1 text-[10.5px] leading-relaxed text-mist-400">{sync?.message || "No sync status recorded."}</div>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[9.5px] text-mist-500">
+                      <span>last synced {relativeTime(sync?.last_synced_at)}</span>
+                      {sync?.data_version && <span>data {truncateMiddle(sync.data_version, 10, 4)}</span>}
+                      {sync?.source_commit && <span>commit {truncateMiddle(sync.source_commit, 8, 6)}</span>}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn !py-1.5 !text-[11px]"
+                    onClick={() => syncNow.mutate()}
+                    disabled={syncing || preview}
+                    title={preview ? "Sync runs in the desktop app" : "Sync the clean project database, results and models"}
+                  >
+                    {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                    {syncing ? "Syncing…" : "Sync now"}
+                  </button>
+                </div>
+                {syncNow.isError && (
+                  <div className="mt-2 flex items-start gap-2 text-[10.5px] leading-relaxed text-coral-200">
+                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {syncNow.error instanceof Error ? syncNow.error.message : String(syncNow.error)}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3 rounded-xl border border-bronze-300/15 bg-bronze-400/[0.035] p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-[12px] font-semibold text-mist-100">
+                      <CloudDownload className="h-3.5 w-3.5 text-bronze-300" /> Signed app updates (GitHub Releases)
+                    </div>
+                    <div className="mt-1 text-[10.5px] leading-relaxed text-mist-400">
+                      Checks GitHub Releases for a newer signed AI-Assisted Digital Forensic Investigation and Intelligent Case Management System build. Installation always waits for
+                      your confirmation and verifies the signature before running the installer.
+                    </div>
+                    {updateInfo && (
+                      <div className={cn("mt-2 flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[10.5px] leading-relaxed", updateInfo.update_available ? "border-bronze-300/25 bg-bronze-400/[0.07] text-bronze-100" : "border-mint-400/15 bg-mint-400/[0.04] text-mist-300")}>
+                        {updateInfo.update_available ? <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" /> : <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />}
+                        <span>
+                          {updateInfo.message}
+                          {updateInfo.latest_app_version && updateInfo.update_available ? ` Latest version: ${updateInfo.latest_app_version}.` : ""}
+                        </span>
+                      </div>
+                    )}
+                    {(updateError || checkUpdates.isError) && (
+                      <div className="mt-2 flex items-start gap-2 text-[10.5px] leading-relaxed text-coral-200">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        {updateError || (checkUpdates.error instanceof Error ? checkUpdates.error.message : String(checkUpdates.error))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void runUpdateCheck()} disabled={checkUpdates.isPending || preview}>
+                      {checkUpdates.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                      {checkUpdates.isPending ? "Checking…" : "Check for updates"}
+                    </button>
+                    {updateInfo?.update_available && (
+                      <button type="button" className="btn btn-gold !py-1.5 !text-[11px]" onClick={() => void installUpdate()} disabled={installing || preview}>
+                        {installing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                        {installing ? "Installing…" : "Install update…"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {installMessage && (
+                  <div className={cn("mt-2.5 flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[10.5px] leading-relaxed", installMessage.tone === "ok" ? "border-mint-400/20 bg-mint-400/[0.05] text-mint-200" : "border-coral-400/20 bg-coral-500/[0.07] text-coral-200")}>
+                    {installMessage.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                    {installMessage.text}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
+                    <Download className="h-3.5 w-3.5 text-bronze-300" /> Code / EXE channel
+                  </div>
+                  <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
+                    Tauri v2 signed updater from GitHub Releases. Verifies publisher signature before install. Only
+                    installed after explicit confirmation.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
+                      <Database className="h-3.5 w-3.5 text-pulse-300" /> Sync Data Pack channel
+                    </div>
+                    <button
+                      type="button"
+                      className="btn !py-1 !text-[10px]"
+                      onClick={() => void checkPack()}
+                      disabled={packBusy || packInstalling || preview}
+                      title={preview ? "Data packs are verified in the desktop app" : "Select and verify a signed Sync Data Pack (.zip) without installing it"}
+                    >
+                      {packBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShieldCheck className="h-3 w-3" />}
+                      {packBusy ? "Verifying…" : "Check data pack…"}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
+                    Separate signed Sync Data Packs (minisign/Ed25519 + per-file SHA-256) update the DB snapshot and JSON
+                    model/result files atomically with rollback after explicit confirmation. Data packs are never executed
+                    as code.
+                  </p>
+                  {packPath && <div className="mt-2 break-all font-mono text-[9.5px] leading-relaxed text-mist-500">Selected: {packPath}</div>}
+                  {packCheck && (
+                    <div className="mt-2 rounded-lg border border-mint-400/20 bg-mint-400/[0.04] px-2.5 py-2 text-[10px] leading-relaxed text-mist-300">
+                      <div className="flex items-center gap-1.5 font-semibold text-mint-200">
+                        <CheckCircle2 className="h-3 w-3" /> Signature & hashes verified offline
+                      </div>
+                      <div className="mt-1 font-mono text-[9.5px] text-mist-400">
+                        pack {packCheck.pack_version} · {packCheck.file_count} files · {formatNumber(packCheck.total_bytes)} bytes · sha256 {truncateMiddle(packCheck.manifest_sha256, 12, 6)}
+                      </div>
+                      <div className="mt-1 text-mist-400">{packCheck.note}</div>
+                      <button
+                        type="button"
+                        className="btn btn-gold mt-2 !py-1.5 !text-[10.5px]"
+                        onClick={() => void installPack()}
+                        disabled={packInstalling}
+                      >
+                        {packInstalling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                        {packInstalling ? "Installing…" : "Install verified pack…"}
+                      </button>
+                    </div>
+                  )}
+                  {packError && (
+                    <div className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-coral-200">
+                      <XCircle className="mt-0.5 h-3 w-3 shrink-0" /> {packError}
+                    </div>
+                  )}
+                  {packMessage && (
+                    <div className={cn("mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed", packMessage.tone === "ok" ? "text-mint-200" : "text-coral-200")}>
+                      {packMessage.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" /> : <XCircle className="mt-0.5 h-3 w-3 shrink-0" />}
+                      {packMessage.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-mint-400/15 bg-mint-400/[0.03] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-400">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />
+                Scan evidence and analyst labels are never uploaded automatically. Exporting a report is always an explicit
+                local action.
+              </div>
+            </Panel>
+          </Reveal>
+
+          {/* Runtime + diagnostics */}
+          <Reveal delay={0.08}>
+            <Panel className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Gauge className="h-4 w-4 text-mint-400" />
+                  <h2 className="text-sm font-semibold text-mist-50">Runtime & diagnostics</h2>
+                </div>
+                <span className="font-mono text-[10px] text-mist-500">{api.isTauri() ? "Tauri desktop" : "web preview"}</span>
+              </div>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                {[
+                  ["Application version", `v${data?.app.version || "—"} (display ${data?.app.display_version || "—"})`],
+                  ["Workspace data", `${formatNumber(data?.stats.cases || 0)} cases · ${formatNumber(data?.stats.runs || 0)} runs · ${formatNumber(data?.stats.active_models || 0)} active models`],
+                  ["Database health", data?.health.integrity === "ok" && data?.health.audit_ok ? "Integrity OK · audit OK" : "See Audit & Health"],
+                  ["Seed fingerprint", data?.health.seed_sha256 ? truncateMiddle(data.health.seed_sha256, 14, 8) : "not recorded"],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
+                    <div className="mt-1 break-words font-mono text-[10.5px] leading-relaxed text-mist-300">{value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void copyDiagnostics()}>
+                  {diagnosticsCopied ? <CheckCircle2 className="h-3.5 w-3.5 text-mint-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {diagnosticsCopied ? "Copied diagnostics" : "Copy diagnostics JSON"}
+                </button>
+                <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void exportDiagnostics()}>
+                  <Download className="h-3.5 w-3.5" /> Export diagnostics
+                </button>
+                <Link to="/audit" className="btn btn-ghost !py-1.5 !text-[11px]">
+                  Open Audit & Health <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <p className="mt-2.5 text-[10px] leading-relaxed text-mist-500">
+                Diagnostics contain app/workspace metadata, preference flags and counts only — no evidence contents, model
+                blobs or raw host data.
+              </p>
+            </Panel>
+          </Reveal>
+
+          {/* About */}
+          <Reveal delay={0.1}>
+            <Panel className="relative overflow-hidden p-5">
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_100%_0%,rgba(207,165,94,0.1),transparent_55%)]" />
+              <div className="relative">
+                <div className="flex items-center gap-3">
+                  <img src="/logo.svg" alt="" className="h-11 w-11" />
+                  <div>
+                    <div className="display text-[13px] font-semibold tracking-wide text-bronze-100">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-mist-500">Forensic Workstation · 1.0beta</div>
+                  </div>
+                </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-mist-400">
+                  A local-first digital forensics workstation for Windows event logs, memory images and command lines.
+                  Built around honest evidence handling: calibrated thresholds, hash-chained audit, explicit analyst labels
+                  and candidate-only machine learning.
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Created by</div>
+                    <div className="mt-1 text-[11.5px] font-semibold text-mist-100">Abdullah Fadil Korjy</div>
+                    <div className="text-[11.5px] font-semibold text-mist-100">Mortada Abbas Fadil</div>
+                  </div>
+                  <div className="rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                    <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Runtime stack</div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {["React 19", "Tauri v2", "Rust", "Three.js", "Python", "XGBoost", "SQLite"].map((tech) => (
+                        <span key={tech} className="chip border-white/8 font-mono text-[9.5px] text-mist-300">{tech}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[9.5px] text-mist-500">
+                  <span>thresholds 80 MALICIOUS · 65 / 55 SUSPICIOUS</span>
+                  <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-mint-400" /> read-only host inspection</span>
+                  <span className="inline-flex items-center gap-1"><UploadCloud className="h-3 w-3 text-mist-500" /> no silent uploads</span>
+                  <span className="inline-flex items-center gap-1"><Laptop className="h-3 w-3 text-mist-500" /> last check {formatDateTime(new Date().toISOString())}</span>
+                </div>
+              </div>
+            </Panel>
+          </Reveal>
+        </div>
+      </div>
+    </div>
+  );
+}

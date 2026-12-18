@@ -1,0 +1,262 @@
+# Python Engine Protocol
+
+The Rust host spawns the Python engine as a one-shot stdio worker **per job**
+(and once for a capability probe). One JSON request line goes in on stdin;
+JSON event lines come out on stdout; diagnostics go to stderr. Nothing is
+written to stdout except protocol lines.
+
+The engine performs ML/parser/acquisition work only. It never writes to the
+integrated workstation database; Rust validates the `result` event, persists
+job state/results, appends audit entries and re-emits events to the UI.
+
+---
+
+## Transport and lifecycle
+
+| Aspect | Behaviour |
+| --- | --- |
+| Invocation | Frozen `forensic-engine.exe` (bundled resource) first; otherwise dev Python running `engine/__main__.py` (`-u`, UTF-8 env). Resolved by `jobs.rs::resolve_engine_runtime`. |
+| Hidden window | Windows spawns use `CREATE_NO_WINDOW` (no console flash). Current directory is the workspace project root when it exists. |
+| Request | Exactly one JSON object line written to stdin and closed/flushed. |
+| Events | One JSON object per stdout line. Every line Rust forwards gets a `job_id` (added if missing). Non-JSON stdout lines become `{"type":"log","level":"warn","message":"[engine] …"}`. |
+| Logs | Every stdout line, stderr `[stderr] …` line and a final synthesized `done` event are appended to `<app_data>/logs/jobs/<job_id>.log`. |
+| Completion | `done` from the engine is held back; Rust waits for the child to exit and forwards a final `done` itself. |
+| Exit codes | `0` success; `1` job error (`JobError` or unhandled exception; an `error` event precedes `done:false`); `2` protocol error (unsupported kind, invalid/empty JSON request). |
+
+### Request object
+
+```json
+{
+  "job_id": "job-<32 hex>",
+  "kind": "train | test_single | test_batch | machine_scan",
+  "payload": { },
+  "workspace": "<workspace project root>",
+  "project_root": "<workspace project root>",
+  "db_path": "<app_data>/workstation.db",
+  "code_commit": "<git sha or null>"
+}
+```
+
+The host allow-lists `kind` (`jobs.rs::ALLOWED_KINDS`); `payload` must be a
+JSON object. The engine also accepts `"action": "capabilities"` or
+`kind == "capabilities"` as a probe, and `--capabilities` as a CLI flag.
+
+### Event objects
+
+| `type` | Fields | Meaning |
+| --- | --- | --- |
+| `phase` | `phase`, `label`, `progress?` (0–1) | Named stage transition (e.g. validate → hash → load → split → train → write). |
+| `progress` | `progress` (0–1), `label?` | Incremental progress. |
+| `log` | `level` (`info`/`warn`/…), `message` | Streaming log line shown in Job Console. |
+| `result` | `data` (object) | Final job result. Persisted by Rust into `ws_jobs.result_json` and emitted. |
+| `error` | `message` | Human-readable failure. |
+| `done` | `ok` (bool) | Sent once by the engine; Rust validates exit status/result before emitting its own authoritative `done`. |
+
+Events are emitted through the single Tauri event channel `job:event`. UI
+state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
+
+### Failure and cancellation semantics
+
+- Engine crashes without a `done` event → Rust emits an `error` naming the exit
+  status plus up to the last 8 stderr lines (≤ 2000 chars) and marks the job
+  failed.
+- Engine reports `done: ok=true` but exits non-zero, or exits `0`/reports
+  success without a `result` event → job is treated as failed with an explicit
+  `error` event.
+- Analyst cancellation (`cancel_job`): sets the cancel flag, kills the child
+  process, persists status `cancelled`, appends a `job_cancelled` audit entry
+  and removes the job from the running registry. Cancellation is reported as
+  cancelled, never as success.
+- `start_job` reserves under `sync_lock` (try-lock): it fails fast if a sync
+  is running. Sync refuses to start while any job is registered. App exit
+  terminates all running children.
+
+---
+
+## Capability probe
+
+`--capabilities` (or `python -m engine --capabilities` / `engine/__main__.py
+--capabilities`) prints a `result` event with the capabilities object and a
+`done` event, exit code 0. It performs **no** host changes.
+
+```json
+{
+  "platform": "Windows 10 (AMD64)",
+  "python_version": "3.12.x",
+  "backend_available": true,
+  "xgboost_available": true,
+  "evtx_available": true,
+  "volatility_available": false,
+  "wevtutil_available": true,
+  "powershell_available": true,
+  "memory_requires_volatility": true,
+  "read_only": true,
+  "xgboost_version": "…",
+  "reasons": [
+    "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
+  ],
+  "tools": {
+    "wevtutil": "C:\\Windows\\System32\\wevtutil.exe",
+    "powershell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "volatility": null,
+    "volatility_prefix": []
+  }
+}
+```
+
+- `backend_available` requires importable `xgboost`, `pandas`, `numpy` and
+  `scikit-learn`. When frozen (`sys.frozen`), XGBoost is imported in-process;
+  otherwise a subprocess import probe records `xgboost_version` and downgrades
+  availability honestly on failure.
+- `wevtutil`/`powershell` are probed on Windows only.
+- Volatility 3 lookup: `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) if it is an
+  existing file, otherwise `vol`, `vol.py`, `vol3`, `volatility3` on `PATH`
+  and the `Scripts` folder next to the interpreter (`.py` tools are invoked
+  with the same interpreter).
+- Every unavailable capability is explained in `reasons`; nothing is reported
+  as available unless it actually is.
+
+`scripts/build_sidecar.py` probes its freshly frozen binary the same way and
+fails unless `read_only: true`.
+
+---
+
+## Job kinds and payloads
+
+### `train` — Training Studio
+
+```json
+{
+  "engine": "eventlog | memory | cmdline",
+  "dataset_path": "<path to CSV (or .csv.gz)>",
+  "params": { "n_estimators": 300, "max_depth": 6, "learning_rate": 0.1, "seed": 42 }
+}
+```
+
+Flow (`engine/train.py`): validate file exists and read CSV → compute dataset
+SHA-256/size → load rows → validate schema/labels (honest warnings for unusual
+extensions/columns) → group-aware out-of-fold validation (group/entity columns
+resolved from candidates such as host/case/scan IDs; falls back with explicit
+warnings if no grouping column exists) → train candidate XGBoost model →
+write a **brand-new** versioned candidate folder and provenance manifest under
+`<workspace>/candidates/<candidate_id>/` → return `candidate_id`, `model_path`,
+`manifest_path`, `metrics`, `warnings` (plus split/hash metadata).
+
+- Never overwrites an existing candidate or active model.
+- Never promotes itself: the returned candidate is registered in
+  `ws_candidates` by Rust (`save_candidate`) only as a candidate.
+- Metrics are the out-of-fold classification report recorded in the manifest.
+
+### `test_single` — Test Bench single registered capture
+
+```json
+{ "engine": "eventlog | memory | cmdline", "case_id": 42 }
+```
+
+Loads the registered case's stored features for that engine from the
+read-only view of the database, scores with the active model (or the project
+model via the manifest contract), and returns the per-engine result:
+`verdict`, `risk_score`, `threat_level`, per-engine probabilities, signals /
+flags, evidence payload and `warnings`. Missing case or missing feature
+payload returns `verdict: null` with an explicit warning instead of inventing
+a score.
+
+### `test_batch` — Test Bench batch
+
+```json
+{ "engine": "eventlog | memory | cmdline", "scope": "cases", "case_ids": [1, 2, 3] }
+```
+
+or
+
+```json
+{ "engine": "eventlog | memory | cmdline", "scope": "dataset", "dataset_path": "<csv>" }
+```
+
+Scores each registered case of that engine or each row of the dataset file
+and returns the per-item results plus aggregate counts and `warnings`. Rows
+that cannot be scored carry explicit warnings and `verdict: null` rather than
+a fabricated verdict.
+
+### `machine_scan` — Machine Test (read-only live acquisition)
+
+```json
+{
+  "window_minutes": 10,
+  "channels": ["Security", "System", "Application"],
+  "scan_cmdline": true,
+  "memory_dump_path": "D:\\dumps\\host.raw"
+}
+```
+
+Flow (`engine/machine_scan.py`):
+
+1. Creates a fresh per-scan evidence directory
+   `<workspace>/evidence/machine_scans/<scan_id>/` (must not already exist).
+2. Event logs: exports each requested channel read-only with `wevtutil` into
+   the evidence directory, hashes the exported file, parses/derives features
+   and scores the eventlog model.
+3. Command lines (optional): read-only PowerShell/CIM enumeration (process /
+   command line / parent), scored with the cmdline model.
+4. Memory (optional): only when a dump path exists **and** Volatility 3 is
+   available. Partial extraction is flagged honestly. No dump or no
+   Volatility downloads/captures memory itself.
+5. Every artifact written into the scan directory is recorded with its
+   SHA-256 and size.
+
+Unavailable sources (`wevtutil` missing, channel access denied, PowerShell
+unavailable, dump missing, Volatility missing, etc.) are listed in
+`unavailable_sources`, their engine block is marked `available: false`, and
+they are never counted as benign evidence. The result includes the scan
+summary, per-engine blocks, combined verdict/score, report payload, evidence
+directory and artifact list. The scan is stored **unlabelled** (`save_scan`).
+
+Nothing is remediated, deleted, stopped, disabled, quarantined or uploaded.
+
+---
+
+## Scoring and alert thresholds
+
+The engine mirrors the project's feature/policy formulas. Thresholds are
+**fixed and never lowered by the workstation**:
+
+| Minimum combined score | Verdict | Threat level |
+| --- | --- | --- |
+| ≥ 80 | `MALICIOUS` | `CRITICAL` |
+| ≥ 65 | `SUSPICIOUS` | `HIGH` |
+| ≥ 55 | `SUSPICIOUS` | `MEDIUM` |
+| < 55 | `BENIGN` | `LOW` |
+
+Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
+`verdict_for`). Reports and UI copy display `80 / 65 / 55` consistently.
+
+---
+
+## Human-in-the-loop rules (engine contract)
+
+- The engine never labels scans and never stages datasets. Labels are set
+  only by an analyst in Rust (`label_scan`), and staging is done by Rust
+  (`staging.rs::stage_labeled_scans`).
+- Engine predictions are never used as labels for training. `train` consumes
+  only the CSV selected in Training Studio (normally a versioned CSV staged
+  from analyst labels).
+- Training produces candidates only. Promotion is an explicit future analyst
+  action; nothing auto-promotes on training completion.
+
+---
+
+## Testing the protocol locally
+
+```powershell
+# Capability probe through dev Python
+..\.venv\Scripts\python.exe -m engine --capabilities
+
+# Direct request (example: capabilities action)
+'{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
+```
+
+Full engine unit tests (146 tests):
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v
+```

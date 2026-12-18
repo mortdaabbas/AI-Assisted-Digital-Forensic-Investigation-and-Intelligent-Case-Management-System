@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+
+const PREVIEW = {
+  schema_version: 1,
+  generated_at: "2026-01-01T00:00:00Z",
+  preview: true,
+  workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/cases.db", mode: "preview" },
+  app: { version: "1.0.0-beta.1", display_version: "1.0beta", brand: "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System", name: "Forensic Workstation", meta: {} },
+  sync: { state: "synced", last_synced_at: null, data_version: "abc", source_commit: null, message: "Preview", changed: 0 },
+  health: { integrity: "ok", foreign_key_issues: 0, schema_version: 6, audit: [], audit_ok: true, seed_sha256: "abc" },
+  stats: { cases: 2, runs: 1, models: 1, active_models: 1, registry: 1, datasets: 1, documents: 0, features: 0, alerts: 0, artifacts: 0, feature_values: 0, scans: 0, candidates: 0 },
+  models: [],
+  registry: [],
+  datasets: [],
+  cases: [],
+  runs: [],
+  alerts: [],
+  artifacts: [],
+  documents: [],
+  timeline: [],
+  graph: { nodes: [], links: [] },
+  tables: [
+    {
+      name: "cases",
+      columns: [
+        { name: "id", type: "INTEGER", pk: true, notnull: false },
+        { name: "name", type: "TEXT", pk: false, notnull: true },
+      ],
+      rows: [[1, "Alpha"], [2, "Beta"], [3, "Gamma"]],
+      row_count: 3,
+      truncated: false,
+    },
+  ],
+  scans: [],
+  candidates: [],
+  jobs: [],
+  audit_log: [],
+};
+
+describe("api preview adapter", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__TAURI_INTERNALS__;
+  });
+
+  it("loads bootstrap, paginates and filters preview tables, and refuses execution", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => PREVIEW,
+      })),
+    );
+
+    expect(api.isTauri()).toBe(false);
+    const data = await api.bootstrap();
+    expect(data.preview).toBe(true);
+    expect(data.stats.cases).toBe(2);
+
+    const page = await api.getTableRows("cases", 2, 0, "");
+    expect(page.row_count).toBe(3);
+    expect(page.rows).toEqual([[1, "Alpha"], [2, "Beta"]]);
+    expect(page.truncated).toBe(true);
+
+    const filtered = await api.getTableRows("cases", 10, 0, "gamma");
+    expect(filtered.row_count).toBe(1);
+    expect(filtered.rows).toEqual([[3, "Gamma"]]);
+
+    await expect(api.getTableRows("missing", 10, 0, "")).rejects.toThrow("Unknown table: missing");
+    await expect(api.startJob("train", {})).rejects.toThrow("Browser preview cannot execute");
+    await expect(api.labelScan("scan-1", 1, "note", "analyst")).rejects.toThrow("desktop app");
+
+    const chain = await api.verifyAuditChain();
+    expect(chain.ok).toBe(true);
+    expect(chain.entries).toBe(0);
+  });
+});

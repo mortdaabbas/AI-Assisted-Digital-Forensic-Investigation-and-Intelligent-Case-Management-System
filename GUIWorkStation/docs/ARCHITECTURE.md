@@ -1,0 +1,204 @@
+# Architecture
+
+AI-Assisted Digital Forensic Investigation and Intelligent Case Management System is a three-runtime desktop workstation:
+
+```
+┌────────────────────────────┐        invoke / events         ┌──────────────────────────────┐
+│ React 19 renderer (Vite)   │  <──────────────────────────>  │ Rust Tauri v2 host           │
+│  · typed pages/stores      │                                │  · state, locks, SQLite      │
+│  · browser preview mode    │                                │  · sync, audit, updater      │
+└────────────────────────────┘                                │  · signed data packs         │
+                                                              └──────────────┬───────────────┘
+                                                                             │ stdio JSON-lines
+                                                                             ▼
+                                                              ┌──────────────────────────────┐
+                                                              │ Python engine sidecar        │
+                                                              │  · frozen PyInstaller EXE or │
+                                                              │    dev .venv __main__.py     │
+                                                              │  · ML scoring, training,     │
+                                                              │    EVTX/CIM acquisition      │
+                                                              └──────────────────────────────┘
+```
+
+The renderer never touches the filesystem or database directly. Every
+privileged action goes through a narrow typed Tauri command implemented in
+Rust. The Python engine never writes to the integrated database: it receives
+one request on stdin, emits protocol lines on stdout and returns its result to
+Rust, which validates and persists state.
+
+---
+
+## Frontend (`src/`)
+
+- **Routing / shell** — `App.tsx` mounts the hash router and everything else:
+  Sidebar, TopBar, global command palette (`Ctrl+K`), job dock, error boundary
+  and splash screen. Data is loaded through TanStack Query (`store`/`queries`)
+  from `api.bootstrap()`.
+- **Dual data adapter (`lib/api.ts`)** — In the Tauri runtime it calls
+  `invoke()` commands; in a plain browser it serves `/dev-data.json` (a
+  metadata-only snapshot of the clean seed) and disables actions that need the
+  desktop runtime instead of faking them.
+- **State (`store/`)** — `app.ts` (settings persisted in `localStorage`, UI
+  flags), `jobs.ts` (streaming job log/phase/progress state). Preferences:
+  `reducedMotion`, `ambientMotion`, `disable3d`, `denseTables`,
+  `consoleFollow`. The OS `prefers-reduced-motion` setting is additionally
+  respected in CSS/reactivity.
+- **Pages (`pages/`)** — one component per screen listed in the README.
+  Large tables (Database Explorer, Evidence Locker, etc.) use
+  `@tanstack/react-table` + `@tanstack/react-virtual`; the Database Explorer
+  requests pages through `get_table_rows` rather than loading full tables.
+- **3D Evidence Constellation** — `components/dashboard/Constellation.tsx`
+  renders an interactive graph with React Three Fiber. It falls back to an
+  accessible 2D/SVG representation when `disable3d` is enabled or WebGL is
+  unavailable; reduced-motion stops ambient animation.
+- **Reports (`lib/report.ts`)** — builds JSON and HTML test reports locally;
+  exports use the native save dialog (`write_report`) or a browser download
+  in preview mode.
+
+---
+
+## Rust host (`src-tauri/src/`)
+
+| Module | Responsibility |
+| --- | --- |
+| `main.rs` / `lib.rs` | Entry point, plugin registration (dialog, opener, process, updater), setup, command registration, cleanup of engine processes on exit. |
+| `state.rs` | `AppState`: app data dir, workspace root, integrated DB path, seed fingerprint, sync status, running jobs map, `sync_lock`, `stage_lock`. Resolves the workspace from stored metadata, `FORENSIC_WORKSPACE`, or ancestor detection. Initializes the integrated DB from `resources/seed.db` on first launch. |
+| `db.rs` | SQLite schema for `ws_*` tables, audit hash chain (`audit_append`, `verify_audit_chain`), append-only triggers, and the removed-engine purge/scrub (`purge_removed_engines`, `scrub_removed_value`). |
+| `sync.rs` | Locked atomic local sync pipeline: read-only `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
+| `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
+| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe, job-start lock reservation. |
+| `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
+| `workstation.rs` | Commands: bootstrap, table rows, save scan, label scan, save candidate, stage labelled scans, write report, verify audit chain. |
+| `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). |
+| `updater.rs` | Tauri updater check/install commands, audit entries, status merge; network I/O runs without holding the sync lock. |
+| `util.rs` | Timestamps, SHA-256 helpers (`sha256_bytes`, `sha256_file`, `sha256_reader`), workspace detection, git commit lookup, command helpers. |
+
+### Concurrency and locking
+
+- **`sync_lock`** serializes the state transition of a sync or data-pack
+  install. Job start uses `try_lock` (fails fast while a sync is running);
+  workstation writes try-lock and report a friendly busy error; staging
+  blocks until the lock is available; updater audit/status steps take the
+  lock only briefly and the network I/O is performed outside it.
+- **`stage_lock`** serializes dataset staging runs.
+- Rust sidecar supervision owns process lifetime: `terminate_all` runs on
+  app exit; cancellation kills the child and records a `job_cancelled` audit
+  entry. A `done` event is forwarded only after the process exits
+  successfully, so a crash can never masquerade as a successful job.
+- Frontend job events arrive through the single Tauri event channel
+  `job:event`; sync changes through `sync:status`.
+
+### Integrated database
+
+The integrated database is a regular SQLite file at
+`<app_data_dir>/workstation.db` (Tauri's platform app-data directory for
+`com.aiassistedforensic.workstation`, e.g.
+`%APPDATA%\com.aiassistedforensic.workstation\workstation.db`).
+
+It combines:
+
+- The clean project data copied by sync: `cases`, `runs`, `models`,
+  `datasets`, `documents`, `alerts` (where present) and related project
+  tables.
+- Workstation-owned `ws_*` tables:
+
+| Table | Contents |
+| --- | --- |
+| `ws_meta` | Key/value metadata: workspace root, sync timestamps, data hash, versions, brand. |
+| `ws_scans` | Live Machine Test scans (`scan_id`, times, status, channels, verdict, threat level, risk score, summary, report JSON, evidence dir, analyst label fields `label`, `label_note`, `labeled_by`, `labeled_at`). |
+| `ws_scan_artifacts` | Content-addressed evidence artefacts per scan (engine, kind, name, path, SHA-256, size, metadata). |
+| `ws_jobs` | Engine job records (`job_id`, kind, title, status, params/result JSON, log path). |
+| `ws_candidates` | Registered candidate models and provenance (never active models). |
+| `ws_audit_log` | Append-only hash-chained audit entries. SQLite triggers reject `UPDATE` and `DELETE`. |
+
+Other project tables remain visible to the Database Explorer; table access is
+restricted to tables that exist and columns are safely quoted
+(`quote_ident`).
+
+---
+
+## Python engine (`engine/`)
+
+| Module | Responsibility |
+| --- | --- |
+| `__main__.py` | stdio JSON-lines entrypoint: `--capabilities` probe or one JSON request line. |
+| `capabilities.py` | Honest host capability probing (xgboost/pandas/sklearn/evtx, `wevtutil`, PowerShell, Volatility 3) and reasons for unavailable tools. |
+| `context.py` | `JobContext` + `Emitter` (phase/progress/log/result/error/done), per-job event throttling, DB connection read-only access, model metadata, scoring/combine helpers, file hashing. |
+| `features.py` | Feature construction, thresholds (`80/65/55`), verdict mapping, aggregate/corroboration logic. |
+| `taxonomy.py` | Event families/signals mapping used by Machine Test evidence summaries. |
+| `scoring.py` | Test Bench single-capture and batch scoring jobs. |
+| `train.py` | Dataset validation, grouped out-of-fold validation, warnings, candidate model + manifest writing. |
+| `machine_scan.py` | Read-only live acquisition and scoring (event logs, optional command lines, optional existing memory dump). |
+
+The engine module code mirrors the project's existing feature engineering,
+policy thresholds and scoring formulas so workstation behaviour stays
+consistent with the project pipeline. It is packaged as a one-file
+`forensic-engine.exe` by `scripts/build_sidecar.py` and located by `jobs.rs`
+(frozen binary in bundled resources first, dev `.venv` fallback second).
+
+---
+
+## Data flow summaries
+
+### Local sync / data pack install
+
+1. Acquire `sync_lock`; reject if any job is running.
+2. Resolve the workspace database (`<root>/data/cases.db` or `<root>/cases.db`).
+3. Snapshot it read-only with `VACUUM INTO` into `<app_data>/sync/`.
+4. Normalize journal mode, clear stale `ws_*` rows in the staged snapshot,
+   purge removed engines.
+5. Attach the current integrated DB, copy workstation state (`ws_*` tables
+   and analyst-staged dataset rows) into the staged snapshot, compute a
+   row-count delta.
+6. Atomically swap the staged snapshot over the integrated database, keeping
+   the previous file as `workstation.db.prev`.
+7. Commit metadata + `sync_completed` (and `data_pack_installed` for packs)
+   audit entries. On failure, restore the backup and report both errors; on
+   success, delete the backup.
+
+### Engine job
+
+1. `start_job` checks the allow-listed kind, validates the payload object,
+   reserves under `sync_lock`, resolves runtime, creates a `ws_jobs` row and
+   spawns the sidecar.
+2. Rust writes one JSON request line to stdin and streams stdout lines to
+   `job:event`, appending to a per-job log file under `<app_data>/logs/jobs/`.
+3. The engine emits `phase`/`progress`/`log` events and a final `result`
+   plus `done`. Rust verifies exit status, persists the result, records audit
+   entries and emits a final `done`.
+4. The frontend consumes events in `store/jobs.ts`, shows streaming logs in
+   `JobConsole`, and refreshes data on completion.
+
+### Scan → label → stage → train
+
+1. Machine Test creates a scan via `save_scan` with no label; evidence
+   artefacts are stored with hashes.
+2. An analyst explicitly calls `label_scan` with `label` 0/1, analyst name
+   and optional note; audit records `scan_labeled`.
+3. `stage_labeled_scans` writes a new versioned CSV + provenance manifest
+   under `<workspace>/datasets/` (`create_new`, never overwriting) and
+   registers it in the `datasets` table; audit records `dataset_staged`.
+4. Training Studio starts a `train` job on a selected dataset. The engine
+   validates schema, hashes the dataset, validates grouped splits, writes a
+   candidate directory under `<workspace>/candidates/<candidate_id>/` with
+   model and manifest, and returns metrics/warnings. Active models are never
+   modified; `save_candidate` registers the candidate in `ws_candidates` and
+   verifies model/manifest hashes.
+
+---
+
+## Performance and accessibility
+
+- **Large data** handled in Rust: SQLite queries with server-side paging and
+  parameterized search (`get_table_rows`), streaming stdout parsing, bounded
+  zip entry reads (anti zip-bomb), and background `spawn_blocking` for sync,
+  staging and data-pack installation so the UI thread stays responsive.
+- **Frontend** virtualizes long lists/tables; heavy 3D only mounts on the
+  dashboard and can be disabled; bundle splitting via Vite dynamic imports for
+  Tauri APIs.
+- **Accessibility**: semantic buttons/labels, `role="switch"` toggles,
+  keyboard command palette, visible focus styles, reduced-motion handling,
+  `aria-*` labels for charts and status regions, high-contrast theme tokens.
+- **Fallbacks**: static browser preview snapshot when not running in Tauri;
+  2D evidence map when WebGL is unavailable; development Python runtime when
+  no frozen sidecar is bundled; error boundary around the app shell.

@@ -1,0 +1,119 @@
+import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { Menu, RefreshCw, Search, CloudDownload, CircleAlert, CheckCircle2, Sparkles } from "lucide-react";
+import { useBootstrap, useCheckUpdates, useSyncNow } from "@/lib/queries";
+import { api } from "@/lib/api";
+import { useAppStore } from "@/store/app";
+import { cn } from "@/lib/cn";
+import { relativeTime } from "@/lib/format";
+import { StatusDot } from "@/components/ui/Badge";
+
+const TITLES: Array<{ test: (path: string) => boolean; title: string; eyebrow: string }> = [
+  { test: (p) => p === "/", title: "Dashboard", eyebrow: "Command center · Investigation overview" },
+  { test: (p) => p === "/cases", title: "Case Dossiers", eyebrow: "Investigate" },
+  { test: (p) => p.startsWith("/cases/"), title: "Case Dossier", eyebrow: "Investigate" },
+  { test: (p) => p === "/timeline", title: "Investigation Timeline", eyebrow: "Investigate" },
+  { test: (p) => p === "/evidence", title: "Evidence Locker", eyebrow: "Investigate" },
+  { test: (p) => p === "/machine-test", title: "Machine Test", eyebrow: "Engine room · Read-only live capture" },
+  { test: (p) => p === "/scans", title: "Scan History", eyebrow: "Engine room · Analyst review & staging" },
+  { test: (p) => p === "/training", title: "Training Studio", eyebrow: "Engine room" },
+  { test: (p) => p === "/test-bench", title: "Test Bench", eyebrow: "Engine room" },
+  { test: (p) => p === "/models", title: "Model Vault", eyebrow: "Engine room" },
+  { test: (p) => p === "/datasets", title: "Datasets & Provenance", eyebrow: "Engine room" },
+  { test: (p) => p === "/database", title: "Database Explorer", eyebrow: "System" },
+  { test: (p) => p === "/audit", title: "Audit & Health", eyebrow: "System" },
+  { test: (p) => p === "/settings", title: "Settings", eyebrow: "System" },
+];
+
+export function TopBar() {
+  const location = useLocation();
+  const { data } = useBootstrap();
+  const setPaletteOpen = useAppStore((state) => state.setPaletteOpen);
+  const setMobileNavOpen = useAppStore((state) => state.setMobileNavOpen);
+  const syncNow = useSyncNow();
+  const checkUpdates = useCheckUpdates();
+  const route = TITLES.find((item) => item.test(location.pathname)) || TITLES[0];
+  const sync = data?.sync;
+  const syncing = syncNow.isPending || sync?.state === "syncing";
+  const updateInfo = checkUpdates.data;
+  const autoChecked = useRef(false);
+
+  useEffect(() => {
+    // Check GitHub Releases automatically in the desktop app; installation always
+    // requires explicit user confirmation in Settings.
+    if (!api.isTauri() || autoChecked.current) return;
+    autoChecked.current = true;
+    checkUpdates.mutate();
+  }, [checkUpdates]);
+
+  return (
+    <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/72 backdrop-blur-xl">
+      <div className="flex h-[66px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <button type="button" className="icon-btn lg:hidden" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation">
+          <Menu className="h-4 w-4" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="eyebrow hidden text-[10px] sm:block">{route.eyebrow}</div>
+          <div className="display truncate text-[17px] font-semibold text-mist-50">{route.title}</div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="group hidden h-9 min-w-[230px] items-center gap-2.5 rounded-xl border border-white/8 bg-ink-900/60 px-3 text-left text-xs text-mist-400 transition hover:border-pulse-400/30 hover:text-mist-200 md:flex xl:min-w-[300px]"
+        >
+          <Search className="h-3.5 w-3.5 text-mist-500 group-hover:text-pulse-300" />
+          <span className="flex-1 truncate">Search cases, models, evidence…</span>
+          <span className="kbd">Ctrl K</span>
+        </button>
+
+        <button type="button" className="icon-btn md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Search">
+          <Search className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => syncNow.mutate()}
+          disabled={syncing || data?.preview}
+          title={data?.preview ? "Sync runs in the desktop app" : sync?.message}
+          className={cn(
+            "hidden h-9 items-center gap-2 rounded-xl border px-3 text-[11px] font-semibold transition sm:flex",
+            syncing ? "border-amber-400/25 bg-amber-400/8 text-amber-300" : "border-mint-400/20 bg-mint-400/[0.06] text-mint-300 hover:border-mint-400/40",
+          )}
+        >
+          {syncing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <StatusDot tone={sync?.state === "error" ? "coral" : sync?.state === "preview" ? "bronze" : "mint"} />}
+          <span>{syncing ? "Syncing" : data?.preview ? "Preview snapshot" : "Synced"}</span>
+          {!syncing && sync?.last_synced_at && <span className="hidden font-normal text-mist-400 lg:inline">· {relativeTime(sync.last_synced_at)}</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => checkUpdates.mutate()}
+          disabled={checkUpdates.isPending}
+          className="hidden h-9 items-center gap-2 rounded-xl border border-bronze-300/18 bg-bronze-400/[0.06] px-3 text-[11px] font-semibold text-bronze-200 transition hover:border-bronze-300/40 xl:flex"
+          title="Check GitHub for a newer workstation release"
+        >
+          {checkUpdates.isPending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : updateInfo?.update_available ? <Sparkles className="h-3.5 w-3.5" /> : <CloudDownload className="h-3.5 w-3.5" />}
+          {checkUpdates.isPending ? "Checking…" : updateInfo?.update_available ? `Update ${updateInfo.latest_app_version}` : "Updates"}
+        </button>
+
+        <div className="hidden items-center gap-2 rounded-xl border border-white/7 bg-white/[0.03] px-3 py-2 sm:flex">
+          <span className="font-mono text-[10px] text-mist-500">v</span>
+          <span className="font-mono text-[11px] font-semibold text-mist-200">{data?.app.display_version || "1.0beta"}</span>
+        </div>
+      </div>
+
+      {checkUpdates.isError && (
+        <div className="flex items-center gap-2 border-t border-coral-400/15 bg-coral-500/8 px-6 py-1.5 text-[11px] text-coral-300">
+          <CircleAlert className="h-3 w-3" /> {checkUpdates.error.message}
+        </div>
+      )}
+      {checkUpdates.isSuccess && !checkUpdates.isPending && updateInfo && (
+        <div className="flex items-center gap-2 border-t border-white/6 bg-white/[0.02] px-6 py-1.5 text-[11px] text-mist-300">
+          {updateInfo.update_available ? <Sparkles className="h-3 w-3 text-bronze-300" /> : <CheckCircle2 className="h-3 w-3 text-mint-400" />}
+          {updateInfo.message}
+        </div>
+      )}
+    </header>
+  );
+}

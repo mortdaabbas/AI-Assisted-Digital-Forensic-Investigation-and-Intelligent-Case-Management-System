@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (typecheck, tests, build)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: GUIWorkStation/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: GUIWorkStation
+        run: npm ci
+      - name: Typecheck
+        working-directory: GUIWorkStation
+        run: npm run typecheck
+      - name: Unit tests
+        working-directory: GUIWorkStation
+        run: npm run test
+      - name: Production build
+        working-directory: GUIWorkStation
+        run: npm run build
+
+  engine:
+    name: Python engine and release scripts
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            GUIWorkStation/engine/requirements.txt
+            GUIWorkStation/engine/requirements-build.txt
+      - name: Install engine and packaging dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check -r GUIWorkStation/engine/requirements-build.txt
+      - name: Engine unit tests
+        run: python -m unittest discover -s GUIWorkStation/engine/tests -v
+      - name: Release helper tests
+        run: python -m unittest discover -s GUIWorkStation/scripts/tests -v
+      - name: Python syntax check
+        run: |
+          python -m py_compile \
+            .github/scripts/build_data_pack.py \
+            .github/scripts/build_latest_json.py \
+            .github/scripts/build_sbom.py \
+            .github/scripts/build_checksums.py \
+            .github/scripts/patch_tauri_config.py \
+            GUIWorkStation/scripts/build_sidecar.py
+      - name: Freeze and probe the Python sidecar
+        run: python GUIWorkStation/scripts/build_sidecar.py
+
+  rust:
+    name: Rust backend
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: GUIWorkStation/package-lock.json
+      - name: Build frontend assets for the Tauri context
+        working-directory: GUIWorkStation
+        run: |
+          npm ci
+          npm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: GUIWorkStation/src-tauri -> target
+      - name: Rust unit tests
+        run: cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib

@@ -1,0 +1,205 @@
+# AI-Assisted Digital Forensic Investigation and Intelligent Case Management System — Forensic Workstation (`GUIWorkStation/`)
+
+> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.0beta (`1.0.0-beta.1`)  
+> **Created by:** Abdullah Fadil Korjy and Mortada Abbas Fadil  
+> **Platform:** Windows x64 desktop application (Tauri v2)
+
+A local-first digital forensics workstation for Windows event logs, command
+lines, memory images, case databases and machine-learning model candidates.
+The workstation is self-contained: it ships its own clean integrated SQLite
+database, runs a frozen Python engine sidecar for ML/parser jobs, and keeps
+all evidence on the analyst's computer. Nothing is uploaded automatically.
+
+This folder is independent of the project's raw data, scripts and backend UI
+at runtime. The only link is the explicit local sync (or optional signed Sync
+Data Pack import) selected by the analyst.
+
+---
+
+## What it does
+
+| Screen | Purpose |
+| --- | --- |
+| **Welcome / Splash** | Branded entry point with runtime and workspace readiness. |
+| **Dashboard** | Case/finding overview with a 3D Evidence Constellation (with an automatic 2D fallback and a manual "disable 3D" preference). |
+| **Cases / Dossiers** | Browse case records, findings, linked evidence and per-case detail. |
+| **Machine Test** | Read-only live acquisition of this PC: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. |
+| **Scan History** | Every completed scan is saved **unlabelled**. Analysts assign ground-truth labels; labelled scans are staged into new immutable, versioned datasets. |
+| **Training Studio** | Native dataset picker + drag-and-drop, schema validation, SHA-256 hashing, grouped-split checks, streaming phase/log console, cancellation, and candidate-only outputs. Never overwrites active models. |
+| **Test Bench** | Single-capture and batch testing with per-engine probabilities, verdicts, flags, evidence, honest validation warnings, and JSON/HTML reports. |
+| **Model Vault** | Read-only registry of active models and candidates with manifests, metrics, split strategy and on-disk hash verification. Promotion is never automatic. |
+| **Datasets** | Dataset provenance, label counts, paths and hashes. |
+| **Evidence Locker** | Content-addressed scan artefacts and evidence files with hashes and sizes. |
+| **Timeline** | Combined investigation timeline across cases, runs and analyst activity. |
+| **Database Explorer** | Interactive, paginated, searchable browser over every table in the integrated workstation database. |
+| **Audit & Health** | SQLite integrity, foreign keys, and full verification of the append-only, hash-chained audit log. |
+| **Settings** | Workspace selection, local sync, signed application updates, signed Sync Data Pack import, accessibility preferences and local diagnostics export. |
+
+### Integrity guarantees
+
+- **Read-only host inspection.** Machine Test never remediates, deletes,
+  stops, disables or uploads anything on the host. Every evidence file is
+  written to a fresh scan directory with a SHA-256 digest.
+- **Honest unavailability.** Missing `wevtutil`, PowerShell, Volatility 3, a
+  missing dump, or an unavailable channel is recorded in
+  `unavailable_sources` and marked `available: false`, never silently treated
+  as benign evidence.
+- **Human-in-the-loop.** Engine predictions are never used as labels.
+  Predictions never auto-promote a model. Scans start unlabelled.
+- **Immutable staging.** Analyst-labelled scans are staged into brand-new
+  versioned dataset files and manifests (`create_new`, never overwritten).
+- **Append-only audit chain.** Every meaningful action appends a
+  hash-chained entry to `ws_audit_log`; **Audit & Health** recomputes the
+  chain.
+- **Calibrated thresholds unchanged:** **80 / 65 / 55** — `MALICIOUS` at
+  ≥ 80, `SUSPICIOUS/HIGH` at ≥ 65, `SUSPICIOUS/MEDIUM` at ≥ 55, otherwise
+  `BENIGN/LOW`.
+- **Signed updates only.** Tauri v2 updater artifacts are verified against
+  the embedded publisher public key before installation, and installation
+  always requires explicit confirmation.
+- **Signed Sync Data Packs only.** Database/model/result snapshots are
+  verified offline (minisign/Ed25519 + per-file SHA-256 + SQLite integrity)
+  and merged atomically with rollback. Nothing in a pack is ever executed.
+
+---
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| UI | React 19, TypeScript, Vite, Tailwind CSS v4, Three.js / React Three Fiber, TanStack Query/Table/Virtual, Zustand, Motion |
+| Desktop shell | Tauri v2 (`@tauri-apps/cli` 2.13.x), Rust (MSRV 1.94) |
+| Integrated database | SQLite via bundled `rusqlite` |
+| Engine sidecar | Python 3.12+ (PyInstaller one-file `forensic-engine.exe`), XGBoost, pandas, scikit-learn, python-evtx |
+| Optional host tools | Windows `wevtutil`, PowerShell CIM, Volatility 3 (`vol`) |
+
+---
+
+## Repository layout
+
+```
+GUIWorkStation/
+├── src/                     React frontend (pages, components, store, lib)
+├── src/test/                Vitest unit tests
+├── public/                  Static preview data and logo
+├── engine/                  Python sidecar package + pinned requirements
+│   └── tests/               Python unittest suite (146 tests)
+├── scripts/
+│   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
+│   ├── build_seed_db.py     Clean seed DB + browser preview payload
+│   ├── generate_icons.py    Brand icon generator
+│   └── tests/               Release/data-pack helper tests
+├── src-tauri/               Rust backend
+│   ├── src/                 db, sync, jobs, staging, workstation, updater, data_pack, bootstrap, state, util
+│   ├── resources/seed.db    Bundled clean seed database
+│   ├── capabilities/        Tauri permission capability (main window)
+│   ├── icons/               Custom app icons (SVG/PNG/ICO)
+│   ├── tauri.conf.json      Product config, CSP, updater endpoint, bundle settings
+│   └── Cargo.toml           Rust dependencies (rust-version = 1.94)
+└── docs/                    Architecture, build, sync, signing, security, protocol, CI docs
+```
+
+Tooling outside this folder:
+
+- `.github/workflows/ci.yml` — CI (frontend, Python engine + scripts, Rust).
+- `.github/workflows/release.yml` — signed Windows release pipeline.
+- `.github/scripts/` — data pack builder, `latest.json`, SBOM, checksums, config patcher.
+
+---
+
+## Quick start (development)
+
+Prerequisites: Windows 10/11 x64, Node.js 24+, Python 3.12+, Rust 1.94+
+(`stable`) with the MSVC toolchain, and WebView2.
+
+```powershell
+cd GUIWorkStation
+
+# 1. Frontend dependencies
+npm ci
+
+# 2. Python engine dependencies (optional isolation shown with the repo venv)
+..\.venv\Scripts\python.exe -m pip install -r engine\requirements.txt
+
+# 3. Run the browser preview (static clean seed snapshot)
+npm run dev
+
+# 4. Run tests
+npm run typecheck
+npm run test
+..\.venv\Scripts\python.exe -m unittest discover -s engine\tests -v
+..\.venv\Scripts\python.exe -m unittest discover -s scripts\tests -v
+
+# 5. Build the frozen sidecar into src-tauri/resources/engine/forensic-engine.exe
+..\.venv\Scripts\python.exe -m pip install -r engine\requirements-build.txt
+..\.venv\Scripts\python.exe scripts\build_sidecar.py
+
+# 6. Run the desktop app (after patching the updater pubkey for signed testing)
+npx tauri dev   # or: npm run tauri dev
+```
+
+The browser preview (`npm run dev` without Tauri) serves the clean seed
+snapshot only. Actions that require the desktop runtime (workspace switching,
+local sync, engine jobs, labelling, staging, updates, data-pack verification)
+are disabled with honest messages instead of being simulated.
+
+The desktop build requires the Tauri updater public key to be configured. For
+local signed builds follow [docs/UPDATER_AND_SIGNING.md](docs/UPDATER_AND_SIGNING.md)
+and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
+
+---
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Frontend/backend/engine architecture, data flow, database schema, locks, performance and accessibility. |
+| [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md) | Toolchain, dev/build steps, sidecar freezing, runtime paths, environment variables, troubleshooting. |
+| [docs/SYNC_AND_DATA_PACKS.md](docs/SYNC_AND_DATA_PACKS.md) | Local sync pipeline, removed-engine purge, rollback, Sync Data Pack format and installation. |
+| [docs/UPDATER_AND_SIGNING.md](docs/UPDATER_AND_SIGNING.md) | Tauri updater signing, `latest.json`, secrets, release tag contract. |
+| [docs/ENGINE_PROTOCOL.md](docs/ENGINE_PROTOCOL.md) | stdio JSON-lines engine contract, capabilities, job kinds, thresholds, validation warnings. |
+| [docs/SECURITY_PROVENANCE_AUDIT.md](docs/SECURITY_PROVENANCE_AUDIT.md) | Threat model, evidence integrity, audit hash chain, human-in-the-loop, data-pack security. |
+| [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md) | Local diagnostics, known verification gaps, honest limitations. |
+| [docs/CI_RELEASE.md](docs/CI_RELEASE.md) | CI workflow, release workflow, required secrets, SBOM and checksum assets. |
+
+---
+
+## Version and branding
+
+- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.0beta`.
+- Package versions: `1.0.0-beta.1` in `package.json`, `src-tauri/Cargo.toml`
+  and `src-tauri/tauri.conf.json`.
+- Visual identity: dark detective / cyber / Mesopotamian theme — ziggurat,
+  eight-pointed star and cuneiform/circuit motifs in bronze/gold (`#CFA55E`
+  family) and cyan (`pulse`). Custom SVG/PNG/ICO assets live in
+  `public/logo.svg`, `src-tauri/icons/` and `src/components/brand/`.
+
+## Credits
+
+Created by **Abdullah Fadil Korjy** and **Mortada Abbas Fadil**.
+
+## Verification status
+
+Locally verified in this repository (Windows, Python 3.15.2 `.venv`, Node
+26.13, npm 11.20):
+
+- Frontend: `npm run typecheck`, `npm run test` (5 files / 15 tests),
+  `npm run build`.
+- Engine: `python -m unittest discover -s GUIWorkStation/engine/tests`
+  (146 tests).
+- Release/data-pack helper scripts: `python -m unittest discover -s
+  GUIWorkStation/scripts/tests` plus `py_compile` and YAML parsing of the
+  workflows.
+- Tauri updater/data-pack signing format validation with a temporary local
+  key generated by `npx tauri signer generate` / `sign` (key not stored).
+
+Not verifiable on the local machine (executed by CI / required on a release
+machine — see [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
+
+- Full Rust compile / `cargo test` / `tauri build` (no local Rust toolchain
+  or MSVC linker).
+- PyInstaller sidecar freeze (PyInstaller not installed locally).
+- Live memory-dump scoring with Volatility 3 (`vol` not installed locally).
+- End-to-end signed installer/update verification and real signed data-pack
+  installation (require the production signing keys, certificate and a
+  GitHub Release).

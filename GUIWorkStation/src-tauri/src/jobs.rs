@@ -1,0 +1,821 @@
+//! Python engine sidecar supervision.
+//!
+//! The Rust host owns process lifetime, event forwarding, cancellation, log
+//! files, job persistence and capability probing. The sidecar only performs
+//! ML/parser work and never writes to the integrated database.
+use std::collections::HashMap;
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use rusqlite::{params, OptionalExtension};
+use serde_json::{json, Map, Value};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::db;
+use crate::state::{AppState, RunningJob};
+use crate::util::{find_in_path, git_commit, hidden_command, now_iso};
+
+const ALLOWED_KINDS: [&str; 4] = ["train", "test_single", "test_batch", "machine_scan"];
+
+pub enum EngineRuntime {
+    Binary(PathBuf),
+    Python { program: PathBuf, script: PathBuf },
+}
+
+impl EngineRuntime {
+    pub fn command(&self) -> Command {
+        match self {
+            EngineRuntime::Binary(path) => hidden_command(path),
+            EngineRuntime::Python { program, script } => {
+                let mut command = hidden_command(program);
+                command
+                    .arg("-u")
+                    .arg(script)
+                    .env("PYTHONIOENCODING", "utf-8")
+                    .env("PYTHONUTF8", "1")
+                    .env("PYTHONUNBUFFERED", "1");
+                command
+            }
+        }
+    }
+}
+
+fn python_interpreter(project_root: &Path, data_dir: &Path) -> Option<PathBuf> {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest.parent().and_then(|path| path.parent());
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(raw) = std::env::var_os("FORENSIC_PYTHON") {
+        if !raw.is_empty() {
+            candidates.push(PathBuf::from(raw));
+        }
+    }
+    candidates.push(project_root.join(".venv").join("Scripts").join("python.exe"));
+    candidates.push(project_root.join(".venv").join("bin").join("python3"));
+    if let Some(root) = repo_root {
+        candidates.push(root.join(".venv").join("Scripts").join("python.exe"));
+        candidates.push(root.join(".venv").join("bin").join("python3"));
+    }
+    candidates.push(data_dir.join(".venv").join("Scripts").join("python.exe"));
+    if let Some(found) = find_in_path("python") {
+        candidates.push(found);
+    }
+    if let Some(found) = find_in_path("python3") {
+        candidates.push(found);
+    }
+    candidates.into_iter().find(|path| path.is_file())
+}
+
+/// Locate a frozen PyInstaller sidecar first, then fall back to a development
+/// Python interpreter running `engine/__main__.py`.
+pub fn resolve_engine_runtime(
+    resource_dir: Option<&Path>,
+    project_root: &Path,
+    data_dir: &Path,
+) -> Result<EngineRuntime, String> {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut directories: Vec<PathBuf> = Vec::new();
+
+    if let Some(raw) = std::env::var_os("FORENSIC_ENGINE_BIN") {
+        let candidate = PathBuf::from(raw);
+        if candidate.is_file() {
+            return Ok(EngineRuntime::Binary(candidate));
+        }
+    }
+    if let Some(resource) = resource_dir {
+        directories.push(resource.to_path_buf());
+        directories.push(resource.join("engine"));
+        directories.push(resource.join("resources").join("engine"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            directories.push(parent.to_path_buf());
+            directories.push(parent.join("engine"));
+            directories.push(parent.join("resources").join("engine"));
+        }
+    }
+    directories.push(manifest.join("resources").join("engine"));
+    directories.push(manifest.join("resources"));
+    directories.push(manifest.join("..").join("engine"));
+    directories.push(project_root.join("engine"));
+    directories.push(project_root.join("GUIWorkStation").join("engine"));
+    directories.push(data_dir.join("engine"));
+
+    for directory in &directories {
+        for name in ["forensic-engine.exe", "forensic-engine", "engine-sidecar.exe"] {
+            let candidate = directory.join(name);
+            if candidate.is_file() {
+                return Ok(EngineRuntime::Binary(candidate));
+            }
+        }
+    }
+    for directory in &directories {
+        if !directory.join("__main__.py").is_file() {
+            continue;
+        }
+        if let Some(program) = python_interpreter(project_root, data_dir) {
+            return Ok(EngineRuntime::Python {
+                program,
+                script: directory.join("__main__.py"),
+            });
+        }
+    }
+    Err(
+        "Python engine runtime was not found. Build the PyInstaller sidecar into \
+         src-tauri/resources/engine/forensic-engine.exe, or install the project virtual \
+         environment (.venv) with Python 3.12+ so the development sidecar can run."
+            .to_string(),
+    )
+}
+
+fn title_for_kind(kind: &str) -> String {
+    match kind {
+        "train" => "Training candidate",
+        "test_single" => "Test single capture",
+        "test_batch" => "Test batch",
+        "machine_scan" => "Machine Test — read-only live capture",
+        other => other,
+    }
+    .to_string()
+}
+
+fn persist_job_start(
+    db_path: &Path,
+    job_id: &str,
+    kind: &str,
+    title: &str,
+    payload: &Value,
+    log_path: &Path,
+) -> Result<(), String> {
+    let conn = db::open_db(db_path)?;
+    db::ensure_ws_schema(&conn)?;
+    let params_json = serde_json::to_string(payload)
+        .map_err(|e| format!("Could not encode job parameters: {e}"))?;
+    let started = now_iso();
+    conn.execute(
+        "INSERT INTO ws_jobs(job_id, kind, title, status, created_at, started_at, params_json, log_path) \
+         VALUES (?1, ?2, ?3, 'running', ?4, ?4, ?5, ?6)",
+        params![
+            job_id,
+            kind,
+            title,
+            started,
+            params_json,
+            log_path.to_string_lossy().to_string()
+        ],
+    )
+    .map_err(|e| format!("Could not record the job in the workstation database: {e}"))?;
+    Ok(())
+}
+
+fn persist_job_result(db_path: &Path, job_id: &str, data: &Value) {
+    if let Ok(conn) = db::open_db(db_path) {
+        if let Ok(encoded) = serde_json::to_string(data) {
+            let _ = conn.execute(
+                "UPDATE ws_jobs SET result_json = ?1 WHERE job_id = ?2",
+                params![encoded, job_id],
+            );
+        }
+    }
+}
+
+fn finish_job(db_path: &Path, job_id: &str, status: &str) {
+    if let Ok(conn) = db::open_db(db_path) {
+        let _ = db::ensure_ws_schema(&conn);
+        let _ = conn.execute(
+            "UPDATE ws_jobs SET status = ?1, finished_at = ?2 WHERE job_id = ?3",
+            params![status, now_iso(), job_id],
+        );
+    }
+}
+
+fn audit_job(db_path: &Path, kind: &str, subject: &str, detail: &Value) {
+    if let Ok(conn) = db::open_db(db_path) {
+        let _ = db::ensure_ws_schema(&conn);
+        let _ = db::audit_append(&conn, kind, Some(subject), detail);
+    }
+}
+
+fn append_log(log_file: &Arc<Mutex<Option<File>>>, line: &str) {
+    if let Ok(mut guard) = log_file.lock() {
+        if let Some(file) = guard.as_mut() {
+            let _ = writeln!(file, "{line}");
+            let _ = file.flush();
+        }
+    }
+}
+
+fn emit_error(app: &AppHandle, log_file: &Arc<Mutex<Option<File>>>, job_id: &str, message: &str) {
+    let event = json!({
+        "type": "error",
+        "job_id": job_id,
+        "message": message,
+    });
+    append_log(log_file, &event.to_string());
+    let _ = app.emit("job:event", &event);
+}
+
+fn describe_exit(status: Option<&std::process::ExitStatus>) -> String {
+    match status {
+        Some(status) => match status.code() {
+            Some(code) => format!("exit code {code}"),
+            None => "terminated before reporting an exit code".to_string(),
+        },
+        None => "unknown exit status".to_string(),
+    }
+}
+
+fn stderr_suffix(lines: &[String]) -> String {
+    if lines.is_empty() {
+        return String::new();
+    }
+    let tail: Vec<String> = lines
+        .iter()
+        .rev()
+        .take(8)
+        .rev()
+        .cloned()
+        .collect();
+    let joined = tail.join(" | ");
+    let clipped: String = joined.chars().take(2000).collect();
+    format!(" Engine stderr: {clipped}")
+}
+
+fn monitor_job(
+    app: AppHandle,
+    job_id: String,
+    kind: String,
+    db_path: PathBuf,
+    log_path: PathBuf,
+    child: Arc<Mutex<Child>>,
+    cancelled: Arc<AtomicBool>,
+    jobs: Arc<Mutex<HashMap<String, RunningJob>>>,
+    stdout: ChildStdout,
+    stderr: ChildStderr,
+) {
+    let log_file: Arc<Mutex<Option<File>>> = Arc::new(Mutex::new(
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)
+            .ok(),
+    ));
+    let stderr_log = log_file.clone();
+    let stderr_handle = std::thread::spawn(move || {
+        let reader = BufReader::new(stderr);
+        let mut lines: Vec<String> = Vec::new();
+        for line in reader.lines() {
+            match line {
+                Ok(text) => {
+                    if lines.len() < 200 {
+                        lines.push(text.clone());
+                    }
+                    append_log(&stderr_log, &format!("[stderr] {text}"));
+                }
+                Err(_) => break,
+            }
+        }
+        lines
+    });
+
+    let mut pending_done: Option<bool> = None;
+    let mut saw_done = false;
+    let mut saw_error = false;
+    let mut result_json: Option<String> = None;
+
+    let reader = BufReader::new(stdout);
+    for line in reader.lines() {
+        let line = match line {
+            Ok(value) => value,
+            Err(error) => {
+                emit_error(
+                    &app,
+                    &log_file,
+                    &job_id,
+                    &format!("Could not read the Python engine output stream: {error}"),
+                );
+                break;
+            }
+        };
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        append_log(&log_file, trimmed);
+
+        let mut event = match serde_json::from_str::<Value>(trimmed) {
+            Ok(value) if value.is_object() => value,
+            _ => json!({
+                "type": "log",
+                "job_id": job_id,
+                "level": "warn",
+                "message": format!("[engine] {trimmed}"),
+            }),
+        };
+        if let Some(object) = event.as_object_mut() {
+            if !object.contains_key("job_id") {
+                object.insert("job_id".to_string(), Value::String(job_id.clone()));
+            }
+        }
+        let event_type = event
+            .get("type")
+            .and_then(|value| value.as_str())
+            .unwrap_or("log")
+            .to_string();
+        match event_type.as_str() {
+            "done" => {
+                pending_done = Some(
+                    event
+                        .get("ok")
+                        .and_then(|value| value.as_bool())
+                        .unwrap_or(false),
+                );
+                saw_done = true;
+                // The completion event is forwarded only after the process has
+                // actually exited successfully, so a crash cannot look like a
+                // successful job.
+            }
+            "result" => {
+                if let Some(data) = event.get("data") {
+                    result_json = serde_json::to_string(data).ok();
+                    persist_job_result(&db_path, &job_id, data);
+                }
+                let _ = app.emit("job:event", &event);
+            }
+            "error" => {
+                saw_error = true;
+                let _ = app.emit("job:event", &event);
+            }
+            _ => {
+                let _ = app.emit("job:event", &event);
+            }
+        }
+    }
+
+    let exit_status = loop {
+        let mut finished = None;
+        match child.lock() {
+            Ok(mut guard) => match guard.try_wait() {
+                Ok(Some(status)) => finished = Some(status),
+                Ok(None) => {}
+                Err(_) => break None,
+            },
+            Err(_) => break None,
+        }
+        if let Some(status) = finished {
+            break Some(status);
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    let stderr_lines = stderr_handle.join().unwrap_or_default();
+
+    if cancelled.load(Ordering::SeqCst) {
+        if let Ok(mut guard) = child.lock() {
+            let _ = guard.kill();
+        }
+        let _ = finish_job(&db_path, &job_id, "cancelled");
+        append_log(&log_file, "[workstation] job cancelled by the analyst");
+        audit_job(
+            &db_path,
+            "job_cancelled",
+            &job_id,
+            &json!({
+                "kind": kind,
+                "reason": "Analyst cancelled the job from the workstation.",
+                "engine_stderr_lines": stderr_lines.len(),
+            }),
+        );
+        if let Ok(mut map) = jobs.lock() {
+            map.remove(&job_id);
+        }
+        return;
+    }
+
+    let exit_ok = exit_status
+        .as_ref()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    let mut ok = pending_done.unwrap_or(false);
+    if !saw_done {
+        emit_error(
+            &app,
+            &log_file,
+            &job_id,
+            &format!(
+                "The Python engine exited without a completion event ({}).{}",
+                describe_exit(exit_status.as_ref()),
+                stderr_suffix(&stderr_lines)
+            ),
+        );
+        ok = false;
+    } else if ok && !exit_ok {
+        emit_error(
+            &app,
+            &log_file,
+            &job_id,
+            &format!(
+                "The Python engine reported success but exited with {}; the job is treated as failed.{}",
+                describe_exit(exit_status.as_ref()),
+                stderr_suffix(&stderr_lines)
+            ),
+        );
+        ok = false;
+    } else if !ok && !saw_error {
+        emit_error(
+            &app,
+            &log_file,
+            &job_id,
+            &format!(
+                "The Python engine reported that the job failed ({}).{}",
+                describe_exit(exit_status.as_ref()),
+                stderr_suffix(&stderr_lines)
+            ),
+        );
+    }
+    if ok && result_json.is_none() {
+        emit_error(
+            &app,
+            &log_file,
+            &job_id,
+            "The Python engine completed without a result payload; the job is treated as failed.",
+        );
+        ok = false;
+    }
+
+    let done_event = json!({
+        "type": "done",
+        "job_id": job_id,
+        "ok": ok,
+    });
+    append_log(&log_file, &done_event.to_string());
+    let _ = app.emit("job:event", &done_event);
+    let status = if ok { "succeeded" } else { "failed" };
+    let _ = finish_job(&db_path, &job_id, status);
+    audit_job(
+        &db_path,
+        "job_completed",
+        &job_id,
+        &json!({
+            "kind": kind,
+            "ok": ok,
+            "exit_code": exit_status.as_ref().and_then(|status| status.code()),
+            "result_recorded": result_json.is_some(),
+            "engine_stderr_lines": stderr_lines.len(),
+        }),
+    );
+    if let Ok(mut map) = jobs.lock() {
+        map.remove(&job_id);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tauri commands
+// ---------------------------------------------------------------------------
+#[tauri::command]
+pub fn start_job(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    kind: String,
+    payload: Value,
+) -> Result<Value, String> {
+    // Reserve the job start under the sync lock (try_lock so a running sync
+    // fails fast) and hold it through process spawn, persistence and job-map
+    // insertion. A sync can therefore never start between this check and the
+    // job becoming visible to the sync code.
+    let _sync_guard = match state.sync_lock.try_lock() {
+        Ok(guard) => guard,
+        Err(std::sync::TryLockError::WouldBlock) => {
+            return Err(
+                "A local sync is running. Wait for it to finish before starting an engine job."
+                    .to_string(),
+            );
+        }
+        Err(std::sync::TryLockError::Poisoned(_)) => {
+            return Err("The sync state lock was poisoned; restart the application.".to_string());
+        }
+    };
+    let kind = kind.trim().to_ascii_lowercase();
+    if !ALLOWED_KINDS.contains(&kind.as_str()) {
+        return Err(format!(
+            "Unsupported job kind '{kind}'. Expected one of: {}.",
+            ALLOWED_KINDS.join(", ")
+        ));
+    }
+    if state.sync_status().state == "syncing" {
+        return Err("A local sync is running. Wait for it to finish before starting an engine job.".to_string());
+    }
+    let payload = if payload.is_null() {
+        json!({})
+    } else if payload.is_object() {
+        payload
+    } else {
+        return Err("Job payload must be a JSON object.".to_string());
+    };
+    let project_root = state.project_root();
+    let data_dir = state.data_dir.clone();
+    let runtime = resolve_engine_runtime(
+        state.resource_dir.as_deref(),
+        &project_root,
+        &data_dir,
+    )?;
+    let job_id = format!("job-{}", uuid::Uuid::new_v4().simple());
+    let code_commit = git_commit(&project_root).unwrap_or_default();
+    let request = json!({
+        "job_id": job_id,
+        "kind": kind,
+        "payload": payload,
+        "workspace": project_root.to_string_lossy(),
+        "project_root": project_root.to_string_lossy(),
+        "db_path": state.db_path.to_string_lossy(),
+        "code_commit": if code_commit.is_empty() { Value::Null } else { Value::String(code_commit) },
+    });
+    let request_line = serde_json::to_string(&request)
+        .map_err(|e| format!("Could not encode the engine request: {e}"))?;
+
+    let log_path = data_dir
+        .join("logs")
+        .join("jobs")
+        .join(format!("{job_id}.log"));
+    if let Some(parent) = log_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create the job log directory: {e}"))?;
+    }
+
+    let mut command = runtime.command();
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if project_root.is_dir() {
+        command.current_dir(&project_root);
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("Could not start the Python engine sidecar: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let write_result = stdin
+            .write_all(format!("{request_line}\n").as_bytes())
+            .and_then(|_| stdin.flush());
+        if let Err(error) = write_result {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("Could not send the request to the Python engine: {error}"));
+        }
+    } else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("The Python engine did not expose a stdin pipe.".to_string());
+    }
+    let Some(stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("The Python engine did not expose a stdout pipe.".to_string());
+    };
+    let Some(stderr) = child.stderr.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("The Python engine did not expose a stderr pipe.".to_string());
+    };
+
+    let title = title_for_kind(&kind);
+    if let Err(error) = persist_job_start(
+        &state.db_path,
+        &job_id,
+        &kind,
+        &title,
+        &request["payload"],
+        &log_path,
+    ) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(error);
+    }
+
+    let child = Arc::new(Mutex::new(child));
+    let cancelled = Arc::new(AtomicBool::new(false));
+    {
+        let mut map = state
+            .jobs
+            .lock()
+            .map_err(|_| "The job registry lock was poisoned; restart the application.".to_string())?;
+        map.insert(
+            job_id.clone(),
+            RunningJob {
+                child: child.clone(),
+                cancelled: cancelled.clone(),
+            },
+        );
+    }
+
+    let jobs = state.jobs.clone();
+    let db_path = state.db_path.clone();
+    let thread_job_id = job_id.clone();
+    let thread_kind = kind.clone();
+    std::thread::spawn(move || {
+        monitor_job(
+            app,
+            thread_job_id,
+            thread_kind,
+            db_path,
+            log_path,
+            child,
+            cancelled,
+            jobs,
+            stdout,
+            stderr,
+        );
+    });
+
+    Ok(json!({ "job_id": job_id }))
+}
+
+#[tauri::command]
+pub fn cancel_job(state: State<'_, AppState>, job_id: String) -> Result<(), String> {
+    let map = state
+        .jobs
+        .lock()
+        .map_err(|_| "The job registry lock was poisoned; restart the application.".to_string())?;
+    if let Some(job) = map.get(&job_id) {
+        job.cancelled.store(true, Ordering::SeqCst);
+        if let Ok(mut child) = job.child.lock() {
+            let _ = child.kill();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_job(state: State<'_, AppState>, job_id: String) -> Result<Option<Value>, String> {
+    let conn = db::open_readonly(&state.db_path)?;
+    let row = conn
+        .query_row(
+            "SELECT job_id, kind, title, status, created_at, started_at, finished_at, \
+             params_json, result_json, log_path FROM ws_jobs WHERE job_id = ?1",
+            params![job_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                    row.get::<_, Option<String>>(6)?,
+                    row.get::<_, Option<String>>(7)?,
+                    row.get::<_, Option<String>>(8)?,
+                    row.get::<_, Option<String>>(9)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|e| format!("Could not read job {job_id}: {e}"))?;
+    let Some((
+        job_id,
+        kind,
+        title,
+        status,
+        created_at,
+        started_at,
+        finished_at,
+        params_json,
+        result_json,
+        log_path,
+    )) = row
+    else {
+        return Ok(None);
+    };
+    Ok(Some(json!({
+        "job_id": job_id,
+        "kind": kind,
+        "title": title,
+        "status": status,
+        "created_at": created_at,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "params": db::json_col(params_json.as_deref(), json!({})),
+        "result": db::json_col(result_json.as_deref(), Value::Null),
+        "log_path": log_path,
+    })))
+}
+
+pub fn terminate_all(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(map) = state.jobs.lock() {
+            for job in map.values() {
+                job.cancelled.store(true, Ordering::SeqCst);
+                if let Ok(mut child) = job.child.lock() {
+                    let _ = child.kill();
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Capability probe
+// ---------------------------------------------------------------------------
+fn fallback_capabilities(reason: &str) -> Value {
+    let tools = json!({
+        "wevtutil": find_in_path("wevtutil").map(|path| path.to_string_lossy().to_string()),
+        "powershell": find_in_path("powershell")
+            .or_else(|| find_in_path("pwsh"))
+            .map(|path| path.to_string_lossy().to_string()),
+        "volatility": Value::Null,
+        "volatility_prefix": [],
+    });
+    json!({
+        "platform": format!("{} ({})", std::env::consts::OS, std::env::consts::ARCH),
+        "python_version": Value::Null,
+        "backend_available": false,
+        "xgboost_available": false,
+        "evtx_available": false,
+        "volatility_available": false,
+        "wevtutil_available": find_in_path("wevtutil").is_some(),
+        "powershell_available": find_in_path("powershell").is_some() || find_in_path("pwsh").is_some(),
+        "memory_requires_volatility": true,
+        "read_only": true,
+        "reasons": [reason],
+        "tools": tools,
+    })
+}
+
+fn run_capability_probe(runtime: &EngineRuntime, project_root: &Path) -> Result<Value, String> {
+    let mut command = runtime.command();
+    command
+        .arg("--capabilities")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if project_root.is_dir() {
+        command.current_dir(project_root);
+    }
+    let output = command
+        .output()
+        .map_err(|e| format!("Could not start the Python engine sidecar: {e}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut reported_error: Option<String> = None;
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
+        match value.get("type").and_then(|item| item.as_str()) {
+            Some("result") => {
+                if let Some(data) = value.get("data") {
+                    return Ok(data.clone());
+                }
+            }
+            Some("error") => {
+                reported_error = value
+                    .get("message")
+                    .and_then(|item| item.as_str())
+                    .map(|item| item.to_string());
+            }
+            _ => {}
+        }
+    }
+    let detail = reported_error.unwrap_or_else(|| {
+        let tail: Vec<&str> = stderr.lines().rev().take(6).collect();
+        let tail = tail.into_iter().rev().collect::<Vec<_>>().join(" | ");
+        if tail.is_empty() {
+            describe_exit(Some(&output.status))
+        } else {
+            format!("{}; stderr: {tail}", describe_exit(Some(&output.status)))
+        }
+    });
+    Err(format!("Capability probe returned no result: {detail}"))
+}
+
+pub fn probe_machine_capabilities(state: &AppState) -> Value {
+    let project_root = state.project_root();
+    match resolve_engine_runtime(
+        state.resource_dir.as_deref(),
+        &project_root,
+        &state.data_dir,
+    ) {
+        Ok(runtime) => match run_capability_probe(&runtime, &project_root) {
+            Ok(value) => value,
+            Err(reason) => fallback_capabilities(&reason),
+        },
+        Err(reason) => fallback_capabilities(&reason),
+    }
+}
+
+#[tauri::command]
+pub async fn machine_capabilities(app: AppHandle) -> Result<Value, String> {
+    let task_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = task_app.state::<AppState>();
+        Ok(probe_machine_capabilities(state.inner()))
+    })
+    .await
+    .map_err(|e| format!("The capability probe could not be joined: {e}"))?
+}

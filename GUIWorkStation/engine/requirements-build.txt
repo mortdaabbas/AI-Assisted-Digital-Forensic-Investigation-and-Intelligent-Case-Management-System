@@ -1,0 +1,4 @@
+# Build-time dependencies for freezing the Python engine sidecar.
+# Install with: python -m pip install -r engine/requirements-build.txt
+-r requirements.txt
+pyinstaller==6.22.3

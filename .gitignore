@@ -30,7 +30,7 @@ downloads/
 eggs/
 .eggs/
 parts/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
