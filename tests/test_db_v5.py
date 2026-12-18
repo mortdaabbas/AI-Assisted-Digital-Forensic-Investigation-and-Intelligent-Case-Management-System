@@ -6,12 +6,15 @@ Run with::
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
@@ -20,6 +23,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 from app.db import connect, init_db, store  # noqa: E402
 import db_backfill  # noqa: E402
 import db_index_outputs  # noqa: E402
+import db_sync  # noqa: E402
 
 LEGACY_SCHEMA = """
 CREATE TABLE cases (
@@ -266,6 +270,23 @@ class ModelRegistryTests(TempDbTestCase):
             row["provenance_note"],
             db_backfill.PROVENANCE_GAP_NOTE["memory"],
         )
+
+    def test_removed_engine_model_is_retired_and_unregistered(self) -> None:
+        conn = self.init()
+        model_id = store.record_model(
+            conn, "host", version="xgboost_host_model", path="host.json"
+        )
+
+        counts = db_backfill.refresh_model_registry(conn)
+        self.assertEqual(counts, {"models_active": 0, "models_retired": 1})
+
+        row = store.get_model(conn, model_id)
+        self.assertIsNotNone(row["retired_at"])
+        self.assertIn("Engine removed", row["provenance_note"])
+        self.assertEqual(store.list_model_registry(conn), [])
+
+        again = db_backfill.refresh_model_registry(conn)
+        self.assertEqual(again, {"models_active": 0, "models_retired": 0})
 
 
 class ScoringImportTests(TempDbTestCase):
@@ -861,6 +882,41 @@ class EvaluationProvenanceTests(TempDbTestCase):
         }
         self.assertIn("holdout_host_in_training", kinds)
 
+    def test_missing_dataset_file_is_marked_missing(self) -> None:
+        conn = self.init()
+        present_path = self.tmpdir / "results" / "present.csv.gz"
+        present_path.parent.mkdir(parents=True)
+        present_path.write_bytes(b"placeholder")
+        present_id = store.record_dataset(
+            conn,
+            "present_data",
+            path="results/present.csv.gz",
+            rows=12,
+            label_counts={"status": "present", "rows": 12},
+        )
+        missing_id = store.record_dataset(
+            conn,
+            "missing_data",
+            path="results/missing.csv.gz",
+            rows=15,
+            label_counts={"status": "present", "rows": 15, "0": 3, "1": 12},
+        )
+
+        counts = db_backfill.finalize_provenance(conn, root=self.tmpdir)
+
+        self.assertEqual(counts["datasets_missing"], 1)
+        present = conn.execute(
+            "SELECT label_counts_json FROM datasets WHERE id = ?", (present_id,)
+        ).fetchone()
+        missing = conn.execute(
+            "SELECT rows, label_counts_json FROM datasets WHERE id = ?", (missing_id,)
+        ).fetchone()
+        self.assertEqual(json.loads(present["label_counts_json"])["status"], "present")
+        self.assertEqual(missing["rows"], 15)
+        missing_counts = json.loads(missing["label_counts_json"])
+        self.assertEqual(missing_counts["status"], "missing")
+        self.assertEqual(missing_counts["1"], 12)
+
     def test_finalize_corrects_feature_metadata_and_versions(self) -> None:
         conn = self.init()
         case_id = store.upsert_case(conn, "Relabel")
@@ -909,6 +965,59 @@ class EvaluationProvenanceTests(TempDbTestCase):
             "SELECT feature_version FROM runs WHERE id = ?", (raw_run,)
         ).fetchone()
         self.assertEqual(run["feature_version"], "eventlog-raw-v1")
+
+
+class SyncSummaryTests(TempDbTestCase):
+    def _run_sync(self, skip_backfill: bool) -> str:
+        init_db(self.db_path)
+        results = {
+            "scanned": 0, "imported": 0, "unchanged": 0, "failed": 0,
+            "by_kind": {},
+        }
+        counts = {
+            "features": 2, "runs": 1, "alerts": 0, "models": 1,
+            "models_updated": 0, "scoring_runs": 0, "scoring_updated": 0,
+            "test_runs": 0, "test_updated": 0, "datasets_added": 1,
+            "datasets_updated": 0,
+        }
+        out = io.StringIO()
+        with (
+            mock.patch.object(
+                db_sync.db_backfill, "run_backfill", return_value=counts
+            ),
+            mock.patch.object(db_sync.db_backfill, "link_models_to_datasets"),
+            mock.patch.object(db_sync, "sync_results", return_value=results),
+            mock.patch.object(
+                db_sync.db_backfill, "ingest_scoring", return_value={}
+            ),
+            mock.patch.object(
+                db_sync.db_backfill, "ingest_test_samples", return_value={}
+            ),
+            mock.patch.object(
+                db_sync.db_backfill,
+                "finalize_provenance",
+                return_value={"features_normalized": 0},
+            ),
+            contextlib.redirect_stdout(out),
+        ):
+            db_sync.sync_once(
+                db_path=str(self.db_path),
+                skip_backfill=skip_backfill,
+                quiet=False,
+            )
+        return out.getvalue()
+
+    def test_sync_summary_omits_removed_artifacts_counter(self) -> None:
+        text = self._run_sync(False)
+
+        self.assertIn("features +2", text)
+        self.assertIn("datasets +1/0", text)
+        self.assertNotIn("artifacts", text)
+
+    def test_skip_backfill_summary_uses_defaults(self) -> None:
+        text = self._run_sync(True)
+
+        self.assertIn("features +0", text)
 
 
 if __name__ == "__main__":

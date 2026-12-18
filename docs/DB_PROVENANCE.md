@@ -94,7 +94,11 @@ its provenance fields stay `NULL`; nothing is guessed.
 | `activated_at` | when this artifact became active |
 
 Historical models stay in `models` with `retired_at` set; they are never deleted,
-so old runs keep resolving to the artifact that actually produced them.
+so old runs keep resolving to the artifact that actually produced them. If an
+engine is removed from the repository, its models are retired and dropped from
+`model_registry` while their rows and runs remain as history. Dataset rows whose
+local source file disappears are marked `status="missing"` without erasing their
+recorded row/label metadata.
 
 ## Columns added in schema v6
 

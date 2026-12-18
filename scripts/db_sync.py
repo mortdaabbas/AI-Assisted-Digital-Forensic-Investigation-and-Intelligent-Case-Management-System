@@ -696,18 +696,17 @@ def sync_once(
         if backfill_counts:
             print(
                 "Backfill        : "
-                f"features +{backfill_counts['features']}, "
-                f"artifacts +{backfill_counts['artifacts']}, "
-                f"runs +{backfill_counts['runs']}, "
-                f"alerts +{backfill_counts['alerts']}, "
-                f"models +{backfill_counts['models']}"
+                f"features +{backfill_counts.get('features', 0)}, "
+                f"runs +{backfill_counts.get('runs', 0)}, "
+                f"alerts +{backfill_counts.get('alerts', 0)}, "
+                f"models +{backfill_counts.get('models', 0)}"
                 f"~{backfill_counts.get('models_updated', 0)}, "
                 f"scoring +{backfill_counts.get('scoring_runs', 0)}"
                 f"~{backfill_counts.get('scoring_updated', 0)}, "
                 f"test +{backfill_counts.get('test_runs', 0)}"
                 f"~{backfill_counts.get('test_updated', 0)}, "
-                f"datasets +{backfill_counts['datasets_added']}/"
-                f"{backfill_counts['datasets_updated']}"
+                f"datasets +{backfill_counts.get('datasets_added', 0)}/"
+                f"{backfill_counts.get('datasets_updated', 0)}"
             )
         print(f"Results scanned : {results['scanned']}")
         print(f"Imported        : {results['imported']}")

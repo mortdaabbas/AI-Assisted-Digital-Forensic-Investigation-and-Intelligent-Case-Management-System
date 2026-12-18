@@ -74,6 +74,7 @@ MODEL_VALIDATION = {
         "No validation metrics recorded in the repository.",
     ),
 }
+SUPPORTED_ENGINES = frozenset(MODEL_VALIDATION)
 MODEL_HINT_RE = re.compile(r"(xgboost_[A-Za-z0-9_]+\.json)")
 CASE_ROOT = PROJECT_ROOT / "data" / "parsed_json"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
@@ -549,16 +550,29 @@ def refresh_model_registry(conn) -> dict[str, int]:
     historical; they remain queryable but are marked ``retired_at``.
     """
     rows = conn.execute(
-        "SELECT id, engine, path, version, manifest_path FROM models ORDER BY id"
+        "SELECT id, engine, path, version, manifest_path, retired_at "
+        "FROM models ORDER BY id"
     ).fetchall()
     groups: dict[tuple[str, str], list] = {}
+    retired = 0
     for row in rows:
         engine = row["engine"] or "unknown"
+        if engine not in SUPPORTED_ENGINES:
+            if row["retired_at"] is None:
+                conn.execute(
+                    "UPDATE models SET retired_at = datetime('now'), "
+                    "provenance_note = ? WHERE id = ?",
+                    (
+                        "Engine removed from the repository; historical model retained.",
+                        int(row["id"]),
+                    ),
+                )
+                retired += 1
+            continue
         role = model_role(row["path"] or row["version"])
         groups.setdefault((engine, role), []).append(row)
 
     active = 0
-    retired = 0
     valid: set[tuple[str, str]] = set()
     for (engine, role), members in groups.items():
         chosen = max(members, key=lambda item: int(item["id"]))
@@ -1319,11 +1333,52 @@ def sync_feature_versions(conn) -> None:
     conn.commit()
 
 
-def finalize_provenance(conn) -> dict[str, int]:
+def mark_missing_datasets(conn, root: Path = PROJECT_ROOT) -> int:
+    """Mark present datasets whose local file disappeared as missing.
+
+    Row and label metadata is retained for the audit trail; only the status
+    changes so the reader cannot present a deleted source file as available.
+    """
+    updated = 0
+    rows = conn.execute(
+        "SELECT id, path, label_counts_json FROM datasets"
+    ).fetchall()
+    for row in rows:
+        raw_path = str(row["path"] or "")
+        if not raw_path:
+            continue
+        try:
+            summary = json.loads(row["label_counts_json"] or "{}")
+        except (TypeError, ValueError):
+            summary = {}
+        if not isinstance(summary, dict):
+            summary = {}
+        if summary.get("status") not in ("present", "present_rows_unknown"):
+            continue
+        path = Path(raw_path)
+        target = path if path.is_absolute() else root / path
+        if target.is_file():
+            continue
+        summary["status"] = "missing"
+        conn.execute(
+            "UPDATE datasets SET label_counts_json = ? WHERE id = ?",
+            (json.dumps(summary, ensure_ascii=False, default=str), int(row["id"])),
+        )
+        updated += 1
+    if updated:
+        conn.commit()
+    return updated
+
+
+def finalize_provenance(conn, root: Path = PROJECT_ROOT) -> dict[str, int]:
     """Normalize feature metadata and relink feature versions after imports."""
     normalized = normalize_feature_metadata(conn)
     sync_feature_versions(conn)
-    return {"features_normalized": normalized}
+    missing_datasets = mark_missing_datasets(conn, root)
+    return {
+        "features_normalized": normalized,
+        "datasets_missing": missing_datasets,
+    }
 
 
 def _training_hosts(conn, root: Path = PROJECT_ROOT) -> set[str]:
@@ -1699,7 +1754,6 @@ def main() -> None:
     print(f"Database        : {db_path}")
     print(f"Features added  : {counts['features']}")
     print(f"Features fixed  : {counts['features_normalized']}")
-    print(f"Artifacts added : {counts['artifacts']}")
     print(f"Runs added      : {counts['runs']}")
     print(f"Alerts added    : {counts['alerts']}")
     if not args.skip_models:
