@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use base64::Engine;
 use minisign_verify::{PublicKey, Signature};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
 use crate::db;
 use crate::state::{AppState, SyncStatus};
@@ -104,7 +104,7 @@ fn read_zip_entry(
     name: &str,
     max_bytes: u64,
 ) -> Result<Vec<u8>, String> {
-    let mut entry = archive
+    let entry = archive
         .by_name(name)
         .map_err(|error| format!("The data pack is missing or cannot open required entry '{name}': {error}"))?;
     if entry.is_dir() {

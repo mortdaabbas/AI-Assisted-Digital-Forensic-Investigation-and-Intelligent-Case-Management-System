@@ -905,13 +905,14 @@ fn build_timeline(cases: &[Value], runs: &[Value]) -> Vec<Value> {
     for run in runs {
         let run_id = run.get("id").and_then(|value| value.as_i64()).unwrap_or(0);
         let case_id = run.get("case_id").and_then(|value| value.as_i64());
-        let case_name = case_id.and_then(|id| {
-            cases
-                .iter()
-                .find(|case| case.get("id").and_then(|value| value.as_i64()) == Some(id))
-                .and_then(|case| case.get("name").cloned())
-                .unwrap_or(Value::Null)
-        });
+        let case_name = case_id
+            .and_then(|id| {
+                cases
+                    .iter()
+                    .find(|case| case.get("id").and_then(|value| value.as_i64()) == Some(id))
+                    .and_then(|case| case.get("name").cloned())
+            })
+            .unwrap_or(Value::Null);
         timeline.push(json!({
             "id": format!("run:{run_id}"),
             "kind": "run",
