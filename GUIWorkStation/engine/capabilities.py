@@ -32,10 +32,17 @@ def _module_available(name: str) -> bool:
         return False
 
 
-def _volatility_binary() -> tuple[str | None, list[str]]:
-    override = os.environ.get("FORENSIC_VOLATILITY_BIN") or os.environ.get("VOLATILITY_BIN")
-    if override and os.path.isfile(override):
-        return override, []
+def _volatility_binary(override: str | None = None) -> tuple[str | None, list[str]]:
+    explicit = (override or "").strip().strip("\"'")
+    if not explicit:
+        explicit = (os.environ.get("FORENSIC_VOLATILITY_BIN") or os.environ.get("VOLATILITY_BIN") or "").strip()
+        explicit = explicit.strip("\"'")
+    if explicit:
+        candidate = os.path.abspath(os.path.expandvars(os.path.expanduser(explicit)))
+        if os.path.isfile(candidate):
+            if candidate.lower().endswith(".py"):
+                return sys.executable, [candidate]
+            return candidate, []
     for name in ("vol", "vol.py", "vol3", "volatility3"):
         found = _which(name)
         if found:
@@ -43,6 +50,49 @@ def _volatility_binary() -> tuple[str | None, list[str]]:
                 return sys.executable, [found]
             return found, []
     return None, []
+
+
+def _decode_probe_output(raw: bytes) -> str:
+    if not raw:
+        return ""
+    for encoding in ("utf-8-sig", "utf-8", "mbcs", "cp1252"):
+        try:
+            return raw.decode(encoding)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _volatility_version(vol_path: str, vol_prefix: list[str]) -> str:
+    """Confirm a resolved executable actually starts as Volatility 3."""
+    try:
+        completed = subprocess.run(
+            [vol_path, *vol_prefix, "--help"],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(str(error)) from error
+    output = "\n".join(
+        part
+        for part in (
+            _decode_probe_output(completed.stdout or b""),
+            _decode_probe_output(completed.stderr or b""),
+        )
+        if part
+    )
+    if completed.returncode != 0:
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
+        detail = lines[-1] if lines else f"exit code {completed.returncode}"
+        raise RuntimeError(detail[:300])
+    version = next(
+        (line.strip() for line in output.splitlines() if line.strip().lower().startswith("volatility 3")),
+        None,
+    )
+    if version is None:
+        raise RuntimeError("the executable did not respond like Volatility 3")
+    return version
 
 
 def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) -> dict[str, Any]:
@@ -77,7 +127,21 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
 
     vol_path, vol_prefix = _volatility_binary()
     volatility_available = bool(vol_path)
-    if not volatility_available:
+    volatility_version: str | None = None
+    if vol_path and run_probes:
+        try:
+            volatility_version = _volatility_version(vol_path, vol_prefix)
+        except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+            reasons.append(
+                f"Volatility 3 at {vol_path} could not be started: {error}. "
+                "Existing memory images are reported as an unavailable source."
+            )
+            vol_path = None
+            vol_prefix = []
+            volatility_available = False
+    if not volatility_available and not any(
+        reason.startswith("Volatility 3 at ") for reason in reasons
+    ):
         reasons.append(
             "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
         )
@@ -92,6 +156,7 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
         "xgboost_available": xgboost_available,
         "evtx_available": evtx_available,
         "volatility_available": volatility_available,
+        "volatility_version": volatility_version,
         "wevtutil_available": wevtutil_available,
         "powershell_available": powershell_available,
         "memory_requires_volatility": True,

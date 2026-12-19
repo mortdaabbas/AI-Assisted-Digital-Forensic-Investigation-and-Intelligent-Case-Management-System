@@ -350,11 +350,18 @@ export interface MachineCapabilities {
   xgboost_available: boolean;
   evtx_available: boolean;
   volatility_available: boolean;
+  volatility_version?: string | null;
   wevtutil_available: boolean;
   powershell_available: boolean;
   memory_requires_volatility: boolean;
   read_only: boolean;
   reasons?: string[];
+  tools?: {
+    wevtutil?: string | null;
+    powershell?: string | null;
+    volatility?: string | null;
+    volatility_prefix?: string[];
+  };
 }
 
 export interface TestCaptureResult {

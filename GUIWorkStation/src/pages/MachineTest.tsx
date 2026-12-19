@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBootstrap } from "@/lib/queries";
+import { useAppStore } from "@/store/app";
 import { useJobStore } from "@/store/jobs";
 import { JobConsole } from "@/components/jobs/JobConsole";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
@@ -49,11 +50,18 @@ const CHANNELS: Array<{ id: string; label: string; channel: string }> = [
 export function MachineTest() {
   const queryClient = useQueryClient();
   const { data: bootstrap } = useBootstrap();
+  const volatilityPath = useAppStore((state) => state.settings.volatilityPath);
+  const setSetting = useAppStore((state) => state.setSetting);
+  const [volatilityDraft, setVolatilityDraft] = useState(volatilityPath);
   const capabilities = useQuery({
-    queryKey: ["machine-capabilities"],
-    queryFn: () => api.machineCapabilities(),
+    queryKey: ["machine-capabilities", volatilityPath],
+    queryFn: () => api.machineCapabilities(volatilityPath),
     staleTime: 30_000,
   });
+
+  useEffect(() => {
+    setVolatilityDraft(volatilityPath);
+  }, [volatilityPath]);
 
   const [windowMinutes, setWindowMinutes] = useState(10);
   const [channels, setChannels] = useState<string[]>([
@@ -130,6 +138,28 @@ export function MachineTest() {
     if (selected) setMemoryDumpPath(selected);
   };
 
+  const applyVolatilityPath = () => {
+    const next = volatilityDraft.trim();
+    setSetting("volatilityPath", next);
+    if (next === volatilityPath) void capabilities.refetch();
+  };
+
+  const pickVolatility = async () => {
+    const selected = await api.chooseFile("Locate Volatility 3 executable (vol.exe or vol.py)", [
+      { name: "Volatility executable", extensions: ["exe", "py", "bat", "cmd"] },
+      { name: "All files", extensions: ["*"] },
+    ]);
+    if (selected) {
+      setVolatilityDraft(selected);
+      setSetting("volatilityPath", selected);
+    }
+  };
+
+  const clearVolatilityPath = () => {
+    setVolatilityDraft("");
+    setSetting("volatilityPath", "");
+  };
+
   const startScan = async () => {
     setSaveError(null);
     setSavedJobId(null);
@@ -138,6 +168,7 @@ export function MachineTest() {
       channels: CHANNELS.filter((item) => channels.includes(item.id)),
       scan_cmdline: scanCmdline,
       memory_dump_path: memoryDumpPath.trim() || null,
+      volatility_path: volatilityPath.trim() || null,
     });
   };
 
@@ -245,7 +276,7 @@ export function MachineTest() {
                   { label: "XGBoost runtime", ok: Boolean(caps?.xgboost_available), hint: "Model inference & training" },
                   { label: "EVTX export (wevtutil)", ok: Boolean(caps?.wevtutil_available), hint: "Raw channel export" },
                   { label: "PowerShell / CIM", ok: Boolean(caps?.powershell_available), hint: "Optional command-line scan" },
-                  { label: "Volatility (vol)", ok: Boolean(caps?.volatility_available), hint: "Memory image scoring" },
+                  { label: "Volatility (vol)", ok: Boolean(caps?.volatility_available), hint: caps?.volatility_version || "Memory image scoring" },
                 ].map((item) => (
                   <div key={item.label} className="flex items-center gap-3 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
                     {item.ok ? (
@@ -267,6 +298,68 @@ export function MachineTest() {
                   ))}
                 </ul>
               )}
+              <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-semibold text-mist-100">Volatility 3 executable</div>
+                    <p className="mt-1 text-[10.5px] leading-relaxed text-mist-500">
+                      Select your local <span className="font-mono">vol.exe</span> or <span className="font-mono">vol.py</span> if it
+                      is not on PATH. The path is stored only in this app&apos;s local settings and passed to the engine for
+                      capability probes and memory-image scoring.
+                    </p>
+                  </div>
+                  {caps?.volatility_available && <Pill tone="mint" dot>detected</Pill>}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input
+                    value={volatilityDraft}
+                    onChange={(event) => setVolatilityDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        applyVolatilityPath();
+                      }
+                    }}
+                    aria-label="Volatility 3 executable path"
+                    placeholder="C:\Tools\volatility3\vol.exe"
+                    className="input min-w-[220px] flex-1 font-mono !text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    className="btn shrink-0"
+                    onClick={() => void pickVolatility()}
+                    disabled={preview}
+                    title={preview ? "File picker is available in the desktop app" : "Locate vol.exe or vol.py"}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" /> Browse
+                  </button>
+                  <button
+                    type="button"
+                    className="btn shrink-0"
+                    onClick={applyVolatilityPath}
+                    disabled={preview || volatilityDraft.trim() === volatilityPath}
+                  >
+                    Use path
+                  </button>
+                  {(volatilityPath || volatilityDraft) && (
+                    <button type="button" className="btn btn-ghost shrink-0" onClick={clearVolatilityPath} disabled={preview}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {caps?.tools?.volatility && (
+                  <div className="mt-2 break-all font-mono text-[10px] text-mist-500">
+                    Using: {caps.tools.volatility}
+                    {caps.volatility_version ? ` Â· ${caps.volatility_version}` : ""}
+                  </div>
+                )}
+                {volatilityPath && !capabilities.isLoading && !capabilities.isError && !caps?.volatility_available && (
+                  <div className="mt-2 text-[10.5px] leading-relaxed text-amber-300">
+                    The configured path did not resolve to a working Volatility 3 executable. Check the path or choose
+                    vol.exe again; memory scoring will report it honestly until fixed.
+                  </div>
+                )}
+              </div>
             </>
           )}
         </Panel>
@@ -345,8 +438,8 @@ export function MachineTest() {
               </div>
               <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
                 {caps?.volatility_available
-                  ? "Volatility is available. The existing image will be parsed read-only into an evidence subfolder."
-                  : "Volatility (vol) is not available here. A memory image can still be recorded as a path, but it will be reported as an unavailable source rather than silently skipped or fabricated."}
+                  ? `Volatility is available${caps.volatility_version ? ` (${caps.volatility_version})` : ""}. The existing image will be parsed read-only into an evidence subfolder.`
+                  : "Volatility (vol) is not available yet. Locate vol.exe in the Volatility 3 field above (or add it to PATH), then refresh. A memory image can still be recorded as a path, but it will be reported as an unavailable source rather than silently skipped or fabricated."}
               </p>
             </div>
 

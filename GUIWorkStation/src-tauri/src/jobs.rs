@@ -734,6 +734,7 @@ fn fallback_capabilities(reason: &str) -> Value {
         "xgboost_available": false,
         "evtx_available": false,
         "volatility_available": false,
+        "volatility_version": Value::Null,
         "wevtutil_available": find_in_path("wevtutil").is_some(),
         "powershell_available": find_in_path("powershell").is_some() || find_in_path("pwsh").is_some(),
         "memory_requires_volatility": true,
@@ -743,13 +744,20 @@ fn fallback_capabilities(reason: &str) -> Value {
     })
 }
 
-fn run_capability_probe(runtime: &EngineRuntime, project_root: &Path) -> Result<Value, String> {
+fn run_capability_probe(
+    runtime: &EngineRuntime,
+    project_root: &Path,
+    volatility_path: Option<&str>,
+) -> Result<Value, String> {
     let mut command = runtime.command();
     command
         .arg("--capabilities")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(path) = volatility_path.map(str::trim).filter(|value| !value.is_empty()) {
+        command.env("FORENSIC_VOLATILITY_BIN", path);
+    }
     if project_root.is_dir() {
         command.current_dir(project_root);
     }
@@ -794,14 +802,14 @@ fn run_capability_probe(runtime: &EngineRuntime, project_root: &Path) -> Result<
     Err(format!("Capability probe returned no result: {detail}"))
 }
 
-pub fn probe_machine_capabilities(state: &AppState) -> Value {
+pub fn probe_machine_capabilities(state: &AppState, volatility_path: Option<&str>) -> Value {
     let project_root = state.project_root();
     match resolve_engine_runtime(
         state.resource_dir.as_deref(),
         &project_root,
         &state.data_dir,
     ) {
-        Ok(runtime) => match run_capability_probe(&runtime, &project_root) {
+        Ok(runtime) => match run_capability_probe(&runtime, &project_root, volatility_path) {
             Ok(value) => value,
             Err(reason) => fallback_capabilities(&reason),
         },
@@ -810,11 +818,17 @@ pub fn probe_machine_capabilities(state: &AppState) -> Value {
 }
 
 #[tauri::command]
-pub async fn machine_capabilities(app: AppHandle) -> Result<Value, String> {
+pub async fn machine_capabilities(
+    app: AppHandle,
+    volatility_path: Option<String>,
+) -> Result<Value, String> {
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
-        Ok(probe_machine_capabilities(state.inner()))
+        Ok(probe_machine_capabilities(
+            state.inner(),
+            volatility_path.as_deref(),
+        ))
     })
     .await
     .map_err(|e| format!("The capability probe could not be joined: {e}"))?

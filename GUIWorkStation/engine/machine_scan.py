@@ -834,6 +834,7 @@ def _acquire_memory(
     evidence_dir: Path,
     artifacts: list[dict[str, Any]],
     unavailable: list[dict[str, str]],
+    volatility_path: str | None = None,
 ) -> dict[str, Any]:
     def fail(reason: str, *, requested: bool = True) -> dict[str, Any]:
         if requested:
@@ -850,8 +851,14 @@ def _acquire_memory(
             f"Memory image not found: {raw}. The test trusts the path exactly; no dump is created automatically."
         )
 
-    vol_path, vol_prefix = _volatility_binary()
+    vol_path, vol_prefix = _volatility_binary(volatility_path)
     if not vol_path:
+        if volatility_path:
+            return fail(
+                f"Volatility 3 was not found at the configured path: {volatility_path}. The existing "
+                "memory image was not parsed and is reported as an unavailable source rather than "
+                "scored or treated as benign."
+            )
         return fail(
             "Volatility 3 (vol) is not installed on this host. The existing memory image was not parsed "
             "and is reported as an unavailable source rather than scored or treated as benign."
@@ -1004,6 +1011,8 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
     scan_cmdline = bool(payload.get("scan_cmdline"))
     memory_dump_path = payload.get("memory_dump_path")
     memory_dump_path = str(memory_dump_path).strip() if memory_dump_path else None
+    volatility_path = payload.get("volatility_path")
+    volatility_path = str(volatility_path).strip() if volatility_path else None
 
     if not entries and not scan_cmdline and not memory_dump_path:
         raise JobError(
@@ -1059,6 +1068,7 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
         evidence_dir=evidence_dir,
         artifacts=artifacts,
         unavailable=unavailable,
+        volatility_path=volatility_path,
     )
 
     ctx.emit.phase("combine", "Combining available engine assessments", 0.88)

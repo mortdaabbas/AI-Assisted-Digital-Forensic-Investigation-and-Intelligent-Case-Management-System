@@ -823,6 +823,14 @@ class NoSourcesAndUnavailableTests(MachineScanFixture):
         self.assertEqual([item["name"] for item in result["artifacts"]], ["scan_report.json"])
         # Relative path resolution is tracked when the dump exists but volatility is missing.
         self.assertEqual(result["channels"], [])
+        with mock.patch.object(machine_scan, "_volatility_binary", return_value=(None, [])) as resolver:
+            configured = self.run_scan({
+                "memory_dump_path": "dumps/memory.raw",
+                "volatility_path": r"C:\Custom\missing-vol.exe",
+            })[0]
+        resolver.assert_called_once_with(r"C:\Custom\missing-vol.exe")
+        self.assertIn("configured path", configured["memory"]["reason"])
+        self.assertIn(r"C:\Custom\missing-vol.exe", configured["memory"]["reason"])
 
     def test_window_minutes_clamping_and_channel_normalization(self):
         window_cases = [
@@ -1347,12 +1355,17 @@ class MemoryScanTests(MachineScanFixture):
                 raise AssertionError(f"unexpected plugin {plugin}")
             return SimpleNamespace(returncode=0, stdout=stdout, stderr=b"")
 
-        with mock.patch.object(machine_scan, "_volatility_binary", return_value=(vol_path, [])), mock.patch.object(
+        with mock.patch.object(machine_scan, "_volatility_binary", return_value=(vol_path, [])) as resolver, mock.patch.object(
             machine_scan.subprocess, "run", side_effect=fake_run
         ):
             result, emitter, _ctx = self.run_scan(
-                {"memory_dump_path": "dumps/memory.raw"}, job_id="machine-memory"
+                {
+                    "memory_dump_path": "dumps/memory.raw",
+                    "volatility_path": r"C:\Custom\vol.exe",
+                },
+                job_id="machine-memory",
             )
+        resolver.assert_called_once_with(r"C:\Custom\vol.exe")
 
         dump_resolved = dump.resolve()
         self.assertEqual(commands, [

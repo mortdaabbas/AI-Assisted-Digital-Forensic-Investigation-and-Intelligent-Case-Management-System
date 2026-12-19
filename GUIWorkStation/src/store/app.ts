@@ -6,7 +6,10 @@ export interface AppSettings {
   ambientMotion: boolean;
   denseTables: boolean;
   consoleFollow: boolean;
+  volatilityPath: string;
 }
+
+export type BooleanSettingKey = Exclude<keyof AppSettings, "volatilityPath">;
 
 const DEFAULTS: AppSettings = {
   reducedMotion: false,
@@ -14,6 +17,7 @@ const DEFAULTS: AppSettings = {
   ambientMotion: true,
   denseTables: false,
   consoleFollow: true,
+  volatilityPath: "",
 };
 
 const STORAGE_KEY = "forensic-workstation-settings";

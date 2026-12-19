@@ -9,7 +9,7 @@
 | Rust | stable, ≥ 1.94 | `Cargo.toml` declares `rust-version = "1.94"`. Windows MSVC linker required for `tauri build`. |
 | WebView2 | Evergreen | Provided by Windows 10/11; required by Tauri. |
 | PyInstaller | 6.22.3 | Only needed to freeze the engine sidecar. |
-| Volatility 3 | optional | Only needed to score existing memory images during Machine Test (`vol` on `PATH` or `FORENSIC_VOLATILITY_BIN`). |
+| Volatility 3 | optional | Only needed to score existing memory images during Machine Test (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`, or the executable path selected in Machine Test). |
 | Windows host tools | optional | `wevtutil` (event logs) and PowerShell/CIM (command lines) shipped with Windows. |
 
 No Python virtual environment is required for a packaged EXE (the frozen
@@ -147,7 +147,7 @@ accordingly.
 | `FORENSIC_WORKSPACE` | Rust `state.rs` | Initial workspace root used when no workspace has been stored in `ws_meta` yet (must be an existing directory; once the app stores a workspace, that stored value wins). Also detects a project via ancestor search for `data/cases.db` / `cases.db`. |
 | `FORENSIC_PYTHON` | Rust `jobs.rs` | Preferred Python interpreter path for the development sidecar fallback (used if the file exists). Otherwise `.venv` under the project/workspace/app-data dirs, then `python`/`python3` on `PATH`. |
 | `FORENSIC_ENGINE_BIN` | Rust `jobs.rs` | Explicit path to a frozen engine binary. Used first if the file exists (overrides bundled resource discovery). |
-| `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) | Python `capabilities.py` | Explicit path to a Volatility binary or `.py` entrypoint. Used if the file exists; otherwise searches `vol`, `vol.py`, `vol3`, `volatility3` on `PATH` and next to the Python interpreter. |
+| `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) | Python `capabilities.py` / `machine_scan.py` | Explicit path to a Volatility binary or `.py` entrypoint. Used if the file exists; otherwise searches `vol`, `vol.py`, `vol3`, `volatility3` on `PATH` and next to the Python interpreter. Machine Test can save a local executable path in preferences and pass it to the capability probe and scan as this setting. |
 | `SOURCE_DATE_EPOCH` | `.github/scripts/build_data_pack.py`, `.github/scripts/build_sbom.py` | Fixes generated timestamps (`created_at`, SBOM metadata timestamp) for deterministic/reproducible release outputs. CI sets it from the last commit time. |
 | `PYTHONHASHSEED`, `PYINSTALLER_CONFIG_DIR` | `scripts/build_sidecar.py` | Set to `0` / a temp config directory for hash-stable, isolated PyInstaller builds. |
 
@@ -183,7 +183,7 @@ engine status lines, counts and messages emitted by the engine.
 | --- | --- |
 | Engine job fails with "Python engine runtime was not found" | Build the frozen sidecar (`scripts/build_sidecar.py`) or install `engine/requirements.txt` into the project `.venv`. Optionally set `FORENSIC_ENGINE_BIN` or `FORENSIC_PYTHON`. |
 | Job fails with `xgboost is not installed` / `backend_available: false` | Install the pinned engine requirements for the interpreter the app uses (or rebuild the frozen sidecar). Machine Test will honestly report unavailable engines. |
-| Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected. Install it or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
+| Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected. Install it, choose its `vol.exe`/`vol.py` path in Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
 | Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights. The source is listed in `unavailable_sources`; run with appropriate privileges if required. Nothing is modified to gain access. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |

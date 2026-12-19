@@ -194,8 +194,12 @@ export const api = {
     return typeof selected === "string" ? selected : null;
   },
 
-  async machineCapabilities(): Promise<MachineCapabilities> {
-    if (isTauriRuntime()) return call<MachineCapabilities>("machine_capabilities");
+  async machineCapabilities(volatilityPath?: string): Promise<MachineCapabilities> {
+    if (isTauriRuntime()) {
+      return call<MachineCapabilities>("machine_capabilities", {
+        volatilityPath: volatilityPath?.trim() || null,
+      });
+    }
     return {
       preview: true,
       platform: "browser preview",
@@ -204,6 +208,7 @@ export const api = {
       xgboost_available: false,
       evtx_available: false,
       volatility_available: false,
+      volatility_version: null,
       wevtutil_available: false,
       powershell_available: false,
       memory_requires_volatility: true,

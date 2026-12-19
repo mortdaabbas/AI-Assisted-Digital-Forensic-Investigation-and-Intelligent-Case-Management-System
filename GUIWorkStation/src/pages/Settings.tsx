@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useBootstrap, useCheckUpdates, useSyncNow } from "@/lib/queries";
-import { useAppStore, type AppSettings } from "@/store/app";
+import { useAppStore, type BooleanSettingKey } from "@/store/app";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
 import { Pill, StatusDot } from "@/components/ui/Badge";
 import { formatDateTime, formatNumber, relativeTime, truncateMiddle } from "@/lib/format";
@@ -38,7 +38,7 @@ import { cn } from "@/lib/cn";
 import type { DataPackCheck, SyncStatus } from "@/types";
 
 const SETTING_META: Array<{
-  key: keyof AppSettings;
+  key: BooleanSettingKey;
   label: string;
   hint: string;
   icon: typeof Eye;
@@ -295,8 +295,9 @@ export function Settings() {
         ["ambientMotion", true],
         ["denseTables", false],
         ["consoleFollow", true],
-      ] as Array<[keyof AppSettings, boolean]>
+      ] as Array<[BooleanSettingKey, boolean]>
     ).forEach(([key, value]) => setSetting(key, value));
+    setSetting("volatilityPath", "");
   };
 
   return (

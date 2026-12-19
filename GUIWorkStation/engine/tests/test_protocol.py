@@ -27,7 +27,13 @@ from support import (
 )
 
 import capabilities
-from capabilities import _module_available, _volatility_binary, _which, probe_capabilities
+from capabilities import (
+    _module_available,
+    _volatility_binary,
+    _volatility_version,
+    _which,
+    probe_capabilities,
+)
 from context import Emitter, JobContext, JobError, compact_utc, sha256_file, utc_now
 
 ENGINE_MAIN = ENGINE_DIR / "__main__.py"
@@ -175,6 +181,14 @@ class CapabilityProbeTests(unittest.TestCase):
                 self.assertEqual(_volatility_binary(), (None, []))
 
     def test_volatility_binary_wraps_python_scripts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "vol.py"
+            script.write_text("print('volatility')\n", encoding="utf-8")
+            with (
+                mock.patch.dict(os.environ, {"FORENSIC_VOLATILITY_BIN": "", "VOLATILITY_BIN": ""}, clear=False),
+                mock.patch.object(capabilities, "_which", return_value=None),
+            ):
+                self.assertEqual(_volatility_binary(str(script)), (sys.executable, [str(script)]))
         with (
             mock.patch.dict(os.environ, {"FORENSIC_VOLATILITY_BIN": "", "VOLATILITY_BIN": ""}, clear=False),
             mock.patch.object(capabilities, "_which", return_value=r"C:\tools\vol.py"),
@@ -190,6 +204,35 @@ class CapabilityProbeTests(unittest.TestCase):
             mock.patch.object(capabilities, "_which", return_value=None),
         ):
             self.assertEqual(_volatility_binary(), (None, []))
+
+    def test_volatility_version_probe_checks_a_real_runnable_tool(self):
+        ok = mock.Mock(returncode=0, stdout=b"Volatility 3 Framework 2.28.2\nusage: vol.exe", stderr=b"")
+        with mock.patch.object(capabilities.subprocess, "run", return_value=ok) as run:
+            self.assertEqual(_volatility_version(r"C:\tools\vol.exe", []), "Volatility 3 Framework 2.28.2")
+        self.assertEqual(run.call_args.args[0], [r"C:\tools\vol.exe", "--help"])
+        failing = mock.Mock(returncode=2, stdout=b"", stderr=b"not volatility")
+        with mock.patch.object(capabilities.subprocess, "run", return_value=failing):
+            with self.assertRaises(RuntimeError):
+                _volatility_version(r"C:\tools\fake.exe", [])
+        not_vol = mock.Mock(returncode=0, stdout=b"python help", stderr=b"")
+        with mock.patch.object(capabilities.subprocess, "run", return_value=not_vol):
+            with self.assertRaises(RuntimeError):
+                _volatility_version(r"C:\tools\python.exe", [])
+
+    def test_probe_reports_unrunnable_volatility_instead_of_claiming_available(self):
+        module_map = {"xgboost": False, "pandas": True, "numpy": True, "sklearn": True, "evtx": True}
+        with (
+            mock.patch.object(capabilities, "_module_available", side_effect=lambda name: module_map.get(name, False)),
+            mock.patch.object(capabilities, "_volatility_binary", return_value=(r"C:\tools\vol.exe", [])),
+            mock.patch.object(capabilities, "_volatility_version", side_effect=RuntimeError("not a real vol")),
+        ):
+            result = probe_capabilities(run_probes=True)
+        self.assertFalse(result["volatility_available"])
+        self.assertIsNone(result["volatility_version"])
+        self.assertIsNone(result["tools"]["volatility"])
+        joined = " ".join(result["reasons"])
+        self.assertIn("could not be started", joined)
+        self.assertIn("not a real vol", joined)
 
     def test_which_and_module_availability_helpers(self):
         with mock.patch.object(capabilities.shutil, "which", return_value="/usr/bin/example"):
