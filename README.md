@@ -1,0 +1,201 @@
+# AI-Assisted Digital Forensic Investigation and Intelligent Case Management System
+
+**Local-first Windows digital forensics workstation and ML-assisted investigation pipeline.**
+
+Version `1.0.0-beta.1` (`1.0beta`) · Created by **Abdullah Fadil Korjy** and **Mortada Abbas Fadil**
+
+> Read-only evidence acquisition · Human-in-the-loop labelling and review · Offline-verified updates and Sync Data Packs · Nothing uploaded automatically
+
+---
+
+## Overview
+
+This repository contains the complete project in two complementary layers:
+
+- **`GUIWorkStation/`** — a standalone Windows x64 desktop application (Tauri v2 + Rust, React/TypeScript, and a frozen Python engine sidecar) for digital forensic triage, case management, dataset preparation, model testing and audit. It ships with its own clean SQLite database and never modifies or uploads host evidence.
+- **Core Python pipeline** — supervised XGBoost models, feature extractors, artifact parsers, a metadata-only SQLite case ledger (`data/cases.db`), and a read-only local browser UI for cases, artifacts, features, runs, alerts, models and datasets.
+
+The desktop workstation is independent of the raw data and backend UI at runtime. It connects only through explicit local sync or an optional, offline-verified signed Sync Data Pack imported by the analyst.
+
+---
+
+## Key capabilities
+
+### Digital forensic workflows
+
+- **Windows Event Log pipeline** — maps `.evtx` activity to MITRE ATT&CK-style families and signals, derives baseline-relative features, and trains/evaluates XGBoost models with host-grouped validation.
+- **Memory forensics pipeline** — consumes Volatility 3 plugin output (processes, DLLs, handles, malfind, callbacks, services, network, command lines) to build memory features and memory/command-line models.
+- **Command-line analysis** — XGBoost command-line classifier fused with memory findings in the end-to-end memory pipeline.
+- **Corroboration policy** — an aggregate score alone cannot label a case `MALICIOUS/CRITICAL`. Uncorroborated high scores are downgraded to `SUSPICIOUS/HIGH` until concrete artifacts support them (`backend/app/engines/policy.py`).
+- **Case database and reader** — `data/cases.db` stores metadata and provenance, never row-level training data or raw evidence; `python scripts/run_db_ui.py` serves the read-only local UI at `http://127.0.0.1:8765`.
+
+### GUIWorkStation desktop application
+
+- **Machine Test** — read-only live acquisition of Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is available. Unavailable sources are reported honestly and never counted as benign evidence.
+- **Scan History and Training Studio** — completed scans are saved unlabelled; analyst labels stage into new immutable, versioned datasets. Models produce candidate outputs only and never overwrite active models automatically.
+- **Test Bench** — single and batch testing with per-engine probabilities, verdicts, evidence, validation warnings and JSON/HTML reports.
+- **Model Vault and Evidence Locker** — read-only model registry with manifests, metrics, split strategy and on-disk hash verification; content-addressed evidence with SHA-256 digests.
+- **Audit & Health** — append-only, hash-chained `ws_audit_log`, SQLite integrity checks and full-chain verification.
+- **Signed updates and Sync Data Packs** — Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation.
+
+### Shared verdict thresholds
+
+| Score | Verdict |
+| --- | --- |
+| ≥ 80 | `MALICIOUS` |
+| ≥ 65 | `SUSPICIOUS/HIGH` |
+| ≥ 55 | `SUSPICIOUS/MEDIUM` |
+| < 55 | `BENIGN/LOW` |
+
+The thresholds **80 / 65 / 55** are fixed across training, scoring and the desktop app.
+
+---
+
+## Repository layout
+
+```text
+.
+├── GUIWorkStation/              Standalone Windows desktop application (Tauri v2)
+│   ├── src/                     React 19 + TypeScript frontend
+│   ├── engine/                  Python sidecar (XGBoost, parsers, tests)
+│   ├── scripts/                 Sidecar freeze, seed DB and icon builders, release-helper tests
+│   ├── src-tauri/               Rust backend, bundled seed.db, capabilities, icons, config
+│   ├── docs/                    Architecture, build/runtime, sync/data packs, signing, security, CI
+│   └── README.md                Desktop workstation documentation
+├── backend/
+│   ├── app/engines/             Event Log, Memory and Command-Line XGBoost engines + policy
+│   ├── app/parsers/             Event Log and memory artifact feature extractors
+│   ├── app/models/              Deployed model artifacts, feature stats and manifests
+│   ├── app/db/                  SQLite schema, store, ingestion helpers
+│   └── app/api/                 Read-only local HTTP server and browser UI
+├── scripts/                     Training, scoring, feature building, DB sync/backfill, UI runner
+├── tests/                       Python tests for policy, Event Log flags, DB schema and adapters
+├── data/
+│   ├── cases.db                 Tracked metadata ledger (WAL/SHM sidecars stay local)
+│   ├── parsed_json/             Parsed artifacts and feature JSON per case
+│   └── results/                 Training/scoring export inbox + manifest
+├── docs/                        Database provenance and export documentation
+├── .github/                     CI and signed Windows release workflows + release helper scripts
+├── PROJECT_CONTEXT.txt          Project continuation notes
+├── DATASET_RECOMMENDATIONS.txt  Dataset suggestions for extending training
+└── mitre_att_ck_host_event_log_reference.txt
+```
+
+---
+
+## Quick start
+
+### Prerequisites
+
+- Windows 10/11 x64
+- Python 3.12+
+- Node.js 24+ and npm (desktop UI)
+- Rust stable (MSRV 1.94) with the MSVC toolchain and WebView2 (desktop shell)
+- Optional: [Volatility 3](https://github.com/volatilityfoundation/volatility3) (`vol`) for live memory scoring
+
+Raw forensic images (`*.raw`, `*.E01`, disk images, etc.) are gitignored and never committed.
+
+### Core Python pipeline and case database
+
+```powershell
+python -m pip install -r backend\requirements.txt
+
+# Initialise/refresh the metadata ledger
+python scripts\db_init.py
+python scripts\db_backfill.py
+python scripts\db_sync.py --once
+
+# Launch the read-only local case database UI (http://127.0.0.1:8765)
+python scripts\run_db_ui.py
+
+# Score a parsed case with the Event Log or Memory pipeline
+python scripts\run_eventlog_pipeline.py --case Lab2
+python scripts\run_memory_pipeline.py --case Lab2
+
+# Search from the CLI
+python scripts\db_search.py stats
+python scripts\db_search.py runs --verdict MALICIOUS --min-risk 80
+
+# Root Python tests
+python -m unittest discover -s tests -v
+```
+
+Case inputs live under `data/parsed_json/<case>/`; memory features can be generated from Volatility 3 output with `scripts/run_volatility.py`. See [`data/results/README.md`](data/results/README.md) for expected exports and dataset provenance.
+
+### GUIWorkStation development
+
+```powershell
+cd GUIWorkStation
+npm ci
+
+# Browser preview with the clean seed snapshot only
+npm run dev
+
+# Python engine dependencies and tests
+python -m pip install -r engine\requirements.txt
+python -m unittest discover -s engine\tests -v
+python -m unittest discover -s scripts\tests -v
+
+# Build the frozen sidecar, then run the desktop shell
+python -m pip install -r engine\requirements-build.txt
+python scripts\build_sidecar.py
+npm run typecheck
+npm run test
+npm run tauri dev
+```
+
+The browser preview serves static seed data only; desktop-only actions (workspace switching, local sync, engine jobs, labelling, updates and data-pack import) are intentionally disabled there with honest messages. Full build, local signing, release packaging and environment-variable details are in [`GUIWorkStation/README.md`](GUIWorkStation/README.md) and [`GUIWorkStation/docs/`](GUIWorkStation/docs/).
+
+---
+
+## Verification status
+
+Verified locally on Windows and in GitHub Actions CI:
+
+- Frontend: TypeScript typecheck, 17 Vitest tests, production build.
+- Python: root project tests (35), GUIWorkStation engine tests (146), release/data-pack helper tests (12).
+- Rust: `cargo test --lib` (6 tests), release build and NSIS installer build.
+- Frozen Python sidecar: PyInstaller one-file build and `--capabilities` probe.
+- Installer: updater `.sig` verified offline against its matching public key (tampered copy rejected), silent install, installed-app launch and silent uninstall.
+- CI (`ci.yml`): frontend, Python engine/scripts and Rust backend jobs run on `windows-latest`.
+
+Still requiring release secrets or an environment with the optional tool:
+
+- Real GitHub Release publishing and updater flow (requires production signing secrets, Windows code-signing certificate and a public release).
+- Live memory-dump scoring with Volatility 3 (`vol` is not installed in the development environment; unavailable sources are reported honestly in the UI and pipeline output).
+
+See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md) for the full list of known verification gaps.
+
+---
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [`GUIWorkStation/README.md`](GUIWorkStation/README.md) | Desktop workstation features, repository layout, development and build quick start |
+| [`GUIWorkStation/docs/ARCHITECTURE.md`](GUIWorkStation/docs/ARCHITECTURE.md) | Frontend, Rust host and Python sidecar architecture; database schema; locking and accessibility |
+| [`GUIWorkStation/docs/BUILD_AND_RUNTIME.md`](GUIWorkStation/docs/BUILD_AND_RUNTIME.md) | Toolchain, build steps, sidecar freezing, runtime paths and environment variables |
+| [`GUIWorkStation/docs/SYNC_AND_DATA_PACKS.md`](GUIWorkStation/docs/SYNC_AND_DATA_PACKS.md) | Local sync pipeline, rollback and signed Sync Data Pack format |
+| [`GUIWorkStation/docs/UPDATER_AND_SIGNING.md`](GUIWorkStation/docs/UPDATER_AND_SIGNING.md) | Updater signing, `latest.json`, release secrets and asset naming |
+| [`GUIWorkStation/docs/SECURITY_PROVENANCE_AUDIT.md`](GUIWorkStation/docs/SECURITY_PROVENANCE_AUDIT.md) | Threat model, evidence integrity, audit hash chain and data-pack security |
+| [`GUIWorkStation/docs/ENGINE_PROTOCOL.md`](GUIWorkStation/docs/ENGINE_PROTOCOL.md) | Stdio JSON-lines engine contract, capabilities and job kinds |
+| [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md) | Local diagnostics and honest verification limitations |
+| [`GUIWorkStation/docs/CI_RELEASE.md`](GUIWorkStation/docs/CI_RELEASE.md) | CI/release workflows, required secrets, SBOM and checksum assets |
+| [`docs/DB_PROVENANCE.md`](docs/DB_PROVENANCE.md) | Training/scoring provenance, schema v4–v6 changes and evaluation honesty invariants |
+| [`data/results/README.md`](data/results/README.md) | Expected export files, dataset composition and validation notes |
+
+---
+
+## Integrity principles
+
+- **Read-only host inspection** — Machine Test never remediates, deletes, stops, disables or uploads anything on the host.
+- **Human-in-the-loop** — predictions are never treated as labels; model promotion is never automatic; scans start unlabelled.
+- **Honest unavailability** — missing tools, memory dumps or channels are recorded as unavailable instead of being silently treated as benign.
+- **Evidence integrity** — acquired evidence is written to a fresh scan directory with SHA-256 digests; audit actions are appended to a hash chain.
+- **Explicit sharing only** — no automatic uploads. Data moves between installs only through analyst-selected local sync or signed Sync Data Packs.
+
+---
+
+## Credits
+
+Created by **Abdullah Fadil Korjy** and **Mortada Abbas Fadil**.
