@@ -77,3 +77,33 @@ describe("api preview adapter", () => {
     expect(chain.entries).toBe(0);
   });
 });
+
+describe("api tauri error normalization", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__TAURI_INTERNALS__;
+  });
+
+  it("wraps plain-string command rejections in Error with the real message", async () => {
+    window.__TAURI_INTERNALS__ = {
+      invoke: vi.fn(async () => {
+        throw "database is locked";
+      }),
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    expect(api.isTauri()).toBe(true);
+    await expect(api.checkForUpdates()).rejects.toBeInstanceOf(Error);
+    await expect(api.checkForUpdates()).rejects.toThrow("database is locked");
+  });
+
+  it("keeps existing Error rejections intact", async () => {
+    const original = new Error("network unreachable");
+    window.__TAURI_INTERNALS__ = {
+      invoke: vi.fn(async () => {
+        throw original;
+      }),
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    await expect(api.syncNow()).rejects.toBe(original);
+  });
+});

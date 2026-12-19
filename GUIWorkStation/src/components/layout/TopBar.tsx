@@ -37,12 +37,15 @@ export function TopBar() {
   const syncing = syncNow.isPending || sync?.state === "syncing";
   const updateInfo = checkUpdates.data;
   const autoChecked = useRef(false);
+  const manualCheck = useRef(false);
 
   useEffect(() => {
     // Check GitHub Releases automatically in the desktop app; installation always
-    // requires explicit user confirmation in Settings.
+    // requires explicit user confirmation in Settings. Automatic checks stay silent
+    // on failure (offline, private repo, or no published release yet).
     if (!api.isTauri() || autoChecked.current) return;
     autoChecked.current = true;
+    manualCheck.current = false;
     checkUpdates.mutate();
   }, [checkUpdates]);
 
@@ -88,7 +91,10 @@ export function TopBar() {
 
         <button
           type="button"
-          onClick={() => checkUpdates.mutate()}
+          onClick={() => {
+            manualCheck.current = true;
+            checkUpdates.mutate();
+          }}
           disabled={checkUpdates.isPending}
           className="hidden h-9 items-center gap-2 rounded-xl border border-bronze-300/18 bg-bronze-400/[0.06] px-3 text-[11px] font-semibold text-bronze-200 transition hover:border-bronze-300/40 xl:flex"
           title="Check GitHub for a newer workstation release"
@@ -103,9 +109,10 @@ export function TopBar() {
         </div>
       </div>
 
-      {checkUpdates.isError && (
+      {checkUpdates.isError && manualCheck.current && (
         <div className="flex items-center gap-2 border-t border-coral-400/15 bg-coral-500/8 px-6 py-1.5 text-[11px] text-coral-300">
-          <CircleAlert className="h-3 w-3" /> {checkUpdates.error.message}
+          <CircleAlert className="h-3 w-3" />{" "}
+          {checkUpdates.error instanceof Error ? checkUpdates.error.message : String(checkUpdates.error)}
         </div>
       )}
       {checkUpdates.isSuccess && !checkUpdates.isPending && updateInfo && (

@@ -23,7 +23,9 @@ pub fn sha256_bytes(bytes: &[u8]) -> String {
 
 pub fn sha256_reader<R: Read>(reader: &mut R) -> Result<String, String> {
     let mut hasher = Sha256::new();
-    let mut buffer = [0u8; 1024 * 1024];
+    // Heap allocation on purpose: the Windows main thread only has a 1 MiB
+    // stack, and startup hashes the seed database on that thread.
+    let mut buffer = vec![0u8; 1024 * 1024];
     loop {
         let read = reader.read(&mut buffer).map_err(|e| e.to_string())?;
         if read == 0 {
@@ -215,5 +217,27 @@ pub fn git_commit(root: &Path) -> Option<String> {
         None
     } else {
         Some(text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn sha256_reader_works_on_a_small_thread_stack() {
+        // Windows main-thread startup hashes the seed database with only a
+        // 1 MiB stack; keep the hash buffer off the stack.
+        let data: Vec<u8> = (0..2_000_000u32).map(|value| (value % 251) as u8).collect();
+        let expected = sha256_bytes(&data);
+        let handle = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(move || {
+                let mut cursor = Cursor::new(data);
+                sha256_reader(&mut cursor).expect("hash succeeds")
+            })
+            .expect("spawn hashing thread");
+        assert_eq!(handle.join().expect("hashing thread completes"), expected);
     }
 }

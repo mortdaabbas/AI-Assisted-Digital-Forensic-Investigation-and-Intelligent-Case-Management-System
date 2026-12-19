@@ -31,9 +31,31 @@ async function loadPreview(): Promise<BootstrapData> {
   return previewPromise;
 }
 
+function errorMessage(value: unknown): string {
+  if (typeof value === "string" && value.trim()) return value;
+  if (value instanceof Error && value.message) return value.message;
+  if (value && typeof value === "object" && "message" in value) {
+    const message = (value as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized) return serialized;
+  } catch {
+    /* fall through to String(value) */
+  }
+  return String(value);
+}
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(command, args);
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    // Tauri commands reject with plain strings (`Err(String)`); normalize to
+    // Error so every screen can render the real message from error.message.
+    throw error instanceof Error ? error : new Error(errorMessage(error));
+  }
 }
 
 export const api = {
