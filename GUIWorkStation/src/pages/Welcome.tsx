@@ -51,7 +51,7 @@ function DynamicEmblem() {
   return (
     <div
       data-testid="welcome-dynamic-emblem"
-      className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28"
+      className="relative h-32 w-32 shrink-0 sm:h-44 sm:w-44"
       aria-hidden="true"
     >
       <div className="absolute inset-1 rounded-full bg-pulse-400/12 blur-2xl" />
