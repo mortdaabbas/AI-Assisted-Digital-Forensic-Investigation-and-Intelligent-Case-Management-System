@@ -46,6 +46,44 @@ const TONES: Record<string, string> = {
   bronze: "border-bronze-300/25 bg-bronze-400/[0.07] text-bronze-200",
 };
 
+/** Compact orbiting emblem that keeps the Welcome screen alive while pre-flight checks run. */
+function DynamicEmblem() {
+  return (
+    <div
+      data-testid="welcome-dynamic-emblem"
+      className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28"
+      aria-hidden="true"
+    >
+      <div className="absolute inset-1 rounded-full bg-pulse-400/12 blur-2xl" />
+      <motion.div
+        className="absolute inset-1 rounded-full border border-bronze-300/25"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 70, repeat: Infinity, ease: "linear" }}
+      >
+        <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bronze-300 shadow-[0_0_10px_rgba(226,194,131,0.9)]" />
+        <span className="absolute bottom-3 left-3 h-1 w-1 rounded-full bg-pulse-400" />
+      </motion.div>
+      <motion.div
+        className="absolute inset-4 rounded-full border border-dashed border-pulse-400/25"
+        animate={{ rotate: -360 }}
+        transition={{ duration: 48, repeat: Infinity, ease: "linear" }}
+      >
+        <span className="absolute right-2 top-1/3 h-1 w-1 rounded-full bg-pulse-300" />
+        <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-violet-300" />
+      </motion.div>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <motion.img
+          src="/logo.svg"
+          alt=""
+          className="relative h-[78%] w-[78%] drop-shadow-[0_14px_30px_rgba(0,0,0,0.72)]"
+          animate={{ y: [0, -5, 0] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function Welcome({ onEnter }: { onEnter: () => void }) {
   const { data } = useBootstrap();
   const check = useRequirementCheck();
@@ -141,11 +179,14 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-bronze-300/20 bg-bronze-400/[0.06] px-3 py-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-bronze-300" />
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-bronze-200">
-                Cyber-forensic investigation suite
-              </span>
+            <div className="mb-5 flex flex-wrap items-center gap-4">
+              <DynamicEmblem />
+              <div className="inline-flex items-center gap-2 rounded-full border border-bronze-300/20 bg-bronze-400/[0.06] px-3 py-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-bronze-300" />
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-bronze-200">
+                  Cyber-forensic investigation suite
+                </span>
+              </div>
             </div>
             <h1 className="display max-w-2xl text-3xl font-semibold leading-[1.12] text-mist-50 sm:text-4xl xl:text-[2.65rem]">
               AI-Assisted Digital Forensic Investigation{" "}

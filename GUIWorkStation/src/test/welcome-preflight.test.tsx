@@ -91,6 +91,7 @@ describe("Welcome pre-flight gate (desktop runtime)", () => {
     renderWelcome(onEnter, invoke);
 
     expect(await screen.findByText("Ready to enter", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByTestId("welcome-dynamic-emblem")).toBeInTheDocument();
     const button = screen.getByRole("button", { name: /Enter Workstation/i });
     expect(button).toBeEnabled();
     fireEvent.click(button);
