@@ -20,10 +20,10 @@ Data Pack import) selected by the analyst.
 
 | Screen | Purpose |
 | --- | --- |
-| **Welcome / Splash** | Branded entry point with runtime and workspace readiness. |
+| **Welcome / Splash** | Pre-flight entry gate. Before entering, the desktop EXE runs the live sidecar capability probe and requires a working Python engine, XGBoost/pandas/numpy/scikit-learn, python-evtx, read-only host guard and SQLite integrity/audit check. Required failures or a pending probe disable entry (and the Enter shortcut); optional host tools are reported honestly and a local Volatility 3 executable can be located here or in Settings. |
 | **Dashboard** | Case/finding overview with a 3D Evidence Constellation (with an automatic 2D fallback and a manual "disable 3D" preference). |
 | **Cases / Dossiers** | Browse case records, findings, linked evidence and per-case detail. |
-| **Machine Test** | Read-only live acquisition of this PC: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. |
+| **Machine Test** | Read-only live acquisition of this PC: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. |
 | **Scan History** | Every completed scan is saved **unlabelled**. Analysts assign ground-truth labels; labelled scans are staged into new immutable, versioned datasets. |
 | **Training Studio** | Native dataset picker + drag-and-drop, schema validation, SHA-256 hashing, grouped-split checks, streaming phase/log console, cancellation, and candidate-only outputs. Never overwrites active models. |
 | **Test Bench** | Single-capture and batch testing with per-engine probabilities, verdicts, flags, evidence, honest validation warnings, and JSON/HTML reports. |
@@ -71,7 +71,7 @@ Data Pack import) selected by the analyst.
 | Desktop shell | Tauri v2 (`@tauri-apps/cli` 2.13.x), Rust (MSRV 1.94) |
 | Integrated database | SQLite via bundled `rusqlite` |
 | Engine sidecar | Python 3.12+ (PyInstaller one-file `forensic-engine.exe`), XGBoost, pandas, scikit-learn, python-evtx |
-| Optional host tools | Windows `wevtutil`, PowerShell CIM, Volatility 3 (`vol`) |
+| Optional host tools | Windows `wevtutil`, PowerShell CIM, Volatility 3 (`vol.exe` or `vol.py`; path selectable in the Welcome pre-flight gate, Settings, or Machine Test) |
 
 ---
 
@@ -83,7 +83,7 @@ GUIWorkStation/
 ├── src/test/                Vitest unit tests
 ├── public/                  Static preview data and logo
 ├── engine/                  Python sidecar package + pinned requirements
-│   └── tests/               Python unittest suite (146 tests)
+│   └── tests/               Python unittest suite (148 tests)
 ├── scripts/
 │   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
 │   ├── build_seed_db.py     Clean seed DB + browser preview payload
@@ -181,28 +181,40 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 
 ## Verification status
 
-Verified locally on Windows and in GitHub Actions CI (Python 3.12 build
-environment, Node, Rust stable with MSVC, WebView2):
+Verified locally on Windows (Python 3.12 build environment, Node, Rust stable
+with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (5 files / 17 tests) and
-  `npm run build`.
-- Engine: `python -m unittest discover -s engine/tests` (146 tests).
+- Frontend: `npm run typecheck`, `npm run test` (7 files / 27 tests) and
+  `npm run build`; tests include the pure pre-flight assessment and the
+  desktop Welcome gate (entry blocked while required checks fail or are still
+  loading, Enter shortcut ignored, Volatility path re-probe and persistence).
+- Engine: `python -m unittest discover -s engine/tests` (148 tests).
 - Release/data-pack helper scripts: `python -m unittest discover -s
   scripts/tests` (12 tests) plus workflow YAML validation.
 - Rust: `cargo test --lib` (6 tests), release build and full
   `tauri build --bundles nsis --ci` using a locally generated updater key.
 - Frozen sidecar: PyInstaller build of `resources/engine/forensic-engine.exe`
-  and `--capabilities` probe.
-- Installer: updater `.sig` verified offline against the matching public key
-  (tampered copy rejected), silent install, installed-app launch with the new
-  branding/seed database and silent uninstall.
-- GitHub Actions CI (`ci.yml`) passes the frontend, Python engine/scripts and
-  Rust backend jobs.
+  and `--capabilities` probe with and without a configured Volatility 3 path
+  (reports `xgboost_version` and `volatility_version`).
+- Rebuilt release EXE: launched and inspected through the WebView2 runtime.
+  The Welcome pre-flight gate showed the checking state with entry disabled,
+  then all required checks ready and entry enabled; selecting the local
+  Volatility 3 Framework 2.28.2 `vol.exe` persisted the preference, re-probed
+  the sidecar and displayed the optional check as ready before entry.
+- Installer: NSIS installer and updater `.sig` generated; the signature's
+  trusted comment binds the installer asset name and version `1.0.0-beta.1`.
+  Silent install, installed-app launch and silent uninstall were verified on
+  an earlier local build signed with a local updater key.
+- GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend,
+  Python engine/scripts and Rust backend jobs on `windows-latest`; check the
+  latest run on GitHub for current status.
 
 Still requiring deployment secrets or an environment with the optional tool
 (see [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
 
 - Real GitHub Release publishing and updater flow (requires production
   signing secrets, Windows code-signing certificate and a public release).
-- Live memory-dump scoring with Volatility 3 (`vol` not installed locally;
-  unavailable sources are reported honestly).
+- Live memory-dump scoring with an actual memory image: the local Volatility 3
+  Framework 2.28.2 executable was detected and validated, but no full memory
+  image was available locally, so end-to-end dump scoring was not executed
+  (unavailable sources are reported honestly).

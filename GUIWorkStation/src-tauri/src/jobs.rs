@@ -735,6 +735,7 @@ fn fallback_capabilities(reason: &str) -> Value {
         "evtx_available": false,
         "volatility_available": false,
         "volatility_version": Value::Null,
+        "xgboost_version": Value::Null,
         "wevtutil_available": find_in_path("wevtutil").is_some(),
         "powershell_available": find_in_path("powershell").is_some() || find_in_path("pwsh").is_some(),
         "memory_requires_volatility": true,

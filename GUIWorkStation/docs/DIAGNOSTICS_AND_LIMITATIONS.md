@@ -11,9 +11,10 @@ the current environment could not verify, and how to gather local diagnostics.
 | --- | --- |
 | Sync | Manual only (Settings/TopBar "Sync now" or workspace switch). No background/automatic sync loop, no remote polling. |
 | Sync Data Packs | Imported from a **local file** selected by the analyst. The app does not fetch, poll or auto-update data packs from GitHub or any server. Only the format, verification and install path are implemented. |
+| Startup pre-flight | The desktop Welcome gate verifies required runtime components before entry (bundled Python engine sidecar, XGBoost/pandas/numpy/scikit-learn, python-evtx, read-only guard, SQLite `integrity_check = ok`). Missing required components or errors block entry; pending probes disable both the button and the Enter shortcut. Optional host tools (`wevtutil`, PowerShell/CIM, Volatility 3) are shown honestly and never block entry, and unavailable tools are never simulated. The static browser preview remains enterable with an explicit note. |
 | Engine uploads | None. Scans, labels, datasets, reports and workspace contents are never uploaded anywhere. |
 | Machine Test host scope | Windows only for live acquisition. Reads event channels via `wevtutil`, optional command lines via PowerShell/CIM, and only an **existing** memory dump if Volatility 3 is installed. It does not capture memory, does not remediate, delete, quarantine or change host configuration. |
-| Memory scoring | Requires Volatility 3 (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`/`VOLATILITY_BIN`, or a local executable path selected in Machine Test). The capability probe runs `--help` to verify the executable is runnable and reports its version; without it memory is reported as an unavailable source. The local development environment had Volatility 3 Framework 2.28.2 for capability detection but no full memory image, so live memory-dump scoring was exercised only through unit tests/mocks, not against a real dump. |
+| Memory scoring | Requires Volatility 3 (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`/`VOLATILITY_BIN`, or a local executable path selected in the Welcome pre-flight gate, Settings, or Machine Test). The capability probe runs `--help` to verify the executable is runnable and reports its version; without it memory is reported as an unavailable source. Volatility 3 Framework 2.28.2 was detected/validated at a local executable path during capability probing, but no full memory image was available, so live memory-dump scoring was exercised only through unit tests/mocks, not against a real dump. |
 | Training | Produces candidate models and manifests only. Model promotion is not automatic and the Vault is read-only. |
 | 3D constellation | WebGL-dependent; falls back to a 2D representation and can be disabled in Settings (`disable3d`) or by OS reduced-motion. |
 | Browser preview | `npm run dev` in a normal browser is a metadata-only snapshot. Desktop actions are disabled with explicit messages rather than simulated. |
@@ -22,26 +23,28 @@ the current environment could not verify, and how to gather local diagnostics.
 
 ---
 
-## Not verifiable on the authoring machine (must be verified in CI / release environment)
+## Verification coverage and remaining gaps
 
-The development environment used while writing this work had Windows 10
-AMD64, Node 26.13, npm 11.20, Python 3.15 (`\.venv`), network access to
-npm/PyPI/crates, but **no** `cargo`, `rustc`, `rustup`, MSVC linker/C
-compiler, `makensis`, `bash`, `gh` or PyInstaller, and no signing
-certificate/keys. Therefore:
+Local verification on Windows (Rust stable with MSVC, Node 26.13, Python 3.12
+build environment, PyInstaller 6.22.3, WebView2) covered the frontend,
+engine and helper suites, the frozen sidecar build and capability probe,
+`cargo test --lib`, the release/NSIS build with a local updater key, and the
+rebuilt EXE's Welcome pre-flight flow (inspected through the WebView2 runtime)
+including selecting a local Volatility 3 executable.
 
-| Item | Status | Where verified |
+| Item | Local status | Where verified / needed |
 | --- | --- | --- |
-| Full Rust compile and `cargo test --lib` (including data-pack tests) | Not executed locally | `.github/workflows/ci.yml` (`rust` job), `.github/workflows/release.yml` |
-| `tauri build --bundles nsis --ci` and installer/updater artifact naming | Not executed locally | `release.yml` |
-| PyInstaller freeze (`scripts/build_sidecar.py`) and frozen `forensic-engine.exe` probe | Script logic tested via unit tests with a fake PyInstaller; real freeze requires PyInstaller 6.22.3 | `ci.yml` (`engine` job), `release.yml` |
-| `Cargo.lock` generation | Not present in repo (no local cargo); CI/release generates it. `build_sbom.py --require-cargo-lock` runs after the build so the lock exists. | `release.yml` |
-| Live Volatility 3 memory-dump scoring | Not executed (no `vol`) | Requires a machine with Volatility 3 and a dump |
-| End-to-end signed installer download/verify/install | Not executed (placeholder pubkey locally; real keys are secrets; no published release yet) | Post-release verification checklist |
-| Real signed Sync Data Pack install with production keys | Format + Rust logic tested with a temporary Tauri-generated keypair (key discarded); full signing/install path runs in `release.yml` | `release.yml` + manual install test |
-| GitHub Actions workflows | Validated by YAML parse and token checks locally; never executed on GitHub | First CI run and first tagged release |
+| Full Rust compile and `cargo test --lib` (including data-pack tests) | Executed locally (6 tests) | Local + `.github/workflows/ci.yml` (`rust` job) |
+| `tauri build --bundles nsis --ci` and installer/updater artifact naming | Executed locally with a local updater key; committed `tauri.conf.json` restored to placeholder | Local + `release.yml` |
+| PyInstaller freeze (`scripts/build_sidecar.py`) and frozen `forensic-engine.exe` probe | Executed locally with PyInstaller 6.22.3; `--capabilities` verified without Volatility and with a configured local `vol.exe` (detected as Volatility 3 Framework 2.28.2) | Local + `ci.yml` (`engine` job), `release.yml` |
+| Startup pre-flight gate | Unit/component tests pass; rebuilt release EXE showed the checking state with entry disabled, then all required checks ready and entry enabled, and accepted a local Volatility 3 path (optional check ready, version shown, preference persisted) | Local + CI frontend tests |
+| `Cargo.lock` generation | Not present in repo; CI/release generates it. `build_sbom.py --require-cargo-lock` runs after the build so the lock exists. | `release.yml` |
+| Live Volatility 3 memory-dump scoring | Capability detection verified against local `vol.exe` (2.28.2); no full memory image was available, so dump parsing/scoring was not executed | Requires a machine with Volatility 3 and a real memory image |
+| End-to-end signed installer download/verify/install | Installer and updater `.sig` generated locally (trusted comment binds asset name and version `1.0.0-beta.1`); real GitHub Release download/update not executed because production secrets and a published release are not configured here | Post-release verification checklist |
+| Real signed Sync Data Pack install with production keys | Format/verification logic tested (including a temporary Tauri-generated keypair); production-key release pack not built/published here | `release.yml` + manual install test |
+| GitHub Actions workflows | YAML and helper logic validated locally; hosted workflow runs execute on GitHub and were not tracked from this offline environment | GitHub Actions |
 | `gh release` publish path | Not executed locally (no `gh`/auth) | `release.yml` |
-| Code signing certificate (Authenticode) for the EXE | Not configured in the repo; Tauri updater signatures (minisign) are used for updater trust. Authenticode signing would require an additional certificate secret and bundler config. | Out of scope until a certificate is provisioned |
+| Code signing certificate (Authenticode) for the EXE/installer | Not configured in the repo; Tauri updater signatures (minisign) are used for updater trust. Authenticode signing would require an additional certificate secret and bundler config. | Out of scope until a certificate is provisioned |
 
 `check_for_updates` / data-pack checks in a build compiled with the
 placeholder key fail closed with clear messages. `tauri.conf.json` is patched
@@ -62,7 +65,12 @@ commit SHAs is a recommended hardening step for a public repository.
 - **Audit & Health** page shows integrity/foreign-key/row-count health and
   the audit-chain verifier result (`ok`, entry count, `verified_hashes`,
   `broken_at` when broken), plus recent audit entries.
-- **Environment capabilities** are probed and displayed on the **Machine
+- **Welcome pre-flight gate**: the same live capability probe and SQLite
+  bootstrap health are checked before entering via Welcome, and shown on
+  **Settings → Requirements before use**. Required failures block entry with
+  concrete messages; optional tools are reported honestly and a local
+  Volatility 3 executable path can be selected there.
+- **Environment capabilities** are also probed and displayed on the **Machine
   Test** page (`machine_capabilities` command, refreshable) so unavailable
   tools/sources are explained before a scan.
 - **Settings → Runtime & diagnostics**: *Copy diagnostics JSON* and *Export
@@ -92,7 +100,14 @@ npm run build
 
 # Frozen sidecar probe
 src-tauri\resources\engine\forensic-engine.exe --capabilities
+
+# Probe with a local Volatility 3 executable (optional component)
+$env:FORENSIC_VOLATILITY_BIN = "C:\Tools\volatility3\vol.exe"
+src-tauri\resources\engine\forensic-engine.exe --capabilities
 ```
+
+In the bundled resources folder, the rebuilt sidecar is typically at
+`src-tauri\target\release\resources\engine\forensic-engine.exe`.
 
 ### Log and state locations
 

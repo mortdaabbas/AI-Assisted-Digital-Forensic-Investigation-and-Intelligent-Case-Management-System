@@ -9,7 +9,7 @@
 | Rust | stable, ≥ 1.94 | `Cargo.toml` declares `rust-version = "1.94"`. Windows MSVC linker required for `tauri build`. |
 | WebView2 | Evergreen | Provided by Windows 10/11; required by Tauri. |
 | PyInstaller | 6.22.3 | Only needed to freeze the engine sidecar. |
-| Volatility 3 | optional | Only needed to score existing memory images during Machine Test (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`, or the executable path selected in Machine Test). |
+| Volatility 3 | optional | Only needed to score existing memory images during Machine Test (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`, or an executable path selected in the Welcome pre-flight gate, Settings, or Machine Test). The capability probe runs `--help` to verify the executable and report its version. |
 | Windows host tools | optional | `wevtutil` (event logs) and PowerShell/CIM (command lines) shipped with Windows. |
 
 No Python virtual environment is required for a packaged EXE (the frozen
@@ -24,13 +24,41 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (5 files / 15 tests)
+npm run test         # Vitest (7 files / 27 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
 `npm run dev` alone runs in a normal browser. It serves the clean static seed
 snapshot and explicitly disables desktop-only actions (sync, workspace switch,
 engine jobs, labelling, staging, updates, data-pack checks and installs).
+
+### Startup pre-flight requirements
+
+In the desktop EXE the Welcome screen is a gated pre-flight check
+(`src/lib/preflight.ts`, `src/lib/requirements.ts`,
+`src/components/RequirementsPanel.tsx`). The same panel is available in
+Settings for reference. Nothing is simulated: the gate calls
+`machine_capabilities` (bundled frozen sidecar or development engine) and
+`get_bootstrap` (integrated SQLite database health) in parallel.
+
+| Requirement | Level | Entry behavior |
+| --- | --- | --- |
+| Bundled Python engine sidecar responds | Required | Blocks while probing, or when missing/unavailable/errored |
+| XGBoost, pandas, numpy/scikit-learn runtime | Required | Blocks when unavailable or import probe fails |
+| python-evtx parser | Required | Blocks when unavailable |
+| Read-only host guard (`read_only: true`) | Required | Blocks if not confirmed |
+| SQLite `integrity_check` = `ok` | Required | Blocks on failure/unknown |
+| Audit chain and foreign keys | Required data check | Warns (integrity must still be `ok`); review Audit & Health after entry |
+| `wevtutil` (event log export) | Optional | Shown honestly; does not block |
+| PowerShell/CIM (command-line scan) | Optional | Shown honestly; does not block |
+| Volatility 3 (`vol.exe` / `vol.py`) | Optional | Shown honestly; Browse/Use path/Clear lets the analyst select a local executable |
+
+While any required check is loading or failing, the Enter Workstation button is
+disabled and the `Enter` key shortcut is ignored. Selecting a Volatility path
+stores `volatilityPath` in local app preferences and re-runs the capability
+probe with that path. The browser preview (`npm run dev`) is a static snapshot
+and remains enterable with an explicit note that runtime checks run only in the
+desktop EXE.
 
 To run the real desktop app in development:
 
@@ -147,7 +175,7 @@ accordingly.
 | `FORENSIC_WORKSPACE` | Rust `state.rs` | Initial workspace root used when no workspace has been stored in `ws_meta` yet (must be an existing directory; once the app stores a workspace, that stored value wins). Also detects a project via ancestor search for `data/cases.db` / `cases.db`. |
 | `FORENSIC_PYTHON` | Rust `jobs.rs` | Preferred Python interpreter path for the development sidecar fallback (used if the file exists). Otherwise `.venv` under the project/workspace/app-data dirs, then `python`/`python3` on `PATH`. |
 | `FORENSIC_ENGINE_BIN` | Rust `jobs.rs` | Explicit path to a frozen engine binary. Used first if the file exists (overrides bundled resource discovery). |
-| `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) | Python `capabilities.py` / `machine_scan.py` | Explicit path to a Volatility binary or `.py` entrypoint. Used if the file exists; otherwise searches `vol`, `vol.py`, `vol3`, `volatility3` on `PATH` and next to the Python interpreter. Machine Test can save a local executable path in preferences and pass it to the capability probe and scan as this setting. |
+| `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) | Python `capabilities.py` / `machine_scan.py` | Explicit path to a Volatility binary or `.py` entrypoint. Used if the file exists; otherwise searches `vol`, `vol.py`, `vol3`, `volatility3` on `PATH` and next to the Python interpreter. Selecting a local executable path in the Welcome pre-flight gate, Settings, or Machine Test stores it in preferences and passes it to the capability probe and scan as this setting. |
 | `SOURCE_DATE_EPOCH` | `.github/scripts/build_data_pack.py`, `.github/scripts/build_sbom.py` | Fixes generated timestamps (`created_at`, SBOM metadata timestamp) for deterministic/reproducible release outputs. CI sets it from the last commit time. |
 | `PYTHONHASHSEED`, `PYINSTALLER_CONFIG_DIR` | `scripts/build_sidecar.py` | Set to `0` / a temp config directory for hash-stable, isolated PyInstaller builds. |
 
@@ -183,7 +211,9 @@ engine status lines, counts and messages emitted by the engine.
 | --- | --- |
 | Engine job fails with "Python engine runtime was not found" | Build the frozen sidecar (`scripts/build_sidecar.py`) or install `engine/requirements.txt` into the project `.venv`. Optionally set `FORENSIC_ENGINE_BIN` or `FORENSIC_PYTHON`. |
 | Job fails with `xgboost is not installed` / `backend_available: false` | Install the pinned engine requirements for the interpreter the app uses (or rebuild the frozen sidecar). Machine Test will honestly report unavailable engines. |
-| Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected. Install it, choose its `vol.exe`/`vol.py` path in Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
+| Welcome pre-flight blocks entry | One or more required checks failed (bundled Python engine sidecar, XGBoost, python-evtx, read-only guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
+| Welcome pre-flight shows optional tooling unavailable | `wevtutil`, PowerShell/CIM or Volatility 3 were not detected. These are optional and do not block entry; for memory scoring, use Browse in the pre-flight panel or Settings to select a local `vol.exe`/`vol.py`, or set `FORENSIC_VOLATILITY_BIN`. |
+| Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected at the selected path. Install it, choose its `vol.exe`/`vol.py` path in the Welcome pre-flight gate, Settings, or Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
 | Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights. The source is listed in `unavailable_sources`; run with appropriate privileges if required. Nothing is modified to gain access. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
@@ -194,18 +224,24 @@ engine status lines, counts and messages emitted by the engine.
 
 ## Local verification limitations
 
-The following were **not** runnable on the development machine used to author
-this folder and must be verified in CI or on a release machine:
+Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.12 build
+environment, PyInstaller 6.22.3, WebView2): the frontend, engine and helper
+suites, frozen sidecar build and `--capabilities` probe, Rust `cargo test --lib`,
+release build and `npx tauri build --bundles nsis --ci` with a local updater
+key, and the rebuilt EXE's Welcome pre-flight flow (including selecting a local
+Volatility 3 executable).
 
-- Rust compilation, `cargo test`, and `tauri build` (no local `cargo`,
-  `rustc`, MSVC linker or `Cargo.lock` was available).
-- PyInstaller freeze of the engine sidecar (PyInstaller not installed in the
-  local Python environment).
-- Live Volatility 3 memory scoring (`vol` not installed).
-- Actual signed installer/updater execution and real Sync Data Pack
-  installation with production keys (only format/unit tests with a temporary
-  generated key were performed; the temporary private key was discarded and
-  never committed).
+The following still require a release environment or real evidence and are
+**not** claimed as verified locally:
+
+- Live memory-dump scoring against a real memory image: Volatility 3 Framework
+  2.28.2 was detected and validated by the capability probe at a local
+  executable path, but no full memory image was available to score.
+- Real GitHub Release publishing/updater flow and production Sync Data Pack
+  signing (production signing secrets, Windows code-signing certificate and a
+  published release are not configured here; local builds use a local updater
+  key and the committed `tauri.conf.json` keeps the placeholder).
+- Authenticode code signing of the EXE/installer (no certificate provisioned).
 
 See [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md) for the
 operational limits of the app itself.

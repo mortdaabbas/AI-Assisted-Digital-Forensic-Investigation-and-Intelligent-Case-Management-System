@@ -206,6 +206,7 @@ export const api = {
       python_version: null,
       backend_available: false,
       xgboost_available: false,
+      xgboost_version: null,
       evtx_available: false,
       volatility_available: false,
       volatility_version: null,

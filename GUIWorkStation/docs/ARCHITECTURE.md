@@ -32,17 +32,26 @@ Rust, which validates and persists state.
 
 - **Routing / shell** — `App.tsx` mounts the hash router and everything else:
   Sidebar, TopBar, global command palette (`Ctrl+K`), job dock, error boundary
-  and splash screen. Data is loaded through TanStack Query (`store`/`queries`)
-  from `api.bootstrap()`.
+  and the Welcome pre-flight gate. Data is loaded through TanStack Query
+  (`store`/`queries`) from `api.bootstrap()`. The Welcome gate blocks entry
+  until required runtime/database checks pass; entering switches to the
+  workstation shell.
 - **Dual data adapter (`lib/api.ts`)** — In the Tauri runtime it calls
   `invoke()` commands; in a plain browser it serves `/dev-data.json` (a
   metadata-only snapshot of the clean seed) and disables actions that need the
   desktop runtime instead of faking them.
+- **Pre-flight check (`lib/preflight.ts`, `lib/requirements.ts`,
+  `components/RequirementsPanel.tsx`)** — Pure requirement assessment plus a
+  shared TanStack Query hook that calls `machine_capabilities` (with optional
+  stored Volatility path) and reads bootstrap health. Required failures block
+  entry on Welcome; the same panel is shown in Settings. Optional host tools
+  are reported honestly; browser preview remains enterable with a note.
 - **State (`store/`)** — `app.ts` (settings persisted in `localStorage`, UI
   flags), `jobs.ts` (streaming job log/phase/progress state). Preferences:
   `reducedMotion`, `ambientMotion`, `disable3d`, `denseTables`,
-  `consoleFollow`. The OS `prefers-reduced-motion` setting is additionally
-  respected in CSS/reactivity.
+  `consoleFollow`, `volatilityPath` (optional Volatility 3 executable path
+  selected in the Welcome pre-flight gate, Settings, or Machine Test). The OS
+  `prefers-reduced-motion` setting is additionally respected in CSS/reactivity.
 - **Pages (`pages/`)** — one component per screen listed in the README.
   Large tables (Database Explorer, Evidence Locker, etc.) use
   `@tanstack/react-table` + `@tanstack/react-virtual`; the Database Explorer
@@ -66,7 +75,7 @@ Rust, which validates and persists state.
 | `db.rs` | SQLite schema for `ws_*` tables, audit hash chain (`audit_append`, `verify_audit_chain`), append-only triggers, and the removed-engine purge/scrub (`purge_removed_engines`, `scrub_removed_value`). |
 | `sync.rs` | Locked atomic local sync pipeline: read-only `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
 | `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
-| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe, job-start lock reservation. |
+| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN`), job-start lock reservation. |
 | `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
 | `workstation.rs` | Commands: bootstrap, table rows, save scan, label scan, save candidate, stage labelled scans, write report, verify audit chain. |
 | `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). |

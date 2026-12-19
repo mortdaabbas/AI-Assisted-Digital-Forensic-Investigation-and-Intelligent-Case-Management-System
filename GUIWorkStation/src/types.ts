@@ -351,6 +351,7 @@ export interface MachineCapabilities {
   evtx_available: boolean;
   volatility_available: boolean;
   volatility_version?: string | null;
+  xgboost_version?: string | null;
   wevtutil_available: boolean;
   powershell_available: boolean;
   memory_requires_volatility: boolean;

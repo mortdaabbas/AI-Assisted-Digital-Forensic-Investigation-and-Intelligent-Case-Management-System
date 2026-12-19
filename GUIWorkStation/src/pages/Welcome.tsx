@@ -6,13 +6,17 @@ import {
   Eye,
   FileSearch,
   Fingerprint,
+  Loader2,
   Lock,
   Radar,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { useRequirementCheck } from "@/lib/requirements";
 import { useBootstrap } from "@/lib/queries";
+import { RequirementsPanel } from "@/components/RequirementsPanel";
 import { cn } from "@/lib/cn";
 
 const PILLARS = [
@@ -44,15 +48,30 @@ const TONES: Record<string, string> = {
 
 export function Welcome({ onEnter }: { onEnter: () => void }) {
   const { data } = useBootstrap();
+  const check = useRequirementCheck();
   const stats = data?.stats;
+  const canEnter = check.result.canEnter && !check.loading;
+  const waiting = check.desktop && check.loading;
+  const blocked = check.desktop && !check.loading && !check.result.canEnter;
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.key === "Enter") onEnter();
+      if (event.key !== "Enter" || event.defaultPrevented || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        typeof target.closest === "function" &&
+        target.closest("input, textarea, select, button, a, [contenteditable='true']")
+      ) {
+        return;
+      }
+      if (!canEnter) return;
+      event.preventDefault();
+      onEnter();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onEnter]);
+  }, [onEnter, canEnter]);
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-ink-950 text-mist-100">
@@ -141,14 +160,36 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={onEnter}
-                className="btn btn-primary !px-5 !py-3 !text-sm shadow-[0_18px_48px_-16px_rgba(78,210,228,0.8)]"
+                onClick={() => {
+                  if (canEnter) onEnter();
+                }}
+                disabled={!canEnter}
+                className="btn btn-primary !px-5 !py-3 !text-sm shadow-[0_18px_48px_-16px_rgba(78,210,228,0.8)] disabled:cursor-not-allowed disabled:opacity-55"
               >
-                Enter Workstation <ArrowRight className="h-4 w-4" />
+                {waiting ? (
+                  <>
+                    Checking requirements <Loader2 className="h-4 w-4 animate-spin" />
+                  </>
+                ) : blocked ? (
+                  <>
+                    Resolve requirements to enter <ShieldAlert className="h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    Enter Workstation <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </button>
-              <span className="hidden items-center gap-2 text-[11px] text-mist-500 sm:inline-flex">
-                or press <span className="kbd">Enter</span>
-              </span>
+              {canEnter && (
+                <span className="hidden items-center gap-2 text-[11px] text-mist-500 sm:inline-flex">
+                  or press <span className="kbd">Enter</span>
+                </span>
+              )}
+              {blocked && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-coral-200">
+                  <ShieldAlert className="h-3.5 w-3.5" /> Required checks failed — see pre-flight panel
+                </span>
+              )}
             </div>
 
             {stats && (
@@ -163,36 +204,13 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-            className="relative mx-auto hidden w-full max-w-[360px] lg:block"
+            transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="relative w-full"
           >
-            <div className="absolute inset-0 rounded-full bg-pulse-400/10 blur-3xl" />
-            <div className="relative flex aspect-square items-center justify-center">
-              <motion.div
-                className="absolute inset-2 rounded-full border border-bronze-300/20"
-                animate={{ rotate: 360 }}
-                transition={{ duration: 80, repeat: Infinity, ease: "linear" }}
-              >
-                <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bronze-300 shadow-[0_0_14px_rgba(226,194,131,0.9)]" />
-                <span className="absolute bottom-6 left-6 h-1.5 w-1.5 rounded-full bg-pulse-400" />
-              </motion.div>
-              <motion.div
-                className="absolute inset-9 rounded-full border border-dashed border-pulse-400/20"
-                animate={{ rotate: -360 }}
-                transition={{ duration: 55, repeat: Infinity, ease: "linear" }}
-              >
-                <span className="absolute right-2 top-1/3 h-1.5 w-1.5 rounded-full bg-pulse-300" />
-              </motion.div>
-              <motion.img
-                src="/logo.svg"
-                alt="AI-Assisted Digital Forensic Investigation and Intelligent Case Management System emblem — an investigator with a cyan monocle framed by a ziggurat, cuneiform wedges and an eight-pointed star"
-                className="relative h-[74%] w-[74%] drop-shadow-[0_28px_60px_rgba(0,0,0,0.75)]"
-                animate={{ y: [0, -8, 0] }}
-                transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-              />
-            </div>
+            <div className="pointer-events-none absolute -inset-4 -z-10 rounded-[2rem] bg-pulse-400/[0.06] blur-3xl" />
+            <RequirementsPanel check={check} />
           </motion.div>
         </div>
 

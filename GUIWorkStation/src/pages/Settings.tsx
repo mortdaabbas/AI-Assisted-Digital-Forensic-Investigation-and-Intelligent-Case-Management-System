@@ -33,6 +33,8 @@ import { useBootstrap, useCheckUpdates, useSyncNow } from "@/lib/queries";
 import { useAppStore, type BooleanSettingKey } from "@/store/app";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
 import { Pill, StatusDot } from "@/components/ui/Badge";
+import { RequirementsPanel } from "@/components/RequirementsPanel";
+import { useRequirementCheck } from "@/lib/requirements";
 import { formatDateTime, formatNumber, relativeTime, truncateMiddle } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { DataPackCheck, SyncStatus } from "@/types";
@@ -123,6 +125,7 @@ export function Settings() {
   const setSetting = useAppStore((state) => state.setSetting);
   const syncNow = useSyncNow();
   const checkUpdates = useCheckUpdates();
+  const requirements = useRequirementCheck();
 
   const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
@@ -458,6 +461,11 @@ export function Settings() {
         </div>
 
         <div className="space-y-5">
+          {/* Requirements */}
+          <Reveal delay={0.03}>
+            <RequirementsPanel check={requirements} />
+          </Reveal>
+
           {/* Sync + updates */}
           <Reveal delay={0.05}>
             <Panel className="p-5">

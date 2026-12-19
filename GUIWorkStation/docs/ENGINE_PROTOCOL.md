@@ -87,6 +87,7 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
   "xgboost_available": true,
   "evtx_available": true,
   "volatility_available": false,
+  "volatility_version": null,
   "wevtutil_available": true,
   "powershell_available": true,
   "memory_requires_volatility": true,
@@ -112,9 +113,21 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
 - Volatility 3 lookup: `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) if it is an
   existing file, otherwise `vol`, `vol.py`, `vol3`, `volatility3` on `PATH`
   and the `Scripts` folder next to the interpreter (`.py` tools are invoked
-  with the same interpreter).
+  with the same interpreter). The Rust host exports the path selected in the
+  Welcome pre-flight gate, Settings, or Machine Test as
+  `FORENSIC_VOLATILITY_BIN` for capability probes and machine scans.
+- When a Volatility executable is resolved, the probe runs `<tool> --help` and
+  requires a `Volatility 3 …` response. Only then is `volatility_available`
+  true and `volatility_version` set (for example
+  `Volatility 3 Framework 2.28.2`). A tool that cannot start is reported as
+  unavailable with the reason.
 - Every unavailable capability is explained in `reasons`; nothing is reported
   as available unless it actually is.
+
+The Welcome pre-flight gate consumes this probe (together with bootstrap
+database health) and blocks entry when required fields are missing or probes
+fail; optional tooling such as Volatility 3 is reported honestly without
+blocking non-memory workflows. Browser preview does not probe the host.
 
 `scripts/build_sidecar.py` probes its freshly frozen binary the same way and
 fails unless `read_only: true`.
@@ -185,7 +198,8 @@ a fabricated verdict.
   "window_minutes": 10,
   "channels": ["Security", "System", "Application"],
   "scan_cmdline": true,
-  "memory_dump_path": "D:\\dumps\\host.raw"
+  "memory_dump_path": "D:\\dumps\\host.raw",
+  "volatility_path": "C:\\Tools\\volatility3\\vol.exe"
 }
 ```
 
@@ -255,7 +269,7 @@ Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
 '{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
 ```
 
-Full engine unit tests (146 tests):
+Full engine unit tests (148 tests):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v

@@ -31,6 +31,7 @@ The desktop workstation is independent of the raw data and backend UI at runtime
 
 ### GUIWorkStation desktop application
 
+- **Pre-flight requirements gate** — the desktop Welcome screen probes the bundled Python sidecar, XGBoost/scikit-learn, python-evtx, read-only guard and SQLite integrity before entry. Required failures or a pending probe block entry (including the Enter shortcut); optional host tools are reported honestly and a local `vol.exe`/`vol.py` path can be selected there.
 - **Machine Test** — read-only live acquisition of Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is available. Unavailable sources are reported honestly and never counted as benign evidence.
 - **Scan History and Training Studio** — completed scans are saved unlabelled; analyst labels stage into new immutable, versioned datasets. Models produce candidate outputs only and never overwrite active models automatically.
 - **Test Bench** — single and batch testing with per-engine probabilities, verdicts, evidence, validation warnings and JSON/HTML reports.
@@ -150,19 +151,20 @@ The browser preview serves static seed data only; desktop-only actions (workspac
 
 ## Verification status
 
-Verified locally on Windows and in GitHub Actions CI:
+Verified locally on Windows:
 
-- Frontend: TypeScript typecheck, 17 Vitest tests, production build.
-- Python: root project tests (35), GUIWorkStation engine tests (146), release/data-pack helper tests (12).
-- Rust: `cargo test --lib` (6 tests), release build and NSIS installer build.
-- Frozen Python sidecar: PyInstaller one-file build and `--capabilities` probe.
-- Installer: updater `.sig` verified offline against its matching public key (tampered copy rejected), silent install, installed-app launch and silent uninstall.
-- CI (`ci.yml`): frontend, Python engine/scripts and Rust backend jobs run on `windows-latest`.
+- Frontend: TypeScript typecheck, 27 Vitest tests (7 files, including pre-flight assessment and the gated Welcome screen), production build.
+- Python: root project tests (35), GUIWorkStation engine tests (148), release/data-pack helper tests (12).
+- Rust: `cargo test --lib` (6 tests), release build and NSIS installer build with a local updater key.
+- Frozen Python sidecar: PyInstaller one-file build and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
+- Rebuilt release EXE: Welcome pre-flight gate verified through the WebView2 runtime; required checks enabled entry and selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference.
+- Installer: NSIS installer and updater `.sig` generated (trusted comment binds asset name and version `1.0.0-beta.1`); silent install/launch/uninstall were verified on an earlier local build with a local updater key.
+- GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend, Python engine/scripts and Rust backend jobs on `windows-latest`.
 
-Still requiring release secrets or an environment with the optional tool:
+Still requiring release secrets or a real evidence image:
 
 - Real GitHub Release publishing and updater flow (requires production signing secrets, Windows code-signing certificate and a public release).
-- Live memory-dump scoring with Volatility 3 (`vol` is not installed in the development environment; unavailable sources are reported honestly in the UI and pipeline output).
+- Live memory-dump scoring with an actual memory image: the local Volatility 3 Framework 2.28.2 executable was detected and validated, but no full memory image was available locally, so unavailable sources are reported honestly.
 
 See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md) for the full list of known verification gaps.
 
