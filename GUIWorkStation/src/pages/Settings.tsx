@@ -682,8 +682,38 @@ export function Settings() {
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <div className="rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
                     <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Created by</div>
-                    <div className="mt-1 text-[11.5px] font-semibold text-mist-100">Abdullah Fadil Korjy</div>
-                    <div className="text-[11.5px] font-semibold text-mist-100">Mortada Abbas Fadil</div>
+                    <div className="mt-1 text-[11.5px] font-semibold text-mist-100">
+                      <a
+                        href="https://github.com/lllFreemanlll"
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(event) => {
+                          if (!api.isTauri()) return;
+                          event.preventDefault();
+                          void api.openExternal("https://github.com/lllFreemanlll");
+                        }}
+                        className="transition-colors hover:text-bronze-200"
+                      >
+                        Abdullah Fadil Korjy
+                      </a>
+                      <span className="ml-1.5 font-mono text-[9.5px] font-normal text-mist-500">@lllFreemanlll</span>
+                    </div>
+                    <div className="text-[11.5px] font-semibold text-mist-100">
+                      <a
+                        href="https://github.com/mortdaabbas"
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(event) => {
+                          if (!api.isTauri()) return;
+                          event.preventDefault();
+                          void api.openExternal("https://github.com/mortdaabbas");
+                        }}
+                        className="transition-colors hover:text-bronze-200"
+                      >
+                        Mortada Abbas Fadil
+                      </a>
+                      <span className="ml-1.5 font-mono text-[9.5px] font-normal text-mist-500">@mortdaabbas · contributor</span>
+                    </div>
                   </div>
                   <div className="rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
                     <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Runtime stack</div>

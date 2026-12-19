@@ -1,7 +1,7 @@
 # AI-Assisted Digital Forensic Investigation and Intelligent Case Management System — Forensic Workstation (`GUIWorkStation/`)
 
 > **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.0beta (`1.0.0-beta.1`)  
-> **Created by:** Abdullah Fadil Korjy and Mortada Abbas Fadil  
+> **Created by:** [Abdullah Fadil Korjy](https://github.com/lllFreemanlll) ([@lllFreemanlll](https://github.com/lllFreemanlll)) and [Mortada Abbas Fadil](https://github.com/mortdaabbas) ([@mortdaabbas](https://github.com/mortdaabbas), contributor)  
 > **Platform:** Windows x64 desktop application (Tauri v2)
 
 A local-first digital forensics workstation for Windows event logs, command
@@ -176,7 +176,8 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 
 ## Credits
 
-Created by **Abdullah Fadil Korjy** and **Mortada Abbas Fadil**.
+- **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** — creator · GitHub [@lllFreemanlll](https://github.com/lllFreemanlll)
+- **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** — contributor · GitHub [@mortdaabbas](https://github.com/mortdaabbas)
 
 ## Verification status
 

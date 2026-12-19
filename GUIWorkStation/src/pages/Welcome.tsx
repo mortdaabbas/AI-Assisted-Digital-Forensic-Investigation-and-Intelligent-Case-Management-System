@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { useBootstrap } from "@/lib/queries";
 import { cn } from "@/lib/cn";
 
@@ -223,7 +224,36 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
           className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/6 pt-5 text-[11px] text-mist-500"
         >
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <span className="inline-flex items-center gap-1.5"><Fingerprint className="h-3.5 w-3.5 text-bronze-300" /> Created by Abdullah Fadil Korjy &amp; Mortada Abbas Fadil</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Fingerprint className="h-3.5 w-3.5 text-bronze-300" /> Created by{" "}
+              <a
+                href="https://github.com/lllFreemanlll"
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => {
+                  if (!api.isTauri()) return;
+                  event.preventDefault();
+                  void api.openExternal("https://github.com/lllFreemanlll");
+                }}
+                className="underline decoration-bronze-300/40 underline-offset-2 transition-colors hover:text-bronze-200"
+              >
+                Abdullah Fadil Korjy
+              </a>{" "}
+              &amp;{" "}
+              <a
+                href="https://github.com/mortdaabbas"
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => {
+                  if (!api.isTauri()) return;
+                  event.preventDefault();
+                  void api.openExternal("https://github.com/mortdaabbas");
+                }}
+                className="underline decoration-bronze-300/40 underline-offset-2 transition-colors hover:text-bronze-200"
+              >
+                Mortada Abbas Fadil
+              </a>
+            </span>
             <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> Read-only host inspection</span>
             <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-pulse-300" /> No silent uploads</span>
           </div>

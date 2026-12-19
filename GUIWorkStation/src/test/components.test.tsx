@@ -63,6 +63,14 @@ describe("not found and welcome screens", () => {
     expect(screen.getByText("AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · 1.0beta")).toBeInTheDocument();
     expect(screen.getByText(/Abdullah Fadil Korjy/)).toBeInTheDocument();
     expect(screen.getByText(/Mortada Abbas Fadil/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abdullah Fadil Korjy" })).toHaveAttribute(
+      "href",
+      "https://github.com/lllFreemanlll",
+    );
+    expect(screen.getByRole("link", { name: "Mortada Abbas Fadil" })).toHaveAttribute(
+      "href",
+      "https://github.com/mortdaabbas",
+    );
     fireEvent.keyDown(window, { key: "Enter" });
     expect(onEnter).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /Enter Workstation/i }));

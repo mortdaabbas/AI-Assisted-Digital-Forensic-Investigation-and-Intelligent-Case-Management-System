@@ -61,6 +61,11 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   isTauri: isTauriRuntime,
 
+  async openExternal(url: string): Promise<void> {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+  },
+
   async bootstrap(): Promise<BootstrapData> {
     if (isTauriRuntime()) return call<BootstrapData>("get_bootstrap");
     return loadPreview();

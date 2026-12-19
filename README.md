@@ -2,7 +2,7 @@
 
 **Local-first Windows digital forensics workstation and ML-assisted investigation pipeline.**
 
-Version `1.0.0-beta.1` (`1.0beta`) · Created by **Abdullah Fadil Korjy** and **Mortada Abbas Fadil**
+Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), contributor)
 
 > Read-only evidence acquisition · Human-in-the-loop labelling and review · Offline-verified updates and Sync Data Packs · Nothing uploaded automatically
 
@@ -198,4 +198,5 @@ See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/D
 
 ## Credits
 
-Created by **Abdullah Fadil Korjy** and **Mortada Abbas Fadil**.
+- **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** — creator · GitHub [@lllFreemanlll](https://github.com/lllFreemanlll)
+- **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** — contributor · GitHub [@mortdaabbas](https://github.com/mortdaabbas)
