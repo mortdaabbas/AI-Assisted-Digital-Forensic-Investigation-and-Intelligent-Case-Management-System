@@ -19,6 +19,9 @@ data/*.db-shm
 
 # Read-only Machine Test evidence workspace (never commit acquired host evidence)
 /evidence/
+# Local Training Studio / dataset staging outputs (workspace-local, never commit)
+/candidates/
+/datasets/
 
 # Python
 __pycache__/
