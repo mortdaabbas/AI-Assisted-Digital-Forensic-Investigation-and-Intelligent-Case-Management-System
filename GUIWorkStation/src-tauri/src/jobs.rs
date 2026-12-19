@@ -29,19 +29,21 @@ pub enum EngineRuntime {
 
 impl EngineRuntime {
     pub fn command(&self) -> Command {
-        match self {
+        let mut command = match self {
             EngineRuntime::Binary(path) => hidden_command(path),
             EngineRuntime::Python { program, script } => {
                 let mut command = hidden_command(program);
-                command
-                    .arg("-u")
-                    .arg(script)
-                    .env("PYTHONIOENCODING", "utf-8")
-                    .env("PYTHONUTF8", "1")
-                    .env("PYTHONUNBUFFERED", "1");
+                command.arg("-u").arg(script);
                 command
             }
-        }
+        };
+        // Applies to both frozen and development runtimes so non-ASCII paths,
+        // evidence text and protocol messages survive the pipe intact.
+        command
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONUNBUFFERED", "1");
+        command
     }
 }
 
@@ -229,6 +231,24 @@ fn describe_exit(status: Option<&std::process::ExitStatus>) -> String {
     }
 }
 
+/// Read one newline-terminated line, replacing invalid UTF-8 instead of
+/// aborting the stream (a stray non-UTF-8 byte from a child tool must never
+/// kill the sidecar protocol or close the pipe while the engine is writing).
+fn read_line_lossy<R: BufRead>(reader: &mut R, buffer: &mut Vec<u8>) -> std::io::Result<Option<String>> {
+    buffer.clear();
+    let read = reader.read_until(b'\n', buffer)?;
+    if read == 0 {
+        return Ok(None);
+    }
+    if buffer.ends_with(b"\n") {
+        buffer.pop();
+        if buffer.ends_with(b"\r") {
+            buffer.pop();
+        }
+    }
+    Ok(Some(String::from_utf8_lossy(buffer).into_owned()))
+}
+
 fn stderr_suffix(lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
@@ -266,16 +286,18 @@ fn monitor_job(
     ));
     let stderr_log = log_file.clone();
     let stderr_handle = std::thread::spawn(move || {
-        let reader = BufReader::new(stderr);
+        let mut reader = BufReader::new(stderr);
+        let mut buffer = Vec::new();
         let mut lines: Vec<String> = Vec::new();
-        for line in reader.lines() {
-            match line {
-                Ok(text) => {
+        loop {
+            match read_line_lossy(&mut reader, &mut buffer) {
+                Ok(Some(text)) => {
                     if lines.len() < 200 {
                         lines.push(text.clone());
                     }
                     append_log(&stderr_log, &format!("[stderr] {text}"));
                 }
+                Ok(None) => break,
                 Err(_) => break,
             }
         }
@@ -287,10 +309,12 @@ fn monitor_job(
     let mut saw_error = false;
     let mut result_json: Option<String> = None;
 
-    let reader = BufReader::new(stdout);
-    for line in reader.lines() {
-        let line = match line {
-            Ok(value) => value,
+    let mut reader = BufReader::new(stdout);
+    let mut line_buffer = Vec::new();
+    loop {
+        let line = match read_line_lossy(&mut reader, &mut line_buffer) {
+            Ok(Some(value)) => value,
+            Ok(None) => break,
             Err(error) => {
                 emit_error(
                     &app,
@@ -833,4 +857,74 @@ pub async fn machine_capabilities(
     })
     .await
     .map_err(|e| format!("The capability probe could not be joined: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn lossy_line_reader_decodes_invalid_utf8_without_failing() {
+        let mut reader = Cursor::new(b"{\"label\":\"caf\xe9 \xb7\"}\n".to_vec());
+        let mut buffer = Vec::new();
+        let line = read_line_lossy(&mut reader, &mut buffer)
+            .expect("invalid UTF-8 must not abort the stream")
+            .expect("one line");
+        assert!(line.starts_with("{\"label\":\"caf"));
+        assert!(line.contains('\u{fffd}'));
+        assert!(read_line_lossy(&mut reader, &mut buffer).unwrap().is_none());
+    }
+
+    #[test]
+    fn lossy_line_reader_handles_crlf_and_final_unterminated_line() {
+        let mut reader = Cursor::new(b"one\r\ntwo\nthree".to_vec());
+        let mut buffer = Vec::new();
+        for expected in ["one", "two", "three"] {
+            let line = read_line_lossy(&mut reader, &mut buffer).unwrap().unwrap();
+            assert_eq!(line, expected);
+        }
+        assert!(read_line_lossy(&mut reader, &mut buffer).unwrap().is_none());
+    }
+
+    #[test]
+    fn engine_runtime_commands_force_utf8_stdio_for_binary_and_python() {
+        let script = PathBuf::from("engine").join("__main__.py");
+        let runtimes = [
+            EngineRuntime::Binary(PathBuf::from("forensic-engine.exe")),
+            EngineRuntime::Python {
+                program: PathBuf::from("python.exe"),
+                script: script.clone(),
+            },
+        ];
+        for runtime in runtimes {
+            let command = runtime.command();
+            let envs: HashMap<String, String> = command
+                .get_envs()
+                .filter_map(|(key, value)| {
+                    value.map(|value| {
+                        (
+                            key.to_string_lossy().into_owned(),
+                            value.to_string_lossy().into_owned(),
+                        )
+                    })
+                })
+                .collect();
+            assert_eq!(envs.get("PYTHONIOENCODING").map(String::as_str), Some("utf-8"));
+            assert_eq!(envs.get("PYTHONUTF8").map(String::as_str), Some("1"));
+            assert_eq!(envs.get("PYTHONUNBUFFERED").map(String::as_str), Some("1"));
+        }
+        let python = EngineRuntime::Python {
+            program: PathBuf::from("python.exe"),
+            script: script.clone(),
+        }
+        .command();
+        let args: Vec<String> = python
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(args.len(), 2);
+        assert_eq!(args[0], "-u");
+        assert_eq!(Path::new(&args[1]), script.as_path());
+    }
 }

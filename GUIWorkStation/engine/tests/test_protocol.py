@@ -261,7 +261,9 @@ class EmitterTests(unittest.TestCase):
             emitter.error("boom")
             emitter.done()
             emitter.done(False)
-        events = parse_protocol_lines(buffer.getvalue())
+            raw_output = buffer.getvalue()
+        self.assertTrue(raw_output.isascii())
+        events = parse_protocol_lines(raw_output)
         self.assertEqual(len(events), 13)
         self.assertTrue(all(event["type"] and event["job_id"] == "job-emitter-1" for event in events))
         self.assertEqual(
@@ -345,6 +347,30 @@ class ProtocolSubprocessTests(unittest.TestCase):
         events = self.assert_protocol(completed, "job-cap-action")
         self.assertEqual([event["type"] for event in events], ["result", "done"])
         self.assertTrue(events[1]["ok"])
+
+    def test_sidecar_protocol_is_utf8_even_with_cp1252_host_encoding(self):
+        environment = os.environ.copy()
+        environment["PYTHONIOENCODING"] = "cp1252"
+        environment["PYTHONUTF8"] = "0"
+        request = {"job_id": "job-caf\u00e9-\u2192", "kind": "host", "payload": {}}
+        raw_request = (json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8")
+        completed = subprocess.run(
+            [sys.executable, str(ENGINE_MAIN)],
+            input=raw_request,
+            capture_output=True,
+            timeout=60,
+            env=environment,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        stdout = completed.stdout.decode("utf-8", errors="strict")
+        self.assertTrue(completed.stdout.isascii())
+        events = parse_protocol_lines(stdout)
+        self.assertEqual([event["type"] for event in events], ["error", "done"])
+        self.assertEqual(events[0]["job_id"], "job-caf\u00e9-\u2192")
+        self.assertIn("Unsupported job kind: 'host'", events[0]["message"])
+        self.assertFalse(events[1]["ok"])
+        self.assertNotIn("UnicodeEncodeError", completed.stderr.decode("utf-8", errors="replace"))
 
     def test_empty_and_whitespace_stdin_exit_two(self):
         for raw in ("", "\n", "   \n"):

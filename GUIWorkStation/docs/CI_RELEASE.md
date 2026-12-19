@@ -30,7 +30,7 @@ cancels superseded runs per ref.
   `engine/requirements-build.txt`.
 - Installs `requirements-build.txt` (which includes `requirements.txt` plus
   `pyinstaller==6.22.3`).
-- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (148 tests).
+- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (149 tests).
 - `python -m unittest discover -s GUIWorkStation/scripts/tests -v` (release
   helper + data pack/sidecar tests).
 - `python -m py_compile` on all `.github/scripts/*.py` and

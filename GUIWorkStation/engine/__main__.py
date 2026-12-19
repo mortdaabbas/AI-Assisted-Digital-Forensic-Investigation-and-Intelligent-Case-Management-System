@@ -29,8 +29,26 @@ if str(ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINE_DIR))
 
 
+def _configure_stdio() -> None:
+    """Keep the JSON-lines protocol valid UTF-8 regardless of Windows locale."""
+    for stream, errors in (
+        (sys.stdin, "replace"),
+        (sys.stdout, "backslashreplace"),
+        (sys.stderr, "backslashreplace"),
+    ):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors=errors, newline="\n")
+            except (AttributeError, OSError, ValueError):
+                pass
+
+
+_configure_stdio()
+
+
 def _emit_line(payload: dict[str, Any]) -> None:
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
+    sys.stdout.write(json.dumps(payload, ensure_ascii=True, default=str) + "\n")
     sys.stdout.flush()
 
 

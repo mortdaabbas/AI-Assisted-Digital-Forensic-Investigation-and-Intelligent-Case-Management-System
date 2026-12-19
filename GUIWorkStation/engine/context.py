@@ -74,7 +74,8 @@ class Emitter:
 
     def send(self, event_type: str, **fields: Any) -> None:
         payload = {"type": event_type, "job_id": self.job_id, **fields}
-        sys.stdout.write(json.dumps(payload, ensure_ascii=False, default=str) + "\n")
+        # ASCII-escaped JSON stays valid even if stdout uses a legacy code page.
+        sys.stdout.write(json.dumps(payload, ensure_ascii=True, default=str) + "\n")
         sys.stdout.flush()
 
     def phase(self, phase: str, label: str, progress: float | None = None) -> None:

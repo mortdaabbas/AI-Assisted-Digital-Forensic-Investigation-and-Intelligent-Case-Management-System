@@ -154,10 +154,10 @@ The browser preview serves static seed data only; desktop-only actions (workspac
 Verified locally on Windows:
 
 - Frontend: TypeScript typecheck, 27 Vitest tests (7 files, including pre-flight assessment and the gated Welcome screen), production build.
-- Python: root project tests (35), GUIWorkStation engine tests (148), release/data-pack helper tests (12).
-- Rust: `cargo test --lib` (6 tests), release build and NSIS installer build with a local updater key.
+- Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (12).
+- Rust: `cargo test --lib` (9 tests), release build and NSIS installer build with a local updater key.
 - Frozen Python sidecar: PyInstaller one-file build and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
-- Rebuilt release EXE: Welcome pre-flight gate verified through the WebView2 runtime; required checks enabled entry and selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference.
+- Rebuilt release EXE: Welcome pre-flight gate verified through the WebView2 runtime; required checks enabled entry and selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference. A command-line-only Machine Test scan also completed end-to-end (`SUCCEEDED`, three hashed artefacts, saved to Scan History).
 - Installer: NSIS installer and updater `.sig` generated (trusted comment binds asset name and version `1.0.0-beta.1`); silent install/launch/uninstall were verified on an earlier local build with a local updater key.
 - GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend, Python engine/scripts and Rust backend jobs on `windows-latest`.
 

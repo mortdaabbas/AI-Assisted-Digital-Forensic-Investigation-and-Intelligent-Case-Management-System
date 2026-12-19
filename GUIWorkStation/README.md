@@ -83,7 +83,7 @@ GUIWorkStation/
 ├── src/test/                Vitest unit tests
 ├── public/                  Static preview data and logo
 ├── engine/                  Python sidecar package + pinned requirements
-│   └── tests/               Python unittest suite (148 tests)
+│   └── tests/               Python unittest suite (149 tests)
 ├── scripts/
 │   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
 │   ├── build_seed_db.py     Clean seed DB + browser preview payload
@@ -188,10 +188,12 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   `npm run build`; tests include the pure pre-flight assessment and the
   desktop Welcome gate (entry blocked while required checks fail or are still
   loading, Enter shortcut ignored, Volatility path re-probe and persistence).
-- Engine: `python -m unittest discover -s engine/tests` (148 tests).
+- Engine: `python -m unittest discover -s engine/tests` (149 tests, including
+  UTF-8 protocol under a CP1252 host locale).
 - Release/data-pack helper scripts: `python -m unittest discover -s
   scripts/tests` (12 tests) plus workflow YAML validation.
-- Rust: `cargo test --lib` (6 tests), release build and full
+- Rust: `cargo test --lib` (9 tests, including lossy stream reading and UTF-8
+  sidecar environment), release build and full
   `tauri build --bundles nsis --ci` using a locally generated updater key.
 - Frozen sidecar: PyInstaller build of `resources/engine/forensic-engine.exe`
   and `--capabilities` probe with and without a configured Volatility 3 path
@@ -201,6 +203,10 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   then all required checks ready and entry enabled; selecting the local
   Volatility 3 Framework 2.28.2 `vol.exe` persisted the preference, re-probed
   the sidecar and displayed the optional check as ready before entry.
+- Rebuilt release EXE Machine Test: a command-line-only read-only scan ran
+  end-to-end through the UI with the bundled sidecar, kept the protocol stream
+  UTF-8/ASCII-safe under the Windows code page, wrote three SHA-256 recorded
+  artefacts, saved the scan to Scan History and finished `SUCCEEDED`.
 - Installer: NSIS installer and updater `.sig` generated; the signature's
   trusted comment binds the installer asset name and version `1.0.0-beta.1`.
   Silent install, installed-app launch and silent uninstall were verified on

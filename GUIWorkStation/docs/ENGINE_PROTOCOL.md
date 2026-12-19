@@ -15,7 +15,8 @@ job state/results, appends audit entries and re-emits events to the UI.
 
 | Aspect | Behaviour |
 | --- | --- |
-| Invocation | Frozen `forensic-engine.exe` (bundled resource) first; otherwise dev Python running `engine/__main__.py` (`-u`, UTF-8 env). Resolved by `jobs.rs::resolve_engine_runtime`. |
+| Invocation | Frozen `forensic-engine.exe` (bundled resource) first; otherwise dev Python running `engine/__main__.py` (`-u`). Both variants receive `PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1` and `PYTHONUNBUFFERED=1`. Resolved by `jobs.rs::resolve_engine_runtime`. |
+| Stream encoding | The engine reconfigures stdin/stdout/stderr to UTF-8 at startup and emits ASCII-escaped JSON (`ensure_ascii=true`), so non-ASCII paths, console text and host code pages (for example CP1252) cannot corrupt protocol lines. Rust reads lines lossily rather than aborting a job on a stray non-UTF-8 byte. |
 | Hidden window | Windows spawns use `CREATE_NO_WINDOW` (no console flash). Current directory is the workspace project root when it exists. |
 | Request | Exactly one JSON object line written to stdin and closed/flushed. |
 | Events | One JSON object per stdout line. Every line Rust forwards gets a `job_id` (added if missing). Non-JSON stdout lines become `{"type":"log","level":"warn","message":"[engine] …"}`. |
@@ -269,7 +270,7 @@ Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
 '{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
 ```
 
-Full engine unit tests (148 tests):
+Full engine unit tests (149 tests):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v

@@ -34,7 +34,7 @@ including selecting a local Volatility 3 executable.
 
 | Item | Local status | Where verified / needed |
 | --- | --- | --- |
-| Full Rust compile and `cargo test --lib` (including data-pack tests) | Executed locally (6 tests) | Local + `.github/workflows/ci.yml` (`rust` job) |
+| Full Rust compile and `cargo test --lib` (including data-pack tests) | Executed locally (9 tests) | Local + `.github/workflows/ci.yml` (`rust` job) |
 | `tauri build --bundles nsis --ci` and installer/updater artifact naming | Executed locally with a local updater key; committed `tauri.conf.json` restored to placeholder | Local + `release.yml` |
 | PyInstaller freeze (`scripts/build_sidecar.py`) and frozen `forensic-engine.exe` probe | Executed locally with PyInstaller 6.22.3; `--capabilities` verified without Volatility and with a configured local `vol.exe` (detected as Volatility 3 Framework 2.28.2) | Local + `ci.yml` (`engine` job), `release.yml` |
 | Startup pre-flight gate | Unit/component tests pass; rebuilt release EXE showed the checking state with entry disabled, then all required checks ready and entry enabled, and accepted a local Volatility 3 path (optional check ready, version shown, preference persisted) | Local + CI frontend tests |
