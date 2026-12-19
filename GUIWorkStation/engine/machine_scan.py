@@ -486,6 +486,9 @@ PS_CIM_COMMAND = (
     "$ProgressPreference='SilentlyContinue';"
     "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
     "Get-CimInstance Win32_Process | "
+    # Exclude this read-only acquisition helper itself: its -NoProfile/-Command
+    # invocation would otherwise be scored as a host process and self-flag.
+    "Where-Object { $_.ProcessId -ne $PID } | "
     "Select-Object ProcessId,ParentProcessId,Name,CommandLine,CreationDate | "
     "ConvertTo-Json -Compress -Depth 3"
 )
@@ -553,7 +556,7 @@ def _acquire_cmdline(
         "cim",
         engine="cmdline",
     )
-    ctx.emit.log(f"Win32_Process returned {len(processes)} process(es)")
+    ctx.emit.log(f"Win32_Process returned {len(processes)} process(es) (workstation CIM helper excluded)")
 
     model_meta: dict[str, Any] | None = None
     booster = None

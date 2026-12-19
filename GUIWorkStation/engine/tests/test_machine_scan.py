@@ -1180,6 +1180,8 @@ class CmdlineScanTests(MachineScanFixture):
         )
         self.assertEqual(run.call_args[1], {"capture_output": True, "timeout": 90, "check": False})
         self.assertIn("Get-CimInstance Win32_Process", PS_CIM_COMMAND)
+        self.assertIn("Where-Object { $_.ProcessId -ne $PID }", PS_CIM_COMMAND)
+        self.assertLess(PS_CIM_COMMAND.index("Where-Object { $_.ProcessId -ne $PID }"), PS_CIM_COMMAND.index("Select-Object ProcessId"))
         self.assertIn("ConvertTo-Json -Compress -Depth 3", PS_CIM_COMMAND)
 
         cmdline = result["cmdline"]
