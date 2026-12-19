@@ -667,11 +667,11 @@ export function Settings() {
             <Panel className="relative overflow-hidden p-5">
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_100%_0%,rgba(207,165,94,0.1),transparent_55%)]" />
               <div className="relative">
-                <div className="flex items-center gap-3">
-                  <img src="/logo.svg" alt="" className="h-11 w-11" />
-                  <div>
-                    <div className="display text-[13px] font-semibold tracking-wide text-bronze-100">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
-                    <div className="text-[10px] uppercase tracking-[0.2em] text-mist-500">Forensic Workstation · 1.0beta</div>
+                <div className="flex items-start gap-3">
+                  <img src="/logo.svg" alt="" className="mt-0.5 h-11 w-11 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="display text-[11.5px] font-semibold leading-snug tracking-wide text-bronze-100">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
+                    <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-mist-500">Forensic Workstation · 1.0beta</div>
                   </div>
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-mist-400">

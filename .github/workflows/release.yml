@@ -148,11 +148,14 @@ jobs:
             echo "::error::Updater signature not found at $installer.sig. Check TAURI_SIGNING_PRIVATE_KEY."
             exit 1
           fi
-          mkdir -p release-assets
+          # Stage release files under the short runner temp path: the branded
+          # asset names plus the nested repository workspace exceed MAX_PATH.
+          release_dir="$RUNNER_TEMP/release-assets"
+          mkdir -p "$release_dir"
           asset="AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${version}_x64-setup.exe"
-          cp "$installer" "release-assets/$asset"
-          cp "$installer.sig" "release-assets/$asset.sig"
-          python - "release-assets/$asset.sig" <<'PY'
+          cp "$installer" "$release_dir/$asset"
+          cp "$installer.sig" "$release_dir/$asset.sig"
+          python - "$release_dir/$asset.sig" <<'PY'
           import base64
           import pathlib
           import sys
@@ -160,7 +163,7 @@ jobs:
           signature = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").strip()
           base64.b64decode(signature, validate=True)
           PY
-          notes="$RUNNER_TEMP/forensic-release-notes.md"
+          notes="$RUNNER_TEMP/release-notes.md"
           {
             echo "## AI-Assisted Digital Forensic Investigation and Intelligent Case Management System v${version}"
             echo
@@ -179,6 +182,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$RELEASE_VERSION"
+          release_dir="$RUNNER_TEMP/release-assets"
           pack_dir="$RUNNER_TEMP/forensic-sync-data-pack"
           rm -rf "$pack_dir"
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
@@ -202,30 +206,35 @@ jobs:
           pack_asset="AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${version}_sync_data_pack.zip"
           python .github/scripts/build_data_pack.py package \
             --dir "$pack_dir" \
-            --output "release-assets/$pack_asset"
+            --output "$release_dir/$pack_asset"
           echo "PACK_ASSET=$pack_asset" >> "$GITHUB_ENV"
 
       - name: Build CycloneDX SBOM
         run: |
+          set -euo pipefail
           python .github/scripts/build_sbom.py \
             --repo-root . \
-            --output release-assets/sbom.cdx.json \
+            --output "$RUNNER_TEMP/release-assets/sbom.cdx.json" \
             --version "$RELEASE_VERSION" \
             --require-cargo-lock
 
       - name: Build latest.json updater manifest
         run: |
+          set -euo pipefail
+          release_dir="$RUNNER_TEMP/release-assets"
           python .github/scripts/build_latest_json.py \
             --version "$RELEASE_VERSION" \
             --tag "$RELEASE_TAG" \
             --repository "$GITHUB_REPOSITORY" \
             --asset-name "$RELEASE_ASSET" \
-            --signature-file "release-assets/${RELEASE_ASSET}.sig" \
+            --signature-file "$release_dir/${RELEASE_ASSET}.sig" \
             --notes-file "$RELEASE_NOTES" \
-            --output release-assets/latest.json
+            --output "$release_dir/latest.json"
 
       - name: Write SHA256 checksums
-        run: python .github/scripts/build_checksums.py --dir release-assets
+        run: |
+          set -euo pipefail
+          python .github/scripts/build_checksums.py --dir "$RUNNER_TEMP/release-assets"
 
       - name: Publish GitHub Release
         env:
@@ -233,11 +242,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="$RELEASE_TAG"
+          release_dir="$RUNNER_TEMP/release-assets"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" release-assets/* --clobber
+            gh release upload "$tag" "$release_dir"/* --clobber
             gh release edit "$tag" --latest --title "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System $tag" --notes-file "$RELEASE_NOTES"
           else
-            gh release create "$tag" release-assets/* \
+            gh release create "$tag" "$release_dir"/* \
               --verify-tag \
               --latest \
               --title "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System $tag" \

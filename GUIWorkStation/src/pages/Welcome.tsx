@@ -98,12 +98,12 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
       </div>
 
       {/* Top strip */}
-      <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-10">
-        <div className="flex items-center gap-3">
-          <img src="/logo.svg" alt="" className="h-9 w-9" />
-          <div>
-            <div className="display text-sm font-semibold tracking-[0.14em] text-bronze-100">AI-ASSISTED DIGITAL FORENSIC INVESTIGATION AND INTELLIGENT CASE MANAGEMENT SYSTEM</div>
-            <div className="text-[10px] font-medium uppercase tracking-[0.28em] text-mist-500">Forensic Workstation</div>
+      <header className="relative z-10 flex items-center justify-between gap-4 px-6 py-5 sm:px-10">
+        <div className="flex min-w-0 items-center gap-3">
+          <img src="/logo.svg" alt="" className="h-9 w-9 shrink-0" />
+          <div className="min-w-0">
+            <div className="display max-w-[620px] text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-bronze-100 sm:text-[11px]">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
+            <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.28em] text-mist-500">Forensic Workstation</div>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -127,10 +127,9 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
                 Cyber-forensic investigation suite
               </span>
             </div>
-            <h1 className="display text-4xl font-semibold leading-[1.08] text-mist-50 sm:text-5xl xl:text-[3.6rem]">
-              Temp Database
-              <br />
-              <span className="text-gradient-gold">Reader</span>
+            <h1 className="display max-w-2xl text-3xl font-semibold leading-[1.12] text-mist-50 sm:text-4xl xl:text-[2.65rem]">
+              AI-Assisted Digital Forensic Investigation{" "}
+              <span className="text-gradient-gold">and Intelligent Case Management System</span>
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-mist-300">
               A standalone, local-first workstation for digital forensics. Investigate dossiers across an
@@ -228,7 +227,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
             <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> Read-only host inspection</span>
             <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-pulse-300" /> No silent uploads</span>
           </div>
-          <span className="font-mono">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · {data?.app.display_version || "1.0beta"}</span>
+          <span className="max-w-md font-mono text-[10px] leading-relaxed">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · {data?.app.display_version || "1.0beta"}</span>
         </motion.div>
       </main>
     </div>

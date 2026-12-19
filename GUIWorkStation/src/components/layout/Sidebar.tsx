@@ -75,14 +75,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 px-5 pb-5 pt-6">
-        <div className="relative">
+      <div className="flex items-start gap-3 px-5 pb-5 pt-6">
+        <div className="relative shrink-0">
           <div className="absolute -inset-2 rounded-full bg-pulse-400/10 blur-xl" />
           <img src="/logo.svg" alt="" className="relative h-11 w-11" />
         </div>
         <div className="min-w-0">
-          <div className="display truncate text-[15px] font-semibold tracking-wide text-bronze-100">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
-          <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist-500">Forensic Workstation</div>
+          <div className="display text-[11px] font-semibold leading-[1.3] tracking-wide text-bronze-100">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
+          <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist-500">Forensic Workstation</div>
         </div>
       </div>
 
@@ -132,9 +132,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="m-3 rounded-xl border border-white/6 bg-ink-950/50 p-3">
-        <div className="flex items-center gap-2 text-[11px] font-semibold text-mist-200">
-          <BookOpenText className="h-3.5 w-3.5 text-bronze-300" />
-          AI-Assisted Digital Forensic Investigation and Intelligent Case Management System
+        <div className="flex items-start gap-2 text-[10.5px] font-semibold leading-snug text-mist-200">
+          <BookOpenText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" />
+          <span>AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</span>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-mist-500">
           <span>Workstation v{data?.app.display_version || "1.0beta"}</span>

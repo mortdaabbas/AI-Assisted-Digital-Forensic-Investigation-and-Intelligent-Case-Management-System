@@ -183,7 +183,7 @@ npx tauri signer sign "$PACK_DIR/manifest.json" --app-version "$VERSION"
 # Verify staged hashes/signature file shape and write the deterministic zip
 python .github/scripts/build_data_pack.py package \
   --dir "$PACK_DIR" \
-  --output release-assets/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${VERSION}_sync_data_pack.zip
+  --output "$RUNNER_TEMP/release-assets/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${VERSION}_sync_data_pack.zip"
 ```
 
 `prepare` validates the source database read-only (`PRAGMA integrity_check`,

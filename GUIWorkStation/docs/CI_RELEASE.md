@@ -98,7 +98,9 @@ lockfile is added later, consider switching CI to `--locked`.
 10. **Collect installer, signature and release notes**: requires exactly one
     `*-setup.exe` in `${CARGO_TARGET_DIR}/release/bundle/nsis/` (for example
     `D:/forensic-target/release/bundle/nsis/`) and a non-empty `.sig`; copies both
-    to normalized names in `release-assets/`:
+    to normalized names in the short `$RUNNER_TEMP/release-assets/` staging
+    directory (the nested repository workspace plus the long branded asset
+    names would otherwise exceed Windows `MAX_PATH`):
     - `AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe`
     - `AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe.sig`
 
@@ -114,18 +116,18 @@ lockfile is added later, consider switching CI to `--locked`.
       "$version"` writes `manifest.json.sig` (checked non-empty).
     - `build_data_pack.py package` re-verifies staged hashes, manifest paths
       and signature shape and writes deterministic zip
-      `release-assets/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_sync_data_pack.zip`.
+      `$RUNNER_TEMP/release-assets/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_sync_data_pack.zip`.
 12. **Build CycloneDX SBOM**:
-    `build_sbom.py --repo-root . --output release-assets/sbom.cdx.json
+    `build_sbom.py --repo-root . --output $RUNNER_TEMP/release-assets/sbom.cdx.json
     --version <version> --require-cargo-lock`.
 13. **Build `latest.json`** with `build_latest_json.py` (version, tag,
     repository, normalized asset name, `.sig` contents, release notes).
-14. **Write checksums**: `build_checksums.py --dir release-assets` →
-    `SHA256SUMS.txt` covering all assets in `release-assets/`.
+14. **Write checksums**: `build_checksums.py --dir $RUNNER_TEMP/release-assets` →
+    `SHA256SUMS.txt` covering all assets in `$RUNNER_TEMP/release-assets/`.
 15. **Publish GitHub Release** via `gh`:
-    - If release exists: `gh release upload "$tag" release-assets/* --clobber`
+    - If release exists: `gh release upload "$tag" "$RUNNER_TEMP/release-assets"/* --clobber`
       then `gh release edit "$tag" --latest ...`.
-    - Else: `gh release create "$tag" release-assets/* --verify-tag --latest
+    - Else: `gh release create "$tag" "$RUNNER_TEMP/release-assets"/* --verify-tag --latest
       --title ... --notes-file ...`.
 
 Published release assets:
