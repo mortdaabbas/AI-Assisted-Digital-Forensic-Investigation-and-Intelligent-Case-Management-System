@@ -198,5 +198,5 @@ See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/D
 
 ## Credits
 
-- **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** — contributer(Frontend+GUIWorkStation) · GitHub [@lllFreemanlll](https://github.com/lllFreemanlll)
-- **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** — contributer(Backend+Trainer) · GitHub [@mortdaabbas](https://github.com/mortdaabbas)
+- **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** — contributor(Frontend+GUIWorkStation) · GitHub [@lllFreemanlll](https://github.com/lllFreemanlll)
+- **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** — contributor(Backend+Trainer) · GitHub [@mortdaabbas](https://github.com/mortdaabbas)
