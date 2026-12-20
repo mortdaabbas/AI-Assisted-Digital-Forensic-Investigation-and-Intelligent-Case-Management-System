@@ -21,6 +21,42 @@ Data Pack import) selected by the analyst.
 
 ---
 
+## Installing and running (testers / end users)
+
+No compiler, SDK or build toolchain is needed on a tester machine. Install the
+signed NSIS setup executable
+(`AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe`);
+it bundles the desktop EXE, the frozen Python sidecar (`forensic-engine.exe` +
+`_internal/`) and the clean `seed.db`. Do not copy the standalone
+`forensic-workstation.exe` by itself — it is not a complete portable package.
+
+| Requirement | Notes |
+| --- | --- |
+| Windows 10/11 x64 | Target platform (Tauri v2 + WebView2). |
+| Administrator account + UAC | The app requires an elevated token. A normal double-click shows **Access Denied** → click **Restart as Administrator** (or use *Run as administrator*). |
+| WebView2 Evergreen Runtime | Usually present on Windows 10/11. If missing, the installer downloads the bootstrapper, so internet is needed once; or preinstall WebView2 Evergreen. |
+| Optional Volatility 3 | Only for scoring an **existing** memory image (`vol.exe`/`vol.py` selected in Welcome, Settings or Machine Test). Live RAM capture is not implemented. |
+| Network | Not required for normal use; only update checks/downloads and first-time WebView2 download. |
+| Disk space | Installer ≈ 95 MB, installed app ≈ 250 MB, plus workspace/evidence/scan output. |
+
+Current private-repository testing notes:
+
+- Testers must be added as repository collaborators and signed in to GitHub to
+  download release assets from the private **Releases** page.
+- The Tauri updater endpoints are unauthenticated GitHub release URLs, which
+  return 404 on a private repository. In-app **Check for updates** therefore
+  fails honestly with a network/endpoint error; testers install each updated
+  setup executable manually from Releases until the repository is public or the
+  distribution endpoint changes.
+- The installer is Tauri-updater-signed (signature verifies installer bytes) but
+  has no Authenticode certificate, so SmartScreen may show **“Unknown
+  publisher”**. Verify `SHA256SUMS.txt` from the release and choose **More info →
+  Run anyway** if needed.
+- Local generated artifacts live under `GUIWorkStation/release/` (gitignored):
+  the standalone EXE, setup executable and `.sig`.
+
+---
+
 ## What it does
 
 | Screen | Purpose |
@@ -38,7 +74,7 @@ Data Pack import) selected by the analyst.
 | **Timeline** | Combined investigation timeline across cases, runs and analyst activity. |
 | **Database Explorer** | Interactive, paginated, searchable browser over every table in the integrated workstation database. |
 | **Audit & Health** | SQLite integrity, foreign keys, and full verification of the append-only, hash-chained audit log. |
-| **Settings** | Workspace selection, local sync, signed application updates, signed Sync Data Pack import, accessibility preferences and local diagnostics export. |
+| **Settings** | Workspace selection, local sync, signed application updates with **Auto/Stable/Beta** release-channel selector, signed Sync Data Pack import, accessibility preferences and local diagnostics export. |
 
 ### Integrity guarantees
 
@@ -61,7 +97,9 @@ Data Pack import) selected by the analyst.
   `BENIGN/LOW`.
 - **Signed updates only.** Tauri v2 updater artifacts are verified against
   the embedded publisher public key before installation, and installation
-  always requires explicit confirmation.
+  always requires explicit confirmation. **Stable** (Latest non-prerelease) and
+  **beta** (prerelease + rolling `beta` manifest) channels are separate signed
+  manifests; the two channels share one publisher key.
 - **Signed Sync Data Packs only.** Database/model/result snapshots are
   verified offline (minisign/Ed25519 + per-file SHA-256 + SQLite integrity)
   and merged atomically with rollback. Nothing in a pack is ever executed.
@@ -99,9 +137,11 @@ GUIWorkStation/
 │   ├── resources/seed.db    Bundled clean seed database
 │   ├── capabilities/        Tauri permission capability (main window)
 │   ├── icons/               Custom app icons (SVG/PNG/ICO)
-│   ├── tauri.conf.json      Product config, CSP, updater endpoint, bundle settings
+│   ├── installer/           Custom dark NSIS template, sidebar, OFL fonts + licenses, forensic_ui branding plugin
+│   ├── tauri.conf.json      Product config, CSP, updater endpoints, bundle/installer settings
 │   └── Cargo.toml           Rust dependencies (rust-version = 1.94)
-└── docs/                    Architecture, build, sync, signing, security, protocol, CI docs
+├── docs/                    Architecture, build, sync, signing, security, protocol, CI docs
+└── release/                 Local build artifacts (gitignored): standalone EXE, setup EXE + .sig
 ```
 
 Tooling outside this folder:
@@ -112,10 +152,13 @@ Tooling outside this folder:
 
 ---
 
-## Quick start (development)
+## Quick start (development only)
+
+These tools are only needed to build or modify the app; testers installing the
+release need none of them.
 
 Prerequisites: Windows 10/11 x64, Node.js 24+, Python 3.12+, Rust 1.94+
-(`stable`) with the MSVC toolchain, and WebView2.
+(`stable`) with the MSVC toolchain and Windows SDK, and WebView2.
 
 ```powershell
 cd GUIWorkStation
@@ -156,14 +199,40 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 
 ---
 
+## Signed updates and release channels
+
+- **Stable channel:** `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`,
+  published from a non-prerelease release marked Latest (for a plain version
+  such as `1.0.0`).
+- **Beta channel:** `https://github.com/<owner>/<repo>/releases/download/beta/latest.json`,
+  published from a rolling `beta` prerelease carrying only `latest.json`. Each
+  versioned prerelease tag (for example `v1.0.0-beta.1`) keeps its immutable
+  installer + `.sig` and its manifest points at that versioned tag.
+- **In-app selector:** Settings → *Signed app updates* offers **Auto / Stable /
+  Beta**. Auto resolves to beta for prerelease versions (the current
+  `1.0.0-beta.1` build) and stable for plain versions. Installation always
+  requires explicit confirmation and signature verification.
+- **Release pipeline:** pushing a `v<version>` tag matching
+  `tauri.conf.json` triggers `.github/workflows/release.yml`, which freezes the
+  sidecar, builds the EXE, builds and signs the custom NSIS installer, packages
+  the Sync Data Pack/SBOM/checksums/`latest.json`, and publishes the versioned
+  release plus (for beta) the rolling `beta` prerelease.
+- **Private-repository caveat:** unauthenticated updater URLs return 404 on a
+  private repository; testers download updated installers manually from the
+  private Releases page while signed in to GitHub. The repository must be made
+  public (or distribution moved to a publicly readable endpoint) for in-app
+  updates to work.
+
+---
+
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Frontend/backend/engine architecture, data flow, database schema, locks, performance and accessibility. |
-| [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md) | Toolchain, dev/build steps, sidecar freezing, runtime paths, environment variables, troubleshooting. |
+| [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md) | Toolchain, dev/build steps, sidecar freezing, custom NSIS installer theme, runtime paths, environment variables, troubleshooting. |
 | [docs/SYNC_AND_DATA_PACKS.md](docs/SYNC_AND_DATA_PACKS.md) | Local sync pipeline, removed-engine purge, rollback, Sync Data Pack format and installation. |
-| [docs/UPDATER_AND_SIGNING.md](docs/UPDATER_AND_SIGNING.md) | Tauri updater signing, `latest.json`, secrets, release tag contract. |
+| [docs/UPDATER_AND_SIGNING.md](docs/UPDATER_AND_SIGNING.md) | Tauri updater signing, stable/beta channels, `latest.json`, secrets, release tag contract. |
 | [docs/ENGINE_PROTOCOL.md](docs/ENGINE_PROTOCOL.md) | stdio JSON-lines engine contract, capabilities, job kinds, thresholds, validation warnings. |
 | [docs/SECURITY_PROVENANCE_AUDIT.md](docs/SECURITY_PROVENANCE_AUDIT.md) | Threat model, evidence integrity, audit hash chain, human-in-the-loop, data-pack security. |
 | [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md) | Local diagnostics, known verification gaps, honest limitations. |
@@ -179,7 +248,10 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 - Visual identity: dark detective / cyber / Mesopotamian theme — ziggurat,
   eight-pointed star and cuneiform/circuit motifs in bronze/gold (`#CFA55E`
   family) and cyan (`pulse`). Custom SVG/PNG/ICO assets live in
-  `public/logo.svg`, `src-tauri/icons/` and `src/components/brand/`.
+  `public/logo.svg`, `src-tauri/icons/` and `src/components/brand/`. The custom
+  NSIS installer uses the same logo, ink/bronze/cyan palette and bundled
+  Cinzel/Manrope/JetBrains Mono fonts (with OFL license texts installed under
+  `licenses/`).
 
 ## Credits
 
@@ -225,26 +297,27 @@ with MSVC, WebView2, PyInstaller 6.22.3):
 - Installer: custom dark NSIS installer/theme built from
   `src-tauri/installer/` (same logo, palette and fonts as the app; bundled OFL
   font licenses) plus updater `.sig`; the signature's trusted comment binds the
-  installer asset name and version `1.0.0-beta.1`. Interactive, passive
-  (`/P`), silent (`/S`), `/UPDATE`, maintenance/reinstall and
-  `/DELETEAPPDATA` uninstall flows were verified locally, including the
-  installed app's elevated launch.
+  installer asset name and version `1.0.0-beta.1`. Interactive, passive (`/P`),
+  silent (`/S`, `/S /NS /R`), `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA`
+  uninstall and Per-Monitor V2 DPI awareness were verified locally, including
+  the installed app's elevated launch.
 - Update channels: stable and beta GitHub Release manifests are separate;
   Settings offers Auto/Stable/Beta, Auto defaults prerelease builds to beta.
   The production updater keypair is stored outside the repository and the
   three GitHub Actions signing secrets are configured.
 - GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend,
-  Python engine/scripts and Rust backend jobs on `windows-latest`; check the
-  latest run on GitHub for current status.
+  Python engine/scripts and Rust backend jobs on `windows-latest`; CI passed on
+  the latest `main` commit.
 
 Still requiring a public release environment or an environment with the
 optional tool (see
 [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
 
 - Real GitHub Release publishing and end-to-end updater flow: no release tag
-  has been pushed, the repository is private (so unauthenticated channel
-  endpoints return 404 until made public), and no Windows Authenticode
-  certificate is provisioned.
+  has been pushed yet, the repository is private (so unauthenticated channel
+  endpoints return 404 until made public; testers can download release assets
+  manually while signed in), and no Windows Authenticode certificate is
+  provisioned (SmartScreen may show “Unknown publisher”).
 - Live memory-dump scoring with an actual memory image: the local Volatility 3
   Framework 2.28.2 executable was detected and validated, but no full memory
   image was available locally, so end-to-end dump scoring was not executed

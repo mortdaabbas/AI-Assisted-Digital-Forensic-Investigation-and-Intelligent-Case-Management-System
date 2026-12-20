@@ -1,8 +1,8 @@
 # AI-Assisted Digital Forensic Investigation and Intelligent Case Management System
 
-** Windows digital forensics workstation and ML-assisted investigation pipeline.**
+**Windows digital forensics workstation and ML-assisted investigation pipeline.**
 
-Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), *Contributors*
+Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), contributor)
 
 > Read-only evidence acquisition · Human-in-the-loop labelling and review · Offline-verified updates and Sync Data Packs · Nothing uploaded automatically
 
@@ -12,7 +12,7 @@ Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https:
 
 This repository contains the complete project in two complementary layers:
 
-- **`GUIWorkStation/`** — a standalone Windows x64 desktop application (Tauri v2 + Rust, React/TypeScript, and a frozen Python engine sidecar) for digital forensic triage, case management, dataset preparation, model testing and audit. It ships with its own clean SQLite database and never modifies or uploads host evidence.
+- **`GUIWorkStation/`** — a standalone Windows x64 desktop application (Tauri v2 + Rust, React/TypeScript, and a frozen Python engine sidecar) for digital forensic triage, case management, dataset preparation, model testing and audit. It ships with its own clean SQLite database, a custom dark NSIS installer and separate beta/stable signed update channels, and never modifies or uploads host evidence.
 - **Core Python pipeline** — supervised XGBoost models, feature extractors, artifact parsers, a metadata-only SQLite case ledger (`data/cases.db`), and a read-only local browser UI for cases, artifacts, features, runs, alerts, models and datasets.
 
 The desktop workstation is independent of the raw data and backend UI at runtime. It connects only through explicit local sync or an optional, offline-verified signed Sync Data Pack imported by the analyst.
@@ -37,7 +37,7 @@ The desktop workstation is independent of the raw data and backend UI at runtime
 - **Test Bench** — single and batch testing with per-engine probabilities, verdicts, evidence, validation warnings and JSON/HTML reports.
 - **Model Vault and Evidence Locker** — read-only model registry with manifests, metrics, split strategy and on-disk hash verification; content-addressed evidence with SHA-256 digests.
 - **Audit & Health** — append-only, hash-chained `ws_audit_log`, SQLite integrity checks and full-chain verification.
-- **Signed updates and Sync Data Packs** — Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation.
+- **Signed updates and Sync Data Packs** — Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation. Application updates use separate **stable** (non-prerelease Latest release) and **beta** (prerelease versioned releases plus rolling `beta` manifest) channels, selectable in Settings as Auto/Stable/Beta; Auto defaults prerelease builds such as `1.0.0-beta.1` to beta.
 
 ### Shared verdict thresholds
 
@@ -61,6 +61,7 @@ The thresholds **80 / 65 / 55** are fixed across training, scoring and the deskt
 │   ├── engine/                  Python sidecar (XGBoost, parsers, tests)
 │   ├── scripts/                 Sidecar freeze, seed DB and icon builders, release-helper tests
 │   ├── src-tauri/               Rust backend, bundled seed.db, capabilities, icons, config
+│   │   └── installer/           Custom dark NSIS template, sidebar, OFL fonts and branding plugin
 │   ├── docs/                    Architecture, build/runtime, sync/data packs, signing, security, CI
 │   └── README.md                Desktop workstation documentation
 ├── backend/
@@ -84,15 +85,54 @@ The thresholds **80 / 65 / 55** are fixed across training, scoring and the deskt
 
 ---
 
-## Quick start
+## Installing a release (testers)
 
-### Prerequisites
+The packaged desktop app is delivered as the signed Windows NSIS installer
+(`AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe`).
+It bundles the desktop EXE, the frozen Python engine sidecar (`forensic-engine.exe`
++ `_internal/`) and the clean `seed.db`, so testers **do not need Python, Node.js,
+Rust, MSVC, the Windows SDK, NSIS or any other build tool**.
+
+End-user requirements:
+
+- **Windows 10/11 x64**.
+- **Administrator account + UAC approval.** The app requires an elevated token;
+  a normal double-click shows **Access Denied** → click **Restart as Administrator**
+  (or launch with *Run as administrator*).
+- **WebView2 Evergreen Runtime.** Windows 11 usually includes it; if missing, the
+  installer downloads the bootstrapper, so internet is needed once (or preinstall
+  WebView2 Evergreen).
+- **Optional:** Volatility 3 (`vol.exe`/`vol.py`) for scoring an existing memory
+  image; live RAM capture is not implemented. Event-log and command-line scans
+  need only built-in Windows tools.
+- Disk space: installer ≈ 95 MB, installed app ≈ 250 MB, plus evidence/scan output.
+
+Current private-repository notes for collaborators/testers:
+
+- Testers must be added as repository collaborators and signed in to GitHub to
+  download release assets from the private **Releases** page.
+- Tauri updater signatures verify installer bytes, but there is no Authenticode
+  certificate yet, so SmartScreen may show **“Unknown publisher”**; click
+  **More info → Run anyway** and verify `SHA256SUMS.txt` from the release.
+- The in-app updater endpoints are unauthenticated GitHub URLs, so update checks
+  return 404 while the repository is private. Testers should install each new
+  `..._setup.exe` manually from Releases until the repository is public or the
+  distribution endpoint changes.
+- The standalone `GUIWorkStation/release/forensic-workstation.exe` is a local
+  build artifact, not a complete portable app; testers should use the installer.
+
+---
+
+## Quick start (development)
+
+### Prerequisites (building from source)
 
 - Windows 10/11 x64
 - Python 3.12+
 - Node.js 24+ and npm (desktop UI)
-- Rust stable (MSRV 1.94) with the MSVC toolchain and WebView2 (desktop shell)
-- Optional: [Volatility 3](https://github.com/volatilityfoundation/volatility3) (`vol`) for live memory scoring
+- Rust stable (MSRV 1.94) with the MSVC toolchain and Windows SDK (desktop shell)
+- WebView2 (desktop shell)
+- Optional: [Volatility 3](https://github.com/volatilityfoundation/volatility3) (`vol`) for existing memory-image scoring
 
 Raw forensic images (`*.raw`, `*.E01`, disk images, etc.) are gitignored and never committed.
 
@@ -153,17 +193,19 @@ The browser preview serves static seed data only; desktop-only actions (workspac
 
 Verified locally on Windows:
 
-- Frontend: TypeScript typecheck, 33 Vitest tests (8 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress and the gated Welcome screen), production build.
-- Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (14).
-- Rust: `cargo test --lib` (14 tests, including elevation and command-guard checks), release build and NSIS installer build with a local updater key.
+- Frontend: TypeScript typecheck, 34 Vitest tests (8 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress, the gated Welcome screen and update-channel API/types), production build.
+- Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (15, including separate beta/stable manifest validation).
+- Rust: `cargo test --lib` (17 tests, including elevation, command-guard checks and updater channel selection), release build and signed NSIS installer build with the production updater key patched in temporarily (committed `tauri.conf.json` keeps the placeholder).
 - Frozen Python sidecar: PyInstaller one-folder build (`forensic-engine.exe` + `_internal/`) and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
 - Rebuilt release EXE: verified elevated (Welcome engine-start progress then pre-flight checks enabled entry; selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference) and non-elevated (explicit Access Denied screen blocks the app). A command-line-only Machine Test scan also completed end-to-end (`SUCCEEDED`, three hashed artefacts, saved to Scan History).
-- Installer: NSIS installer and updater `.sig` generated (trusted comment binds asset name and version `1.0.0-beta.1`); silent install/launch/uninstall were verified on an earlier local build with a local updater key.
-- GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend, Python engine/scripts and Rust backend jobs on `windows-latest`.
+- Installer: custom dark NSIS template (`GUIWorkStation/src-tauri/installer/`) with branded sidebar, bundled OFL fonts and branding plugin, plus updater `.sig` (trusted comment binds asset name and version `1.0.0-beta.1`). Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`), `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA` uninstall and Per-Monitor V2 DPI awareness were verified locally.
+- Update channels: stable and beta manifests use separate GitHub Releases endpoints, with Auto/Stable/Beta in Settings; Auto defaults prerelease builds to beta. The production updater keypair is stored outside the repository and the three GitHub Actions secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) are configured.
+- GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend, Python engine/scripts and Rust backend jobs on `windows-latest`; CI passed on the latest `main` commit.
 
-Still requiring release secrets or a real evidence image:
+Still requiring a public release environment or real evidence:
 
-- Real GitHub Release publishing and updater flow (requires production signing secrets, Windows code-signing certificate and a public release).
+- Real GitHub Release publishing and end-to-end updater installation: no release tag has been pushed yet, and the repository is private, so unauthenticated updater endpoints return 404 until it is made public (testers can still install downloaded release assets manually while signed in to GitHub).
+- Authenticode code signing of the EXE/installer (no certificate provisioned); SmartScreen may show “Unknown publisher”.
 - Live memory-dump scoring with an actual memory image: the local Volatility 3 Framework 2.28.2 executable was detected and validated, but no full memory image was available locally, so unavailable sources are reported honestly.
 
 See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md) for the full list of known verification gaps.
@@ -174,11 +216,11 @@ See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/D
 
 | Document | Contents |
 | --- | --- |
-| [`GUIWorkStation/README.md`](GUIWorkStation/README.md) | Desktop workstation features, repository layout, development and build quick start |
+| [`GUIWorkStation/README.md`](GUIWorkStation/README.md) | Desktop workstation features, tester install requirements, release channels, repository layout, development and build quick start |
 | [`GUIWorkStation/docs/ARCHITECTURE.md`](GUIWorkStation/docs/ARCHITECTURE.md) | Frontend, Rust host and Python sidecar architecture; database schema; locking and accessibility |
-| [`GUIWorkStation/docs/BUILD_AND_RUNTIME.md`](GUIWorkStation/docs/BUILD_AND_RUNTIME.md) | Toolchain, build steps, sidecar freezing, runtime paths and environment variables |
+| [`GUIWorkStation/docs/BUILD_AND_RUNTIME.md`](GUIWorkStation/docs/BUILD_AND_RUNTIME.md) | Toolchain, build steps, sidecar freezing, custom NSIS installer theme, runtime paths and environment variables |
 | [`GUIWorkStation/docs/SYNC_AND_DATA_PACKS.md`](GUIWorkStation/docs/SYNC_AND_DATA_PACKS.md) | Local sync pipeline, rollback and signed Sync Data Pack format |
-| [`GUIWorkStation/docs/UPDATER_AND_SIGNING.md`](GUIWorkStation/docs/UPDATER_AND_SIGNING.md) | Updater signing, `latest.json`, release secrets and asset naming |
+| [`GUIWorkStation/docs/UPDATER_AND_SIGNING.md`](GUIWorkStation/docs/UPDATER_AND_SIGNING.md) | Updater signing, beta/stable channels, `latest.json`, release secrets and asset naming |
 | [`GUIWorkStation/docs/SECURITY_PROVENANCE_AUDIT.md`](GUIWorkStation/docs/SECURITY_PROVENANCE_AUDIT.md) | Threat model, evidence integrity, audit hash chain and data-pack security |
 | [`GUIWorkStation/docs/ENGINE_PROTOCOL.md`](GUIWorkStation/docs/ENGINE_PROTOCOL.md) | Stdio JSON-lines engine contract, capabilities and job kinds |
 | [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md) | Local diagnostics and honest verification limitations |
