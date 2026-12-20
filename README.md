@@ -1,6 +1,6 @@
 # AI-Assisted Digital Forensic Investigation and Intelligent Case Management System
 
-**Local-first Windows digital forensics workstation and ML-assisted investigation pipeline.**
+** Windows digital forensics workstation and ML-assisted investigation pipeline.**
 
 Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), contributor)
 
