@@ -193,6 +193,52 @@ class LatestJsonTests(unittest.TestCase):
         with self.assertRaises(latest_json.LatestJsonError):
             latest_json.build_latest_json("1.0.0", "v1", "owner/repo", "a.exe", "not base64", "")
 
+    def test_separate_beta_and_stable_channels(self) -> None:
+        signature = base64.b64encode(b"signature bytes").decode("ascii")
+        self.assertEqual(latest_json.channel_for_version("1.0.0-beta.1"), "beta")
+        self.assertEqual(latest_json.channel_for_version("1.0.0"), "stable")
+        beta = latest_json.build_latest_json(
+            version="1.0.0-beta.1",
+            tag="v1.0.0-beta.1",
+            repository="owner/repo",
+            asset_name="app_1.0.0-beta.1_x64-setup.exe",
+            signature=signature,
+            notes="Beta notes",
+            pub_date="2026-12-18T00:00:00Z",
+            channel="beta",
+        )
+        stable = latest_json.build_latest_json(
+            version="1.0.0",
+            tag="v1.0.0",
+            repository="owner/repo",
+            asset_name="app_1.0.0_x64-setup.exe",
+            signature=signature,
+            notes="Stable notes",
+            pub_date="2026-12-19T00:00:00Z",
+            channel="stable",
+        )
+        self.assertEqual(beta["version"], "1.0.0-beta.1")
+        self.assertEqual(stable["version"], "1.0.0")
+        self.assertIn("/releases/download/v1.0.0/", stable["platforms"]["windows-x86_64"]["url"])
+        self.assertEqual(
+            latest_json.channel_endpoint("owner/repo", "stable"),
+            "https://github.com/owner/repo/releases/latest/download/latest.json",
+        )
+        self.assertEqual(
+            latest_json.channel_endpoint("owner/repo", "beta"),
+            "https://github.com/owner/repo/releases/download/beta/latest.json",
+        )
+        with self.assertRaises(latest_json.LatestJsonError):
+            latest_json.build_latest_json(
+                "1.0.0-beta.1", "v1.0.0-beta.1", "owner/repo", "a.exe", signature, "", channel="stable"
+            )
+        with self.assertRaises(latest_json.LatestJsonError):
+            latest_json.build_latest_json(
+                "1.0.0", "v1.0.0", "owner/repo", "a.exe", signature, "", channel="beta"
+            )
+        with self.assertRaises(latest_json.LatestJsonError):
+            latest_json.channel_endpoint("owner/repo", "nightly")
+
 
 class ConfigPatchTests(unittest.TestCase):
     def test_patches_pubkey_and_engine_resource_once(self) -> None:

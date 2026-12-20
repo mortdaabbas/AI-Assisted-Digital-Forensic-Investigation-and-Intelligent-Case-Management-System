@@ -24,7 +24,7 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (8 files / 33 tests)
+npm run test         # Vitest (8 files / 34 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
@@ -192,6 +192,39 @@ Note: the workspace does not commit `Cargo.lock`; CI generates it on the
 build machine. If you commit a lockfile later, update the CI cache settings
 accordingly.
 
+### Custom NSIS installer theme
+
+The NSIS package is built from the repository template
+`src-tauri/installer/installer.nsi` (selected via
+`bundle.windows.nsis.template`) instead of stock Tauri defaults. It keeps the
+functional Tauri NSIS workflow (install modes, update/uninstall handling,
+shortcuts, registry, uninstaller) and layers the app's visual identity on top:
+
+| Path | Purpose |
+| --- | --- |
+| `installer/installer.nsi` | Adapted Tauri v2 NSIS template; includes the brand/theme files, bundles sidebar bitmap, custom pages, and font licenses. |
+| `installer/forensic_brand.nsh` | Palette matching `src/index.css` (ink/bronze/cyan), MUI copy, font extraction macro, GDI font/control helpers. |
+| `installer/forensic_theme.nsh` | English LangString overrides for single-line header subtitles and per-page SHOW callbacks that colour and font each control. |
+| `installer/pages/reinstall.nsh`, `uninstall-confirm.nsh` | Maintenance/reinstall and uninstall confirmation pages with dark-skinned controls. |
+| `installer/assets/sidebar.bmp` | 164x314 branded welcome/finish sidebar (same logo/palette as the app). |
+| `installer/fonts/` | Cinzel SemiBold, Manrope (Regular/Medium/SemiBold/Bold) and JetBrains Mono (Regular/Medium) TTFs. OFL license texts in `fonts/licenses/` are installed to `$INSTDIR\licenses` and removed by the uninstaller. |
+| `installer/plugins/forensic_ui.dll` + `installer/source/forensic_ui.c` | Small NSIS x86-unicode branding plugin: loads embedded fonts, applies dark title bars, subclasses and paints buttons/toggles/progress bars/log panels/groups/edits. |
+
+The plugin pins its DLL in memory while running so its subclasses and global
+state survive NSIS plugin unload/reload cycles; `PBM_GETRANGE` low/high limits
+are read with the correct `wParam` so the bronze progress fill tracks real
+install progress. Static font families are registered with GDI names that do
+not collide with Windows system fonts (`Cinzel SemiBold`, `Manrope`,
+`Manrope Medium`, `Manrope SemiBold`, `Manrope Bold`, `JetBrains Mono`,
+`JetBrains Mono Medium`).
+
+The template does not change updater signing: `createUpdaterArtifacts: true`
+still signs the final installer bytes and writes the `.sig`. The local build
+recipe uses a patched `tauri.conf.json` (production public key + engine
+resource) and restores the committed placeholder configuration afterward. If a
+previous probe left `*-setup.exe`, `Un_A.exe` or the installed app running,
+stop those processes before deleting or rebuilding bundle output.
+
 ---
 
 ## Environment variables
@@ -245,7 +278,7 @@ engine status lines, counts and messages emitted by the engine.
 | Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights even though the app itself requires an Administrator token (for example a channel protected by additional ACLs or a missing service). The source is listed in `unavailable_sources`; nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
-| Update check fails with a network/endpoint error | GitHub is unreachable or no release exists. The failure is audited (`update_check_failed`); nothing is downloaded or installed. |
+| Update check fails with a network/endpoint error | GitHub is unreachable, the repository is private, or no release exists on the selected channel. The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.0.0-beta.1`. |
 | `npm run dev` buttons are disabled | Browser preview is a read-only snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
 
 ---
@@ -253,23 +286,31 @@ engine status lines, counts and messages emitted by the engine.
 ## Local verification limitations
 
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.12 build
-environment, PyInstaller 6.22.3, WebView2): the frontend, engine and helper
-suites, frozen sidecar build and `--capabilities` probe, Rust `cargo test --lib`,
-release build and `npx tauri build --bundles nsis --ci` with a local updater
-key, and the rebuilt EXE's Welcome pre-flight flow (including selecting a local
-Volatility 3 executable).
+environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
+Vitest 8 files / 34 tests, `npm run build`), engine suite (149 tests),
+release-script suite (15 tests), Rust `cargo test --lib` (17 tests), frozen
+one-folder sidecar build and `--capabilities` probe, release build and
+`npx tauri build --bundles nsis --ci` with the production updater key patched
+in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting
+a local Volatility 3 executable), and the custom NSIS installer/uninstaller in
+interactive, passive, silent, `/UPDATE` and `/DELETEAPPDATA` modes (including
+the real maintenance/reinstall page and progress fill).
 
-The following still require a release environment or real evidence and are
-**not** claimed as verified locally:
+The production updater keypair exists outside the repository and all three
+GitHub Actions signing secrets are configured. The following still require a
+release environment or real evidence and are **not** claimed as verified
+locally:
 
 - Live memory-dump scoring against a real memory image: Volatility 3 Framework
   2.28.2 was detected and validated by the capability probe at a local
   executable path, but no full memory image was available to score.
-- Real GitHub Release publishing/updater flow and production Sync Data Pack
-  signing (production signing secrets, Windows code-signing certificate and a
-  published release are not configured here; local builds use a local updater
-  key and the committed `tauri.conf.json` keeps the placeholder).
-- Authenticode code signing of the EXE/installer (no certificate provisioned).
+- Real GitHub Release publishing and end-to-end updater installation: no
+  release tag has been pushed and the repository is private, so the
+  unauthenticated release endpoints return 404 until it is made public (or
+  distribution moves to a publicly readable endpoint).
+- Authenticode code signing of the EXE/installer (no certificate provisioned);
+  Windows SmartScreen may report an unknown publisher even though the Tauri
+  updater signature verifies the installer bytes.
 
 See [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md) for the
 operational limits of the app itself.

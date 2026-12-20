@@ -106,4 +106,23 @@ describe("api tauri error normalization", () => {
 
     await expect(api.syncNow()).rejects.toBe(original);
   });
+
+  it("passes the selected release channel to the signed updater commands", async () => {
+    const invoke = vi.fn(async (command: string, _args?: unknown) =>
+      command === "check_for_updates"
+        ? { state: "synced", last_synced_at: null, data_version: null, source_commit: null, message: "ok", changed: 0 }
+        : undefined,
+    );
+    window.__TAURI_INTERNALS__ = {
+      invoke,
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    await api.checkForUpdates("beta");
+    expect(invoke.mock.calls[0]?.[0]).toBe("check_for_updates");
+    expect(invoke.mock.calls[0]?.[1]).toEqual({ channel: "beta" });
+
+    await api.installUpdate("stable");
+    expect(invoke.mock.calls[1]?.[0]).toBe("install_update");
+    expect(invoke.mock.calls[1]?.[1]).toEqual({ channel: "stable" });
+  });
 });

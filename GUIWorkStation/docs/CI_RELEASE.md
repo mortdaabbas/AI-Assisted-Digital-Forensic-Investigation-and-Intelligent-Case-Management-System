@@ -7,7 +7,7 @@ from `main`; only pushed version tags `v*` trigger a release.
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | `ci.yml` | `push` to `main`, `pull_request`, `workflow_dispatch` | Validate frontend, Python engine/scripts, sidecar freeze, and Rust backend on `windows-latest`. Read-only (`contents: read`). |
-| `release.yml` | `push` tag `v*` | Build, sign, package and publish the Windows installer, Sync Data Pack, SBOM and checksums to a GitHub Release (`contents: write`). |
+| `release.yml` | `push` tag `v*` | Build, sign, package and publish the Windows installer, Sync Data Pack, SBOM and checksums to a GitHub Release (`contents: write`). Prerelease versions publish to the **beta** channel; plain versions publish to **stable**. |
 
 > Both workflows are checked by YAML parsing locally. CI runs on GitHub; the
 > `rust` and `release` jobs set `CARGO_TARGET_DIR=D:/forensic-target` so Cargo and
@@ -62,6 +62,13 @@ lockfile is added later, consider switching CI to `--locked`.
 - Tag must be `v<version>` where `<version>` equals `tauri.conf.json`
   `"version"` (currently `1.0.0-beta.1`, so tag `v1.0.0-beta.1`). A mismatch
   fails immediately.
+- The workflow derives `RELEASE_CHANNEL` from the version: a semver prerelease
+  (`-beta.N`, `-rc.N`, …) maps to `beta`; a plain `x.y.z` version maps to
+  `stable`. The same rule is enforced again by `build_latest_json.py`.
+- The repository must be public (or release assets publicly reachable) for
+  unauthenticated Tauri updater clients to fetch either channel's
+  `latest.json`; a private repository makes the documented endpoints return
+  404.
 - Required repository secrets (fail fast if missing/empty/placeholder):
 
 | Secret | Purpose |
@@ -123,16 +130,28 @@ lockfile is added later, consider switching CI to `--locked`.
     `build_sbom.py --repo-root . --output $RUNNER_TEMP/release-assets/sbom.cdx.json
     --version <version> --require-cargo-lock`.
 13. **Build `latest.json`** with `build_latest_json.py` (version, tag,
-    repository, normalized asset name, `.sig` contents, release notes).
+    `--channel "$RELEASE_CHANNEL"`, repository, normalized asset name, `.sig`
+    contents, release notes). The script rejects a version/channel mismatch;
+    asset URLs always point at the immutable versioned tag
+    (`/releases/download/v<version>/<asset>`).
 14. **Write checksums**: `build_checksums.py --dir $RUNNER_TEMP/release-assets` →
     `SHA256SUMS.txt` covering all assets in `$RUNNER_TEMP/release-assets/`.
-15. **Publish GitHub Release** via `gh`:
-    - If release exists: `gh release upload "$tag" "$RUNNER_TEMP/release-assets"/* --clobber`
-      then `gh release edit "$tag" --latest ...`.
-    - Else: `gh release create "$tag" "$RUNNER_TEMP/release-assets"/* --verify-tag --latest
-      --title ... --notes-file ...`.
+15. **Publish GitHub Release** via `gh`, separated by channel:
+    - **Stable (`X.Y.Z`):** create/update the versioned release, attach all
+      assets and mark it `--latest` (not prerelease). This makes
+      `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`
+      resolve to the release's `latest.json`.
+    - **Beta (`X.Y.Z-beta.N`):** create/update the versioned release from the
+      tag as `--prerelease` and **not** latest; all assets (installer + `.sig`,
+      data pack, SBOM, `SHA256SUMS.txt`, `latest.json`) stay on that immutable
+      prerelease. Then create/update a single rolling prerelease with tag
+      `beta` (`--target $GITHUB_SHA`, `--prerelease`, not latest) and upload
+      only the newest `latest.json` with `--clobber`. This makes
+      `https://github.com/<owner>/<repo>/releases/download/beta/latest.json`
+      resolve to the beta manifest while stable stays at
+      `/releases/latest/download/latest.json`.
 
-Published release assets:
+Published release assets (on the versioned release for both channels):
 
 ```
 AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe
@@ -143,10 +162,9 @@ latest.json
 SHA256SUMS.txt
 ```
 
-The Tauri updater endpoint
-(`https://github.com/<owner>/<repo>/releases/latest/download/latest.json`)
-resolves because the release is published as `--latest` (not draft, not
-prerelease).
+The rolling `beta` prerelease additionally contains `latest.json` for the
+current beta build. Both channel manifests point their installer URL at the
+immutable version tag of the release that produced them.
 
 ---
 
@@ -156,7 +174,7 @@ prerelease).
 | --- | --- | --- |
 | `patch_tauri_config.py` | Patches `plugins.updater.pubkey`, adds engine resource to `bundle.resources`. | Rejects placeholder/empty pubkey; `--require-engine-file` requires the file to exist; idempotent. |
 | `build_data_pack.py` | `prepare`: stage payload + manifest. `package`: verify + deterministic zip. | SQLite `integrity_check` + required tables; per-file ≤ 512 MiB, total ≤ 2 GiB; JSON-only model/result allow-list; duplicate/tamper/unsafe-path rejection; manifest + signature presence; fixed 1980 zip timestamps and sorted entry order; atomic write via `.tmp` + `os.replace`. Mirrors the Rust allow-list. |
-| `build_latest_json.py` | Writes Tauri `latest.json`. | Semver-ish version validation, safe asset filename regex, base64 signature validation, `https://` URL from repository + tag + asset, `windows-x86_64` platform key. |
+| `build_latest_json.py` | Writes Tauri `latest.json` for the stable or beta channel (`--channel`). | Semver validation; version prerelease state must match the requested channel; channel-to-endpoint mapping; safe asset filename regex; base64 signature validation; `https://` URL from repository + tag + asset; `windows-x86_64` platform key. |
 | `build_sbom.py` | Deterministic CycloneDX 1.5 JSON. | Versions/roots from lockfiles; npm from `GUIWorkStation/package-lock.json`; Cargo crates from `src-tauri/Cargo.lock` excluding workspace packages (entries without `source`); Python from pinned `requirements.txt` + `requirements-build.txt`; `--require-cargo-lock` fails if no lock; fixed UUID5 serial and `SOURCE_DATE_EPOCH`-driven timestamp. |
 | `build_checksums.py` | Writes `SHA256SUMS.txt` (`<hex>  <name>`) sorted by filename. | Fails if the directory does not exist; skips the output file itself so re-runs stay stable. |
 
@@ -178,13 +196,15 @@ All helpers use only the Python standard library.
 
 ## Tests covering the pipeline
 
-`GUIWorkStation/scripts/tests/test_release_scripts.py` exercises:
+`GUIWorkStation/scripts/tests/test_release_scripts.py` (15 tests) exercises:
 
 - data pack `prepare` (filters removed engines, non-JSON, enforces required
   `payload/data/cases.db`), deterministic `package`, tampered file, extra
   unlisted file, unsafe manifest paths, missing/empty signature, allow-list
   parity between Python and Rust;
-- `build_latest_json.py` (validation errors and generated shape);
+- `build_latest_json.py` (validation errors, generated shape, separate
+  beta/stable channels, endpoint mapping, and rejection of version/channel
+  mismatches);
 - `patch_tauri_config.py` (idempotence, placeholder rejection, missing engine
   resource);
 - `build_checksums.py`;
@@ -202,13 +222,21 @@ Run them with:
 
 ## Post-release checklist
 
-1. Confirm the workflow succeeded and the release is published as Latest.
+1. Confirm the workflow succeeded and the channel layout is correct:
+   - stable release is published as Latest (not prerelease) and
+     `/releases/latest/download/latest.json` serves its manifest;
+   - beta version release is a prerelease (not Latest) and the rolling `beta`
+     prerelease serves the newest manifest at
+     `/releases/download/beta/latest.json`.
+   - the repository is public, otherwise unauthenticated updater endpoints
+     return 404.
 2. Download `SHA256SUMS.txt` through a separate channel and verify each asset
    (`Get-FileHash <asset> -Algorithm SHA256`).
-3. Install the previous version on a clean Windows VM, point at the release
-   (or let it check the real endpoint), confirm the update prompt, verify the
-   update installs and relaunches, and confirm `Audit & Health` shows
-   `update_installed`.
+3. Install the previous version on a clean Windows VM, select Auto/Stable/Beta
+   in Settings (auto resolves to beta for the current `1.0.0-beta.1` build),
+   confirm the channel-specific update prompt, verify the update installs and
+   relaunches, and confirm `Audit & Health` shows `update_installed` with the
+   selected channel and endpoint.
 4. In Settings → Sync Data Pack, pick the released pack zip → verify
    succeeds offline → confirm install → check `data_pack_installed` audit entry
    and merged rows/counts.

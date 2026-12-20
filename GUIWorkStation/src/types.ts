@@ -1,5 +1,8 @@
 export type Verdict = "MALICIOUS" | "SUSPICIOUS" | "BENIGN" | string | null;
 
+/** Update channel preference: auto follows the installed build's prerelease state. */
+export type UpdateChannelPreference = "auto" | "stable" | "beta";
+
 export interface RuntimeStatus {
   elevated: boolean;
   admin_required: boolean;

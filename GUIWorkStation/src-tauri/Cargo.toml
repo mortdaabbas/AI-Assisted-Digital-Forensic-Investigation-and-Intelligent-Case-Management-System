@@ -1,7 +1,7 @@
 [package]
 name = "forensic-workstation"
 version = "1.0.0-beta.1"
-description = "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System - local-first digital forensics workstation"
+description = "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System - digital forensics workstation"
 authors = ["Abdullah Fadil Korjy", "Mortada Abbas Fadil"]
 edition = "2021"
 rust-version = "1.94"

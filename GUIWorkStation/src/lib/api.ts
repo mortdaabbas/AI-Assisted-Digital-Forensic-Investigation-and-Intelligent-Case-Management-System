@@ -8,6 +8,7 @@ import type {
   StageResult,
   SyncStatus,
   TableData,
+  UpdateChannelPreference,
 } from "@/types";
 
 declare global {
@@ -162,7 +163,7 @@ export const api = {
     await call<void>("save_candidate", { candidate });
   },
 
-  async checkForUpdates(): Promise<SyncStatus> {
+  async checkForUpdates(channel: UpdateChannelPreference = "auto"): Promise<SyncStatus> {
     if (!isTauriRuntime()) {
       return {
         ...(await loadPreview()).sync,
@@ -170,7 +171,7 @@ export const api = {
         message: "Update checks are available in the desktop app.",
       };
     }
-    return call<SyncStatus>("check_for_updates");
+    return call<SyncStatus>("check_for_updates", { channel });
   },
 
   async subscribeJobEvents(handler: (event: JobEvent) => void): Promise<() => void> {
@@ -290,9 +291,9 @@ export const api = {
     };
   },
 
-  async installUpdate(): Promise<void> {
+  async installUpdate(channel: UpdateChannelPreference = "auto"): Promise<void> {
     if (!isTauriRuntime()) throw new Error("Updates can only be installed in the desktop app.");
-    await call<void>("install_update");
+    await call<void>("install_update", { channel });
   },
 
   async checkDataPack(path: string): Promise<DataPackCheck> {

@@ -1,6 +1,6 @@
 # Security, Provenance and Audit
 
-AI-Assisted Digital Forensic Investigation and Intelligent Case Management System is a local-first forensic workstation. This document
+AI-Assisted Digital Forensic Investigation and Intelligent Case Management System is a forensic workstation. This document
 records the trust model, integrity guarantees and the exact boundaries of what
 the application does and does not do.
 

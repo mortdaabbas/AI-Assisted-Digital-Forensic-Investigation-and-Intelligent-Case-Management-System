@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { UpdateChannelPreference } from "@/types";
 
 export interface AppSettings {
   reducedMotion: boolean;
@@ -7,9 +8,12 @@ export interface AppSettings {
   denseTables: boolean;
   consoleFollow: boolean;
   volatilityPath: string;
+  updateChannel: UpdateChannelPreference;
 }
 
-export type BooleanSettingKey = Exclude<keyof AppSettings, "volatilityPath">;
+export type BooleanSettingKey = Exclude<keyof AppSettings, "volatilityPath" | "updateChannel">;
+
+const VALID_CHANNELS: readonly string[] = ["auto", "stable", "beta"];
 
 const DEFAULTS: AppSettings = {
   reducedMotion: false,
@@ -18,6 +22,7 @@ const DEFAULTS: AppSettings = {
   denseTables: false,
   consoleFollow: true,
   volatilityPath: "",
+  updateChannel: "auto",
 };
 
 const STORAGE_KEY = "forensic-workstation-settings";
@@ -26,7 +31,10 @@ function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<AppSettings>) };
+    const stored = JSON.parse(raw) as Partial<AppSettings>;
+    const merged: AppSettings = { ...DEFAULTS, ...stored };
+    if (!VALID_CHANNELS.includes(merged.updateChannel)) merged.updateChannel = "auto";
+    return merged;
   } catch {
     return DEFAULTS;
   }

@@ -30,6 +30,7 @@ export function TopBar() {
   const { data } = useBootstrap();
   const setPaletteOpen = useAppStore((state) => state.setPaletteOpen);
   const setMobileNavOpen = useAppStore((state) => state.setMobileNavOpen);
+  const updateChannel = useAppStore((state) => state.settings.updateChannel);
   const syncNow = useSyncNow();
   const checkUpdates = useCheckUpdates();
   const route = TITLES.find((item) => item.test(location.pathname)) || TITLES[0];
@@ -46,8 +47,8 @@ export function TopBar() {
     if (!api.isTauri() || autoChecked.current) return;
     autoChecked.current = true;
     manualCheck.current = false;
-    checkUpdates.mutate();
-  }, [checkUpdates]);
+    checkUpdates.mutate(updateChannel);
+  }, [checkUpdates, updateChannel]);
 
   return (
     <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/72 backdrop-blur-xl">
@@ -93,11 +94,11 @@ export function TopBar() {
           type="button"
           onClick={() => {
             manualCheck.current = true;
-            checkUpdates.mutate();
+            checkUpdates.mutate(updateChannel);
           }}
           disabled={checkUpdates.isPending}
           className="hidden h-9 items-center gap-2 rounded-xl border border-bronze-300/18 bg-bronze-400/[0.06] px-3 text-[11px] font-semibold text-bronze-200 transition hover:border-bronze-300/40 xl:flex"
-          title="Check GitHub for a newer workstation release"
+          title={`Check GitHub for a newer signed ${updateChannel === "auto" ? "matching" : updateChannel} workstation release`}
         >
           {checkUpdates.isPending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : updateInfo?.update_available ? <Sparkles className="h-3.5 w-3.5" /> : <CloudDownload className="h-3.5 w-3.5" />}
           {checkUpdates.isPending ? "Checking…" : updateInfo?.update_available ? `Update ${updateInfo.latest_app_version}` : "Updates"}

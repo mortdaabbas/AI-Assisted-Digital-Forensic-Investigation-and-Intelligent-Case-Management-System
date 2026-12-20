@@ -37,7 +37,7 @@ import { RequirementsPanel } from "@/components/RequirementsPanel";
 import { useRequirementCheck } from "@/lib/requirements";
 import { formatDateTime, formatNumber, relativeTime, truncateMiddle } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import type { DataPackCheck, SyncStatus } from "@/types";
+import type { DataPackCheck, SyncStatus, UpdateChannelPreference } from "@/types";
 
 const SETTING_META: Array<{
   key: BooleanSettingKey;
@@ -146,6 +146,10 @@ export function Settings() {
   const sync = data?.sync;
   const syncing = syncNow.isPending || sync?.state === "syncing";
   const updateInfo = updateResult || checkUpdates.data || null;
+  const appVersion = data?.app.version || "";
+  const autoUpdateChannel: "stable" | "beta" = appVersion.includes("-") ? "beta" : "stable";
+  const effectiveUpdateChannel: "stable" | "beta" =
+    settings.updateChannel === "auto" ? autoUpdateChannel : settings.updateChannel;
 
   const diagnostics = useMemo(
     () => ({
@@ -170,11 +174,12 @@ export function Settings() {
         ? {
             update_available: updateInfo.update_available ?? false,
             latest_app_version: updateInfo.latest_app_version ?? null,
+            channel: effectiveUpdateChannel,
             message: updateInfo.message,
           }
         : null,
     }),
-    [data, settings, updateInfo],
+    [data, settings, updateInfo, effectiveUpdateChannel],
   );
 
   const pickWorkspace = async () => {
@@ -200,11 +205,18 @@ export function Settings() {
     }
   };
 
+  const changeUpdateChannel = (channel: UpdateChannelPreference) => {
+    setSetting("updateChannel", channel);
+    setUpdateResult(null);
+    setUpdateError(null);
+    setInstallMessage(null);
+  };
+
   const runUpdateCheck = async () => {
     setUpdateError(null);
     setInstallMessage(null);
     try {
-      const result = await checkUpdates.mutateAsync();
+      const result = await checkUpdates.mutateAsync(settings.updateChannel);
       setUpdateResult(result);
     } catch (error) {
       setUpdateError(error instanceof Error ? error.message : String(error));
@@ -213,13 +225,13 @@ export function Settings() {
 
   const installUpdate = async () => {
     const confirmed = window.confirm(
-      "Install the signed application update now?\n\nThe app will download the verified release from GitHub and restart. Data packs and evidence are not uploaded. Save any running jobs first.",
+      `Install the signed ${effectiveUpdateChannel} application update now?\n\nThe app will download the verified release from GitHub and restart. Data packs and evidence are not uploaded. Save any running jobs first.`,
     );
     if (!confirmed) return;
     setInstalling(true);
     setInstallMessage(null);
     try {
-      await api.installUpdate();
+      await api.installUpdate(settings.updateChannel);
       setInstallMessage({ tone: "ok", text: "Signed update installed. The app will restart if the updater did not already relaunch it." });
     } catch (error) {
       setInstallMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
@@ -301,6 +313,7 @@ export function Settings() {
       ] as Array<[BooleanSettingKey, boolean]>
     ).forEach(([key, value]) => setSetting(key, value));
     setSetting("volatilityPath", "");
+    setSetting("updateChannel", "auto");
   };
 
   return (
@@ -311,7 +324,7 @@ export function Settings() {
         description="Workspace location, local sync, signed application updates, accessibility preferences and diagnostics. Machine evidence stays on this computer; only explicit update checks contact GitHub."
         actions={
           <>
-            <Pill tone={preview ? "bronze" : "mint"} icon={<Lock className="h-3 w-3" />}>{preview ? "preview snapshot" : "local-first desktop"}</Pill>
+            <Pill tone={preview ? "bronze" : "mint"} icon={<Lock className="h-3 w-3" />}>{preview ? "preview snapshot" : "offline desktop"}</Pill>
             <Pill tone="slate">v{data?.app.display_version || "1.0beta"}</Pill>
           </>
         }
@@ -516,11 +529,43 @@ export function Settings() {
                       <CloudDownload className="h-3.5 w-3.5 text-bronze-300" /> Signed app updates (GitHub Releases)
                     </div>
                     <div className="mt-1 text-[10.5px] leading-relaxed text-mist-400">
-                      Checks GitHub Releases for a newer signed AI-Assisted Digital Forensic Investigation and Intelligent Case Management System build. Installation always waits for
+                      Checks the selected GitHub Releases channel for a newer signed AI-Assisted Digital Forensic Investigation and Intelligent Case Management System build. Installation always waits for
                       your confirmation and verifies the signature before running the installer.
                     </div>
+                    <div className="mt-3 rounded-lg border border-white/6 bg-ink-950/35 p-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">Release channel</div>
+                          <div className="mt-1 text-[10px] leading-relaxed text-mist-400">
+                            {settings.updateChannel === "auto"
+                              ? `Auto follows this build's prerelease version (currently ${autoUpdateChannel}).`
+                              : effectiveUpdateChannel === "beta"
+                                ? "Beta follows signed prerelease builds published to the rolling beta channel."
+                                : "Stable follows only non-prerelease signed releases."}
+                          </div>
+                        </div>
+                        <div role="group" aria-label="Update channel" className="inline-flex shrink-0 overflow-hidden rounded-lg border border-white/8 bg-white/[0.02] p-0.5">
+                          {(["auto", "stable", "beta"] as const).map((channel) => (
+                            <button
+                              key={channel}
+                              type="button"
+                              onClick={() => changeUpdateChannel(channel)}
+                              disabled={preview}
+                              aria-pressed={settings.updateChannel === channel}
+                              className={cn(
+                                "rounded-md px-2.5 py-1 font-mono text-[10px] transition",
+                                settings.updateChannel === channel ? "bg-bronze-400/15 text-bronze-200" : "text-mist-400 hover:text-mist-200",
+                                preview && "cursor-not-allowed opacity-50",
+                              )}
+                            >
+                              {channel === "auto" ? `Auto (${autoUpdateChannel})` : channel === "beta" ? "Beta" : "Stable"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
                     {updateInfo && (
-                      <div className={cn("mt-2 flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[10.5px] leading-relaxed", updateInfo.update_available ? "border-bronze-300/25 bg-bronze-400/[0.07] text-bronze-100" : "border-mint-400/15 bg-mint-400/[0.04] text-mist-300")}>
+                      <div className={cn("mt-3 flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[10.5px] leading-relaxed", updateInfo.update_available ? "border-bronze-300/25 bg-bronze-400/[0.07] text-bronze-100" : "border-mint-400/15 bg-mint-400/[0.04] text-mist-300")}>
                         {updateInfo.update_available ? <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" /> : <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />}
                         <span>
                           {updateInfo.message}
@@ -558,12 +603,15 @@ export function Settings() {
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
-                    <Download className="h-3.5 w-3.5 text-bronze-300" /> Code / EXE channel
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
+                      <Download className="h-3.5 w-3.5 text-bronze-300" /> Code / EXE channel
+                    </div>
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-bronze-300">{effectiveUpdateChannel}</span>
                   </div>
                   <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
-                    Tauri v2 signed updater from GitHub Releases. Verifies publisher signature before install. Only
-                    installed after explicit confirmation.
+                    Tauri v2 signed updater from GitHub Releases with separate stable (latest) and beta (prerelease)
+                    manifests. Verifies the publisher signature before install; only installed after explicit confirmation.
                   </p>
                 </div>
                 <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3">
@@ -684,7 +732,7 @@ export function Settings() {
                   </div>
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-mist-400">
-                  A local-first digital forensics workstation for Windows event logs, memory images and command lines.
+                  A digital forensics workstation for Windows event logs, memory images and command lines.
                   Built around honest evidence handling: calibrated thresholds, hash-chained audit, explicit analyst labels
                   and candidate-only machine learning.
                 </p>

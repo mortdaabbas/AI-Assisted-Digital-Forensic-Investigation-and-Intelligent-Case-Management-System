@@ -13,10 +13,32 @@ from urllib.parse import quote
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 SAFE_ASSET_RE = re.compile(r"^[0-9A-Za-z._+-]+$")
 SAFE_TAG_RE = re.compile(r"^[0-9A-Za-z._+-]+$")
+VALID_CHANNELS = ("stable", "beta")
+BETA_CHANNEL_TAG = "beta"
 
 
 class LatestJsonError(RuntimeError):
     pass
+
+
+def channel_for_version(version: str) -> str:
+    """Return the release channel implied by a semver version."""
+    normalized = version.strip().lstrip("v")
+    if not SEMVER_RE.match(normalized):
+        raise LatestJsonError(f"Version is not valid semver: {normalized!r}")
+    core = normalized.split("+", 1)[0]
+    return "beta" if "-" in core else "stable"
+
+
+def channel_endpoint(repository: str, channel: str) -> str:
+    """Return the public Tauri updater manifest endpoint for a channel."""
+    if not re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", repository):
+        raise LatestJsonError(f"Repository must look like owner/name: {repository!r}")
+    if channel == "stable":
+        return f"https://github.com/{repository}/releases/latest/download/latest.json"
+    if channel == "beta":
+        return f"https://github.com/{repository}/releases/download/{BETA_CHANNEL_TAG}/latest.json"
+    raise LatestJsonError(f"Unsupported release channel: {channel!r}")
 
 
 def build_latest_json(
@@ -27,10 +49,20 @@ def build_latest_json(
     signature: str,
     notes: str,
     pub_date: str | None = None,
+    channel: str | None = None,
 ) -> dict:
     version = version.strip().lstrip("v")
     if not SEMVER_RE.match(version):
         raise LatestJsonError(f"Version is not valid semver: {version!r}")
+    expected_channel = channel_for_version(version)
+    if channel is None:
+        channel = expected_channel
+    if channel not in VALID_CHANNELS:
+        raise LatestJsonError(f"Unsupported release channel: {channel!r}")
+    if channel != expected_channel:
+        raise LatestJsonError(
+            f"Version {version!r} belongs to the {expected_channel} channel, not {channel!r}."
+        )
     tag = tag.strip()
     if not tag or not SAFE_TAG_RE.match(tag):
         raise LatestJsonError(f"Tag contains unsupported characters: {tag!r}")
@@ -77,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--notes-file", type=Path)
     parser.add_argument("--notes", default="")
     parser.add_argument("--pub-date")
+    parser.add_argument("--channel", choices=VALID_CHANNELS)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
@@ -90,14 +123,16 @@ def main(argv: list[str] | None = None) -> int:
             signature=signature,
             notes=notes,
             pub_date=args.pub_date,
+            channel=args.channel,
         )
+        channel = args.channel or channel_for_version(payload["version"])
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
             newline="\n",
         )
-        print(f"Wrote {args.output} for version {payload['version']}")
+        print(f"Wrote {args.output} for version {payload['version']} ({channel} channel)")
         return 0
     except (LatestJsonError, OSError) as error:
         print(f"build_latest_json: {error}", file=sys.stderr)

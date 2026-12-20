@@ -67,6 +67,13 @@ jobs:
             echo "::error::Tag $tag does not match tauri.conf.json version v$version. Bump the version before tagging."
             exit 1
           fi
+          channel=$(python - "$version" <<'PY'
+          import sys
+
+          core = sys.argv[1].split("+", 1)[0]
+          print("beta" if "-" in core else "stable")
+          PY
+          )
           for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_UPDATER_PUBKEY; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Required release secret $name is missing."
@@ -89,6 +96,8 @@ jobs:
           PY
           echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"
+          echo "Release version $version on the $channel channel (tag $tag)."
 
       - name: Install Python engine and packaging dependencies
         run: |
@@ -163,12 +172,18 @@ jobs:
           signature = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").strip()
           base64.b64decode(signature, validate=True)
           PY
+          if [ "$RELEASE_CHANNEL" = "beta" ]; then
+            channel_note="Beta channel (prerelease). The rolling \`beta\` release serves the beta updater manifest at \`/releases/download/beta/latest.json\`."
+          else
+            channel_note="Stable channel (latest non-prerelease release). The stable updater manifest is served at \`/releases/latest/download/latest.json\`."
+          fi
           notes="$RUNNER_TEMP/release-notes.md"
           {
             echo "## AI-Assisted Digital Forensic Investigation and Intelligent Case Management System v${version}"
             echo
             echo "Windows x64 build published by GitHub Actions from commit \`${GITHUB_SHA}\`."
             echo
+            echo "- Release channel: ${channel_note}"
             echo "- Installer: \`${asset}\` (NSIS, Tauri updater signature included)"
             echo "- Sync Data Pack: \`AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${version}_sync_data_pack.zip\`"
             echo "- SBOM: \`sbom.cdx.json\` (CycloneDX 1.5)"
@@ -225,6 +240,7 @@ jobs:
           python .github/scripts/build_latest_json.py \
             --version "$RELEASE_VERSION" \
             --tag "$RELEASE_TAG" \
+            --channel "$RELEASE_CHANNEL" \
             --repository "$GITHUB_REPOSITORY" \
             --asset-name "$RELEASE_ASSET" \
             --signature-file "$release_dir/${RELEASE_ASSET}.sig" \
@@ -242,14 +258,59 @@ jobs:
         run: |
           set -euo pipefail
           tag="$RELEASE_TAG"
+          channel="$RELEASE_CHANNEL"
+          version="$RELEASE_VERSION"
           release_dir="$RUNNER_TEMP/release-assets"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$release_dir"/* --clobber
-            gh release edit "$tag" --latest --title "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System $tag" --notes-file "$RELEASE_NOTES"
+          title="AI-Assisted Digital Forensic Investigation and Intelligent Case Management System $tag"
+          if [ "$channel" = "stable" ]; then
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$release_dir"/* --clobber
+              gh release edit "$tag" --latest --prerelease=false --title "$title" --notes-file "$RELEASE_NOTES"
+            else
+              gh release create "$tag" "$release_dir"/* \
+                --verify-tag \
+                --latest \
+                --title "$title" \
+                --notes-file "$RELEASE_NOTES"
+            fi
           else
-            gh release create "$tag" "$release_dir"/* \
-              --verify-tag \
-              --latest \
-              --title "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System $tag" \
-              --notes-file "$RELEASE_NOTES"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$release_dir"/* --clobber
+              gh release edit "$tag" --prerelease --latest=false --title "$title" --notes-file "$RELEASE_NOTES"
+            else
+              gh release create "$tag" "$release_dir"/* \
+                --verify-tag \
+                --prerelease \
+                --title "$title" \
+                --notes-file "$RELEASE_NOTES"
+            fi
+
+            # Keep a single rolling prerelease (`beta`) whose `latest.json`
+            # asset is the stable URL consumed by the beta updater endpoint.
+            beta_dir="$RUNNER_TEMP/beta-channel"
+            rm -rf "$beta_dir"
+            mkdir -p "$beta_dir"
+            cp "$release_dir/latest.json" "$beta_dir/latest.json"
+            beta_notes="$RUNNER_TEMP/beta-channel-notes.md"
+            {
+              echo "## Beta update channel"
+              echo
+              echo "Rolling signed updater manifest for the beta channel. Latest beta build: \`${tag}\` (\`${version}\`)."
+              echo
+              echo "Updater endpoint: \`https://github.com/${GITHUB_REPOSITORY}/releases/download/beta/latest.json\`"
+              echo
+              echo "Installers and signatures remain attached to the versioned prerelease [\`${tag}\`](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag})."
+            } > "$beta_notes"
+            if gh release view beta >/dev/null 2>&1; then
+              gh release upload beta "$beta_dir/latest.json" --clobber
+              gh release edit beta --prerelease --latest=false \
+                --title "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System - Beta channel" \
+                --notes-file "$beta_notes"
+            else
+              gh release create beta "$beta_dir/latest.json" \
+                --target "$GITHUB_SHA" \
+                --prerelease \
+                --title "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System - Beta channel" \
+                --notes-file "$beta_notes"
+            fi
           fi

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { BootstrapData, CaseRecord, Model, SyncStatus } from "@/types";
+import type { BootstrapData, CaseRecord, Model, SyncStatus, UpdateChannelPreference } from "@/types";
 
 export const queryKeys = {
   bootstrap: ["bootstrap"] as const,
@@ -26,8 +26,8 @@ export function useSyncNow() {
 }
 
 export function useCheckUpdates() {
-  return useMutation<SyncStatus, Error, void>({
-    mutationFn: () => api.checkForUpdates(),
+  return useMutation<SyncStatus, Error, UpdateChannelPreference | undefined>({
+    mutationFn: (channel) => api.checkForUpdates(channel ?? "auto"),
   });
 }
 

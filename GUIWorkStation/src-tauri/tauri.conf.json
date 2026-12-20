@@ -43,15 +43,19 @@
     ],
     "resources": ["resources/seed.db"],
     "createUpdaterArtifacts": true,
-    "shortDescription": "Local-first forensic workstation",
-    "longDescription": "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System is a local-first digital forensics workstation for Windows event logs, memory images and command lines. Evidence is acquired read-only, hashed and never uploaded automatically.",
+    "shortDescription": "Digital forensic workstation",
+    "longDescription": "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System is a digital forensics workstation for Windows event logs, memory images and command lines. Evidence is acquired read-only, hashed and never uploaded automatically.",
     "publisher": "Abdullah Fadil Korjy, Mortada Abbas Fadil",
     "copyright": "© 2026 Abdullah Fadil Korjy, Mortada Abbas Fadil",
     "category": "DeveloperTool",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["English"]
+        "languages": ["English"],
+        "template": "installer/installer.nsi",
+        "sidebarImage": "installer/assets/sidebar.bmp",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       }
     }
   },

@@ -4,7 +4,7 @@
 > **Created by:** [Abdullah Fadil Korjy](https://github.com/lllFreemanlll) ([@lllFreemanlll](https://github.com/lllFreemanlll)) and [Mortada Abbas Fadil](https://github.com/mortdaabbas) ([@mortdaabbas](https://github.com/mortdaabbas), contributor)  
 > **Platform:** Windows x64 desktop application (Tauri v2)
 
-A local-first digital forensics workstation for Windows event logs, command
+A digital forensics workstation for Windows event logs, command
 lines, memory images, case databases and machine-learning model candidates.
 The workstation is self-contained: it ships its own clean integrated SQLite
 database, runs a frozen Python engine sidecar for ML/parser jobs, and keeps
@@ -191,20 +191,23 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.12 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (8 files / 33 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (8 files / 34 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while
   required checks fail or are still loading, Enter shortcut ignored,
-  Volatility path re-probe and persistence).
+  Volatility path re-probe and persistence), and the update channel API/types.
 - Engine: `python -m unittest discover -s engine/tests` (149 tests, including
   UTF-8 protocol under a CP1252 host locale).
 - Release/data-pack helper scripts: `python -m unittest discover -s
-  scripts/tests` (14 tests) plus workflow YAML validation.
-- Rust: `cargo test --lib` (14 tests, including lossy stream reading, UTF-8
+  scripts/tests` (15 tests, including stable/beta updater manifest channels)
+  plus workflow YAML validation.
+- Rust: `cargo test --lib` (17 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
-  command guard and capability cache/prewarm cancellation), release build and full
-  `tauri build --bundles nsis --ci` using a locally generated updater key.
+  command guard, capability cache/prewarm cancellation and updater channel
+  selection), release build and full `tauri build --bundles nsis --ci` using
+  the production updater key patched in temporarily (the committed
+  `tauri.conf.json` keeps the placeholder).
 - Frozen sidecar: PyInstaller one-folder build of
   `resources/engine/forensic-engine.exe` + `_internal/` and `--capabilities`
   probe with and without a configured Volatility 3 path (reports
@@ -219,19 +222,29 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   end-to-end through the UI with the bundled sidecar, kept the protocol stream
   UTF-8/ASCII-safe under the Windows code page, wrote three SHA-256 recorded
   artefacts, saved the scan to Scan History and finished `SUCCEEDED`.
-- Installer: NSIS installer and updater `.sig` generated; the signature's
-  trusted comment binds the installer asset name and version `1.0.0-beta.1`.
-  Silent install, installed-app launch and silent uninstall were verified on
-  an earlier local build signed with a local updater key.
+- Installer: custom dark NSIS installer/theme built from
+  `src-tauri/installer/` (same logo, palette and fonts as the app; bundled OFL
+  font licenses) plus updater `.sig`; the signature's trusted comment binds the
+  installer asset name and version `1.0.0-beta.1`. Interactive, passive
+  (`/P`), silent (`/S`), `/UPDATE`, maintenance/reinstall and
+  `/DELETEAPPDATA` uninstall flows were verified locally, including the
+  installed app's elevated launch.
+- Update channels: stable and beta GitHub Release manifests are separate;
+  Settings offers Auto/Stable/Beta, Auto defaults prerelease builds to beta.
+  The production updater keypair is stored outside the repository and the
+  three GitHub Actions signing secrets are configured.
 - GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend,
   Python engine/scripts and Rust backend jobs on `windows-latest`; check the
   latest run on GitHub for current status.
 
-Still requiring deployment secrets or an environment with the optional tool
-(see [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
+Still requiring a public release environment or an environment with the
+optional tool (see
+[docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
 
-- Real GitHub Release publishing and updater flow (requires production
-  signing secrets, Windows code-signing certificate and a public release).
+- Real GitHub Release publishing and end-to-end updater flow: no release tag
+  has been pushed, the repository is private (so unauthenticated channel
+  endpoints return 404 until made public), and no Windows Authenticode
+  certificate is provisioned.
 - Live memory-dump scoring with an actual memory image: the local Volatility 3
   Framework 2.28.2 executable was detected and validated, but no full memory
   image was available locally, so end-to-end dump scoring was not executed

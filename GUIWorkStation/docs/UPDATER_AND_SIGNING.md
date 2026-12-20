@@ -2,14 +2,27 @@
 
 AI-Assisted Digital Forensic Investigation and Intelligent Case Management System uses the **Tauri v2 updater plugin** for code/EXE
 updates and the **same Ed25519/minisign publisher key** to sign Sync Data Pack
-manifests. Two separate channels, one trust root:
+manifests. Application updates are split into two release channels that share
+one trust root, plus the offline data channel:
 
-| Channel | Artifact | Signed object | Install mechanism |
-| --- | --- | --- | --- |
+| Channel | Updater endpoint | Published as |
+| --- | --- | --- |
+| Stable | `https://github.com/mortdaabbas/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System/releases/latest/download/latest.json` | Latest non-prerelease GitHub Release (`v<stable version>`) |
+| Beta | `https://github.com/mortdaabbas/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System/releases/download/beta/latest.json` | Prerelease version tag (`v<version-with-prerelease>`) plus a rolling `beta` prerelease that carries only `latest.json` |
+| Data / models / results | Offline zip | Sync Data Pack `manifest.json.sig` over `manifest.json` (plus per-file SHA-256) |
+
+| Artifact | Signed object | Install mechanism |
+| --- | --- | --- |
 | Application code/EXE | NSIS installer `.exe` | Tauri updater signature file (`<asset>.sig`) + `latest.json` | Tauri updater downloads, verifies and (after confirmation) runs the installer |
 | Data / models / results | Sync Data Pack `.zip` | `manifest.json.sig` over `manifest.json` (plus per-file SHA-256) | Offline verification in Rust, atomic DB merge |
 
 No evidence is ever uploaded when checking for or installing either channel.
+
+> **Public repository requirement:** both endpoints are plain unauthenticated
+> GitHub Release asset URLs; the Tauri updater does not send a GitHub token.
+> The repository is currently private, so these endpoints return 404 until the
+> repository (or release assets) is publicly readable. Update checks fail
+> safely with an explicit error and never download or install anything.
 
 ---
 
@@ -39,9 +52,15 @@ No evidence is ever uploaded when checking for or installing either channel.
   (`include_str!("../tauri.conf.json")`). A build made before patching will
   refuse both data-pack verification and signed updater installs. Patch
   **before** `cargo test` / `tauri build`.
-- The endpoint points to GitHub Releases `latest/download/latest.json`, so the
-  published release must be the latest non-draft, non-prerelease release
-  (`gh release create --latest`).
+- `updater.rs` selects the channel endpoint per check/install through
+  `app.updater_builder().endpoints(vec![url])`; the `plugins.updater.endpoints`
+  entry above remains the default stable URL for compatibility. Each channel
+  manifest is fully signed by the same updater key, so the pubkey still
+  verifies both stable and beta downloads.
+- The release channel is derived from the semantic version: a prerelease
+  version such as `1.0.0-beta.1` belongs to **beta**, a plain version such as
+  `1.0.0` belongs to **stable**. `build_latest_json.py` and the release
+  workflow reject a version/channel mismatch.
 - `capabilities/default.json` grants `updater:default` (plus `dialog`,
   `opener`, `process` and `core:default`) to the `main` window only.
 
@@ -57,6 +76,12 @@ npx tauri signer generate -w $HOME\.tauri\forensic-updater.key
 # prompts for a password → produces forensic-updater.key and forensic-updater.key.pub
 ```
 
+The production updater keypair was generated on 2026-12-20 and stored outside
+the repository under `%USERPROFILE%\.tauri\` (`forensic-updater.key`,
+`forensic-updater.key.password`, `forensic-updater.key.pub`). The earlier
+development keypair was preserved as `forensic-updater.dev.key` /
+`forensic-updater.dev.key.pub`. None of these files belong in the repository.
+
 Repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | Value |
@@ -65,10 +90,11 @@ Repository secrets (Settings → Secrets and variables → Actions):
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Password protecting the private key. |
 | `TAURI_UPDATER_PUBKEY` | The base64 public-key string from the `.pub` file (the value Tauri expects in `plugins.updater.pubkey`). It base64-decodes to UTF-8 minisign public-key text containing `untrusted comment:` and `minisign public key`. The workflow validates this shape and fails on empty/placeholder values. |
 
-The release job declares the three secrets in the job `env`, then the "Verify
-tag and signing configuration" step fails fast if any is missing or the
-public key is malformed. It writes the patched public key into
-`tauri.conf.json` with:
+All three secrets are configured on the repository (verified through the
+Actions secrets API on 2026-12-20; values are write-only once stored). The
+release job declares them in the job `env`, then the "Verify tag and signing
+configuration" step fails fast if any is missing or the public key is
+malformed. It writes the patched public key into `tauri.conf.json` with:
 
 ```bash
 python .github/scripts/patch_tauri_config.py \
@@ -79,7 +105,8 @@ python .github/scripts/patch_tauri_config.py \
 ```
 
 Do not put private keys, passwords or certificates in the repository,
-`tauri.conf.json`, workflow files or build logs.
+`tauri.conf.json`, workflow files or build logs. Local release builds follow
+the same patch-build-restore flow and keep the committed placeholder key.
 
 ---
 
@@ -118,6 +145,11 @@ file bytes and the URL in `latest.json` points at the normalized asset.
 `build_latest_json.py` enforces `SAFE_ASSET_RE` (`[0-9A-Za-z._+-]+`) and
 semver syntax, and validates the signature is a single base64 token.
 
+The custom dark NSIS template (`src-tauri/installer/`) does not change this
+signing flow: `createUpdaterArtifacts: true` still signs the final installer
+bytes and writes the `.sig` next to the bundle. See
+[BUILD_AND_RUNTIME.md](BUILD_AND_RUNTIME.md) for the installer theme details.
+
 ---
 
 ## `latest.json`
@@ -140,8 +172,19 @@ Generated by `.github/scripts/build_latest_json.py`:
 
 - `version` is the Tauri app version; the tag must be `v<version>` (workflow
   enforces `GITHUB_REF_NAME == v$version` from `tauri.conf.json`).
-- The release must be published (not draft, not prerelease) with `--latest` so
-  the `/releases/latest/download/latest.json` endpoint resolves.
+- **Stable:** the release must be published (not draft, not prerelease) and
+  marked `--latest` so `/releases/latest/download/latest.json` resolves to its
+  manifest.
+- **Beta:** the versioned release (`v1.0.0-beta.1`) is published as a
+  **prerelease** and is not marked latest. The workflow also creates/updates a
+  single rolling prerelease with tag `beta` that carries only the signed
+  `latest.json`; `/releases/download/beta/latest.json` resolves there. The
+  manifest's installer URL still points at the immutable versioned tag
+  (`.../releases/download/v1.0.0-beta.1/...`), so a later beta never changes
+  the bytes referenced by an earlier manifest.
+- `build_latest_json.py --channel stable|beta` validates that the channel
+  matches the version's prerelease state and exposes the endpoint mapping via
+  `channel_endpoint()`.
 - `notes` come from the generated release notes file; `pub_date` defaults to
   the current UTC time unless supplied.
 
@@ -149,27 +192,42 @@ Generated by `.github/scripts/build_latest_json.py`:
 
 ## In-app update flow (`src-tauri/src/updater.rs`, `Settings.tsx`, `TopBar.tsx`)
 
+0. **Channel preference.** Settings → *Signed app updates* offers
+   **Auto | Stable | Beta**, stored in `localStorage` under
+   `forensic-workstation-settings` (`updateChannel: "auto" | "stable" | "beta"`,
+   default `auto`). `auto` resolves to `beta` when the running version contains
+   a semver prerelease suffix (the current `1.0.0-beta.1` build) and `stable`
+   for plain versions. Rust `UpdateChannel::resolve` accepts only
+   `"" | auto | stable | beta` (case-insensitive) and rejects anything else;
+   Settings shows the effective channel and resets cached results when it
+   changes.
 1. **Check.** The TopBar triggers one automatic `check_for_updates` per
-   desktop session; Settings also has a manual *Check for updates* button.
-   The Tauri updater fetches `latest.json` and compares versions. Network I/O
+   desktop session (using the stored channel preference); Settings also has a
+   manual *Check for updates* button. The command resolves the selected channel
+   to its endpoint, builds an updater via `updater_builder().endpoints(...)`,
+   fetches that channel's `latest.json` and compares versions. Network I/O
    happens **without** holding `sync_lock`.
 2. **Result.**
    - Update available: `update_available: true`, `latest_app_version` is set,
-     a `update_available` audit entry records current/latest version, target,
-     download URL, publish date and up to 1000 characters of notes.
-   - Up to date: `update_checked` audit entry with `update_available: false`.
-   - Failure (network/endpoint): audited as `update_check_failed`; the error
-     message is returned to the UI; nothing is downloaded.
+     a `update_available` audit entry records channel, endpoint, current/latest
+     version, target, download URL, publish date and up to 1000 characters of
+     notes.
+   - Up to date: `update_checked` audit entry with `update_available: false`
+     and `channel`/`endpoint`.
+   - Failure (network/endpoint): audited as `update_check_failed` with the
+     channel and endpoint; the error message names the channel and is returned
+     to the UI; nothing is downloaded.
 3. **Confirmation.** Clicking *Install update.* shows an explicit confirm
-   dialog warning that the app will download the verified release and restart.
-   Cancelling does nothing.
-4. **Install.** `install_update` re-runs `updater.check()` so the URL and
-   signature always come from the freshly verified manifest, appends
-   `update_install_started`, then calls `download_and_install`. The Tauri
-   updater verifies the download against the configured public key before
-   launching the Windows installer (`installMode: passive`). Success appends
-   `update_installed` (`verified_signature: true`); failure appends
-   `update_install_failed` and returns the error. The app exits for the
+   dialog naming the effective channel and warning that the app will download
+   the verified release and restart. Cancelling does nothing.
+4. **Install.** `install_update` receives the same channel preference, re-runs
+   `updater.check()` against that channel so the URL and signature always come
+   from the freshly verified manifest, appends `update_install_started`
+   (channel/endpoint), then calls `download_and_install`. The Tauri updater
+   verifies the download against the configured public key before launching
+   the Windows installer (`installMode: passive`). Success appends
+   `update_installed` (`verified_signature: true`, channel/endpoint); failure
+   appends `update_install_failed` and returns the error. The app exits for the
    installer to replace and relaunch it.
 5. **Status merge.** Update results update `SyncStatus` (`update_available`,
    `latest_app_version`, `message`) under a short lock and emit
@@ -178,10 +236,21 @@ Generated by `.github/scripts/build_latest_json.py`:
 ### Honest limits
 
 - No update is ever downloaded or installed without explicit confirmation.
-- Updates only come from the configured GitHub Releases endpoint. There is no
-  arbitrary custom URL input in the UI.
+- Updates only come from the two fixed GitHub Releases endpoints (stable/beta).
+  There is no arbitrary custom URL input in the UI.
+- GitHub release endpoints require public read access. On a private repository
+  both channel checks fail honestly with a network/404 error; nothing is
+  downloaded. The repository must be made public (or distribution moved to a
+  publicly readable endpoint) before real users can update.
 - If the configured key is the placeholder (development builds), update
   installation and data-pack verification fail closed with a clear message.
+- Tauri updater signatures verify installer bytes, not the Windows publisher
+  identity. No Authenticode certificate is provisioned, so Windows SmartScreen
+  may show "Unknown publisher" for the installer.
+- Real end-to-end GitHub Release publishing and updater installation have not
+  been executed yet: no release tag has been pushed and the repository is
+  still private. Local testing covered signed NSIS builds, updater signature
+  generation, channel/unit tests and installer/uninstaller UI and modes.
 
 ---
 
@@ -190,20 +259,38 @@ Generated by `.github/scripts/build_latest_json.py`:
 Before tagging a release:
 
 - [ ] Version bumped in `package.json`, `src-tauri/Cargo.toml` and
-      `src-tauri/tauri.conf.json` (`1.0.0-beta.1` today).
+      `src-tauri/tauri.conf.json` (`1.0.0-beta.1` today, beta channel). Use a
+      plain `x.y.z` version only when deliberately shipping stable; prerelease
+      versions always target the beta channel.
 - [ ] `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and
-      `TAURI_UPDATER_PUBKEY` secrets configured on the repository.
+      `TAURI_UPDATER_PUBKEY` secrets configured on the repository (done
+      2026-12-20).
 - [ ] Tag pushed as `v<version>` (e.g. `v1.0.0-beta.1`) — release workflow
-      validates this and fails on mismatch.
+      validates this and fails on mismatch, then derives the channel.
 - [ ] CI green on the commit being tagged.
-- [ ] After the workflow completes, verify `latest.json`, the normalized
-      installer and `.sig`, the Sync Data Pack zip, `sbom.cdx.json` and
-      `SHA256SUMS.txt` are attached to a published (latest) release.
+- [ ] Repository is public (or release assets are publicly readable) before
+      expecting unauthenticated updater checks to succeed.
+- [ ] After the workflow completes:
+      - **Beta (`v1.0.0-beta.N`):** the versioned tag is a prerelease (not
+        Latest) holding `latest.json`, installer + `.sig`, data pack, SBOM and
+        `SHA256SUMS.txt`; the rolling `beta` prerelease holds only the newest
+        `latest.json`. Verify
+        `https://github.com/<owner>/<repo>/releases/download/beta/latest.json`.
+      - **Stable (`vX.Y.Z`):** the tag is a published non-prerelease marked
+        Latest holding the same assets. Verify
+        `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`.
+      - Confirm `version` in the manifest, the installer URL's versioned tag,
+        and the updater signature match.
 - [ ] Download `SHA256SUMS.txt` out-of-band and verify assets:
       `Get-FileHash <asset> -Algorithm SHA256`.
+- [ ] Install the previous signed build on a clean Windows VM, run an update
+      check, confirm the channel prompt, install and verify the audit entry
+      `update_installed` records the right channel/endpoint.
 
-> The production keypair and Windows release assets were not available on the
-> development machine, so real updater installation was not executed locally.
-> Format/signature behavior was validated with a temporary generated keypair
-> (private key discarded) and Rust unit tests use a Tauri-generated signature
-> vector.
+> The production updater keypair and repository secrets now exist, and signed
+> local builds were made with the production public key patched in temporarily
+> (the committed `tauri.conf.json` keeps the placeholder). Real GitHub Release
+> publishing and end-to-end updater installation were still not executed
+> locally because the repository is private and no release tag has been pushed.
+> Rust/unit tests use a Tauri-generated signature vector, and release-script
+> tests cover channel/manifest validation.
