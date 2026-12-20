@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db;
-use crate::state::{AppState, RunningJob};
+use crate::state::{AppState, BackgroundProbe, CapabilityCache, CapabilityClaim, RunningJob};
 use crate::util::{find_in_path, git_commit, hidden_command, now_iso};
 
 const ALLOWED_KINDS: [&str; 4] = ["train", "test_single", "test_batch", "machine_scan"];
@@ -127,9 +127,9 @@ pub fn resolve_engine_runtime(
         }
     }
     Err(
-        "Python engine runtime was not found. Build the PyInstaller sidecar into \
-         src-tauri/resources/engine/forensic-engine.exe, or install the project virtual \
-         environment (.venv) with Python 3.12+ so the development sidecar can run."
+        "Python engine runtime was not found. Build the PyInstaller one-folder sidecar into \
+         src-tauri/resources/engine/ (forensic-engine.exe plus _internal/), or install the project \
+         virtual environment (.venv) with Python 3.12+ so the development sidecar can run."
             .to_string(),
     )
 }
@@ -506,6 +506,7 @@ pub fn start_job(
     kind: String,
     payload: Value,
 ) -> Result<Value, String> {
+    state.require_elevated()?;
     // Reserve the job start under the sync lock (try_lock so a running sync
     // fails fast) and hold it through process spawn, persistence and job-map
     // insertion. A sync can therefore never start between this check and the
@@ -769,10 +770,39 @@ fn fallback_capabilities(reason: &str) -> Value {
     })
 }
 
+fn terminate_process(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, TerminateProcess, PROCESS_TERMINATE,
+        };
+        unsafe {
+            let handle = OpenProcess(PROCESS_TERMINATE, 0, pid);
+            if handle.is_null() {
+                return false;
+            }
+            let terminated = TerminateProcess(handle, 1) != 0;
+            CloseHandle(handle);
+            terminated
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("kill")
+            .arg("-9")
+            .arg(pid.to_string())
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    }
+}
+
 fn run_capability_probe(
     runtime: &EngineRuntime,
     project_root: &Path,
     volatility_path: Option<&str>,
+    background: Option<&BackgroundProbe>,
 ) -> Result<Value, String> {
     let mut command = runtime.command();
     command
@@ -786,9 +816,35 @@ fn run_capability_probe(
     if project_root.is_dir() {
         command.current_dir(project_root);
     }
-    let output = command
-        .output()
+    let mut child = command
+        .spawn()
         .map_err(|e| format!("Could not start the Python engine sidecar: {e}"))?;
+    if let Some(background) = background {
+        background.set_pid(child.id());
+        if background.is_cancelled() {
+            let _ = child.kill();
+            let _ = child.wait();
+            background.clear_pid();
+            return Err("Capability probe was cancelled.".to_string());
+        }
+    }
+    let output = match child.wait_with_output() {
+        Ok(output) => output,
+        Err(error) => {
+            if let Some(background) = background {
+                background.clear_pid();
+            }
+            return Err(format!(
+                "Could not wait for the Python engine sidecar: {error}"
+            ));
+        }
+    };
+    if let Some(background) = background {
+        background.clear_pid();
+        if background.is_cancelled() {
+            return Err("Capability probe was cancelled.".to_string());
+        }
+    }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let mut reported_error: Option<String> = None;
@@ -827,18 +883,80 @@ fn run_capability_probe(
     Err(format!("Capability probe returned no result: {detail}"))
 }
 
-pub fn probe_machine_capabilities(state: &AppState, volatility_path: Option<&str>) -> Value {
-    let project_root = state.project_root();
-    match resolve_engine_runtime(
-        state.resource_dir.as_deref(),
-        &project_root,
-        &state.data_dir,
-    ) {
-        Ok(runtime) => match run_capability_probe(&runtime, &project_root, volatility_path) {
-            Ok(value) => value,
-            Err(reason) => fallback_capabilities(&reason),
-        },
+fn capability_cache_key(volatility_path: Option<&str>) -> String {
+    volatility_path
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn compute_capabilities(
+    resource_dir: Option<&Path>,
+    project_root: &Path,
+    data_dir: &Path,
+    volatility_path: Option<&str>,
+    background: Option<&BackgroundProbe>,
+) -> Value {
+    match resolve_engine_runtime(resource_dir, project_root, data_dir) {
+        Ok(runtime) => {
+            match run_capability_probe(&runtime, project_root, volatility_path, background) {
+                Ok(value) => value,
+                Err(reason) => fallback_capabilities(&reason),
+            }
+        }
         Err(reason) => fallback_capabilities(&reason),
+    }
+}
+
+/// Start the default capability probe in the background while the window
+/// loads. The first `machine_capabilities` call consumes the result instead of
+/// launching a second sidecar process.
+pub fn spawn_capability_prewarm(state: &AppState) {
+    let key = capability_cache_key(None);
+    let Some(background) = state.capability_cache.start_background(&key) else {
+        return;
+    };
+    let cache: Arc<CapabilityCache> = state.capability_cache.clone();
+    let resource_dir = state.resource_dir.clone();
+    let project_root = state.project_root();
+    let data_dir = state.data_dir.clone();
+    std::thread::spawn(move || {
+        let value = compute_capabilities(
+            resource_dir.as_deref(),
+            &project_root,
+            &data_dir,
+            None,
+            Some(&background),
+        );
+        if background.is_cancelled() {
+            cache.publish(&key, None);
+        } else {
+            cache.publish(&key, Some(value));
+        }
+    });
+}
+
+pub fn probe_machine_capabilities(state: &AppState, volatility_path: Option<&str>) -> Value {
+    let key = capability_cache_key(volatility_path);
+    // A saved Volatility path needs its own probe key. Stop the unused default
+    // warm-up process so two sidecars never compete during startup.
+    if let Some(pid) = state.capability_cache.cancel_background_except(&key) {
+        let _ = terminate_process(pid);
+    }
+    match state.capability_cache.claim(&key) {
+        CapabilityClaim::Ready(value) => value,
+        CapabilityClaim::Run => {
+            let value = compute_capabilities(
+                state.resource_dir.as_deref(),
+                &state.project_root(),
+                &state.data_dir,
+                volatility_path,
+                None,
+            );
+            state.capability_cache.publish(&key, Some(value.clone()));
+            value
+        }
     }
 }
 
@@ -850,6 +968,7 @@ pub async fn machine_capabilities(
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
+        state.require_elevated()?;
         Ok(probe_machine_capabilities(
             state.inner(),
             volatility_path.as_deref(),

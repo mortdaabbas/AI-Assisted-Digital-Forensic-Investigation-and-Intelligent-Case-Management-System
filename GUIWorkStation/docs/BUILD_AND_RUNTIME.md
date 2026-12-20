@@ -24,7 +24,7 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (7 files / 27 tests)
+npm run test         # Vitest (8 files / 33 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
@@ -34,15 +34,35 @@ engine jobs, labelling, staging, updates, data-pack checks and installs).
 
 ### Startup pre-flight requirements
 
+Before the Welcome pre-flight runs, the desktop startup gate
+(`src/components/RuntimeGate.tsx`, `src/pages/AccessDenied.tsx`) calls
+`get_runtime_status` and requires an elevated **Administrator** process token.
+If the app was not started as Administrator (or the privilege check errors),
+the only screen shown is **Access Denied** with *Restart as Administrator*
+(Windows UAC via `ShellExecuteW("runas")`), *Recheck privileges* and *Exit*.
+The same elevation rule is enforced by Rust command guards on bootstrap, engine
+jobs, capability probes, sync, data packs, scans, labels, staging, reports,
+updater actions and audit verification, returning an explicit `Access Denied`
+error if invoked without elevation. Browser preview remains unaffected.
+
 In the desktop EXE the Welcome screen is a gated pre-flight check
 (`src/lib/preflight.ts`, `src/lib/requirements.ts`,
 `src/components/RequirementsPanel.tsx`). The same panel is available in
 Settings for reference. Nothing is simulated: the gate calls
-`machine_capabilities` (bundled frozen sidecar or development engine) and
-`get_bootstrap` (integrated SQLite database health) in parallel.
+`get_runtime_status`, `machine_capabilities` (bundled frozen sidecar or
+development engine) and `get_bootstrap` (integrated SQLite database health).
+The default capability probe is started in the background during Tauri setup
+so its result is ready (or already in flight) when Welcome mounts, and
+concurrent probe callers share one process. If the first request uses a
+different capability key (for example a saved Volatility path), the unused
+default warm-up process is cancelled so two sidecars never compete during
+startup. While the required checks are
+pending, Welcome/Requirements show a clear **"Starting engine..."** progress
+state with elapsed seconds.
 
 | Requirement | Level | Entry behavior |
 | --- | --- | --- |
+| Administrator privileges | Required | Startup gate shows Access Denied when not elevated; blocks until elevated |
 | Bundled Python engine sidecar responds | Required | Blocks while probing, or when missing/unavailable/errored |
 | XGBoost, pandas, numpy/scikit-learn runtime | Required | Blocks when unavailable or import probe fails |
 | python-evtx parser | Required | Blocks when unavailable |
@@ -63,14 +83,14 @@ desktop EXE.
 To run the real desktop app in development:
 
 ```powershell
-# 1. Patch the updater public key (+ sidecar resource if you built it)
+# 1. Patch the updater public key (+ sidecar folder resource if you built it)
 python ..\.github\scripts\patch_tauri_config.py ^
   --config src-tauri\tauri.conf.json ^
   --pubkey-file <path-to-tauri-pubkey> ^
-  --engine-resource resources/engine/forensic-engine.exe ^
+  --engine-resource resources/engine ^
   --require-engine-file
 
-# 2. Run Tauri (requires Rust ≥ 1.94 + MSVC)
+# 2. Run Tauri from an elevated (Administrator) terminal (requires Rust ≥ 1.94 + MSVC)
 npx tauri dev
 ```
 
@@ -115,21 +135,27 @@ python scripts\build_sidecar.py
 What `scripts/build_sidecar.py` does:
 
 1. Verifies PyInstaller is importable.
-2. Runs PyInstaller against `engine/forensic-engine.spec` (one-file, `console=True`)
-   inside a temporary directory (`--distpath`, `--workpath` and PyInstaller
-   config dir all under `%TEMP%`, `PYTHONHASHSEED=0`) so no build directories
-   pollute the repository.
-3. Copies the produced binary to `src-tauri/resources/engine/forensic-engine.exe`
-   (gitignored) and prints its size and SHA-256.
+2. Runs PyInstaller against `engine/forensic-engine.spec` (one-folder
+   `forensic-engine.exe` + `_internal/`, `console=True`) inside a temporary
+   directory (`--distpath`, `--workpath` and PyInstaller config dir all under
+   `%TEMP%`, `PYTHONHASHSEED=0`) so no build directories pollute the repository.
+3. Replaces `src-tauri/resources/engine/` (gitignored) with the complete
+   one-folder output (`forensic-engine.exe` and `_internal/`) and prints the
+   file count, total size, entrypoint size and SHA-256. One-folder packaging
+   avoids self-extracting a large one-file bundle to a temp folder on every
+   job or capability probe; combined with the background startup prewarm and
+   probe cache this substantially reduces cold-start wait.
 4. Smoke-tests the frozen binary with `--capabilities`, parses the JSON-lines
    response, and fails unless the sidecar reports `read_only: true`.
 
-The Rust runtime (`jobs.rs`) looks for a frozen binary in bundled resources
-first (`engine/forensic-engine.exe` / `engine/forensic-engine` under the resource dir
-and executable dir), then falls back to running `engine/__main__.py` with a
-development Python interpreter. The release workflow builds the sidecar and
-adds `resources/engine/forensic-engine.exe` to `bundle.resources` via
-`patch_tauri_config.py`.
+The Rust runtime (`jobs.rs`) looks for the frozen executable in bundled
+resources first (`engine/forensic-engine.exe` / `engine/forensic-engine` under
+the resource dir and executable dir; Tauri v2 bundles the directory recursively
+with its `_internal/` folder), then falls back to running `engine/__main__.py`
+with a development Python interpreter. The release workflow builds the sidecar
+and adds the `resources/engine` folder to `bundle.resources` via
+`patch_tauri_config.py`, which validates that the executable and `_internal/`
+exist before building.
 
 ---
 
@@ -145,7 +171,7 @@ npm ci
 npm run typecheck; npm run test; npm run build
 python -m unittest discover -s engine\tests -v
 python scripts\build_sidecar.py
-python ..\.github\scripts\patch_tauri_config.py --config src-tauri\tauri.conf.json --pubkey "$env:TAURI_UPDATER_PUBKEY" --engine-resource resources/engine/forensic-engine.exe --require-engine-file
+python ..\.github\scripts\patch_tauri_config.py --config src-tauri\tauri.conf.json --pubkey "$env:TAURI_UPDATER_PUBKEY" --engine-resource resources/engine --require-engine-file
 $env:TAURI_SIGNING_PRIVATE_KEY = "<base64 or path from tauri signer generate>"
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<key password>"
 cargo test --manifest-path src-tauri\Cargo.toml --lib
@@ -209,12 +235,14 @@ engine status lines, counts and messages emitted by the engine.
 
 | Symptom | Likely cause / resolution |
 | --- | --- |
-| Engine job fails with "Python engine runtime was not found" | Build the frozen sidecar (`scripts/build_sidecar.py`) or install `engine/requirements.txt` into the project `.venv`. Optionally set `FORENSIC_ENGINE_BIN` or `FORENSIC_PYTHON`. |
+| Access Denied on startup | The EXE must run as Administrator. Click *Restart as Administrator* and confirm the UAC prompt; *Exit* closes the app. A cancelled UAC prompt leaves the Access Denied screen up and nothing runs. |
+| Welcome shows "Starting engine..." for more than a few seconds | The one-folder sidecar is loading its Python packages and probing host tools (the first probe in a new install or after an antivirus scan can still take a little time; there is no one-file self-extraction step). Wait for the elapsed-time progress state, then click Recheck if it appears stalled. |
+| Engine job fails with "Python engine runtime was not found" | Build the frozen one-folder sidecar (`scripts/build_sidecar.py`) or install `engine/requirements.txt` into the project `.venv`. Optionally set `FORENSIC_ENGINE_BIN` or `FORENSIC_PYTHON`. |
 | Job fails with `xgboost is not installed` / `backend_available: false` | Install the pinned engine requirements for the interpreter the app uses (or rebuild the frozen sidecar). Machine Test will honestly report unavailable engines. |
-| Welcome pre-flight blocks entry | One or more required checks failed (bundled Python engine sidecar, XGBoost, python-evtx, read-only guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
+| Welcome pre-flight blocks entry | One or more required checks failed (Administrator privileges, bundled Python engine sidecar, XGBoost, python-evtx, read-only guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
 | Welcome pre-flight shows optional tooling unavailable | `wevtutil`, PowerShell/CIM or Volatility 3 were not detected. These are optional and do not block entry; for memory scoring, use Browse in the pre-flight panel or Settings to select a local `vol.exe`/`vol.py`, or set `FORENSIC_VOLATILITY_BIN`. |
 | Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected at the selected path. Install it, choose its `vol.exe`/`vol.py` path in the Welcome pre-flight gate, Settings, or Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
-| Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights (the `Security` channel requires elevated/administrator access; the workstation runs non-elevated by design). The source is listed in `unavailable_sources`; run the workstation with appropriate privileges if that channel is required. Nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable. |
+| Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights even though the app itself requires an Administrator token (for example a channel protected by additional ACLs or a missing service). The source is listed in `unavailable_sources`; nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
 | Update check fails with a network/endpoint error | GitHub is unreachable or no release exists. The failure is audited (`update_check_failed`); nothing is downloaded or installed. |

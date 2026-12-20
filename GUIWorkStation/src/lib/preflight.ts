@@ -19,6 +19,10 @@ export interface PreflightInput {
   bootstrapError?: string | null;
   capabilitiesError?: string | null;
   volatilityPath?: string;
+  /** Whether the desktop process runs elevated (Administrator). */
+  elevated?: boolean;
+  /** Error from the runtime privilege status query, if any. */
+  runtimeError?: string | null;
 }
 
 export interface PreflightResult {
@@ -68,9 +72,51 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
 
   const bootstrapError = input.bootstrapError ? errorText(input.bootstrapError) : null;
   const capabilitiesError = input.capabilitiesError ? errorText(input.capabilitiesError) : null;
+  const runtimeError = input.runtimeError ? errorText(input.runtimeError) : null;
   const waitingForCapabilities = loading && !capabilities && !capabilitiesError;
   const waitingForBootstrap = loading && !bootstrap && !bootstrapError;
+  const waitingForRuntime = loading && input.elevated === undefined && !runtimeError;
   const items: RequirementItem[] = [];
+
+  // Required: forced Administrator startup gate.
+  if (runtimeError) {
+    items.push({
+      id: "administrator",
+      label: "Administrator privileges",
+      detail: `Could not verify Administrator privileges: ${runtimeError}`,
+      status: "missing",
+      required: true,
+      blocking: true,
+    });
+  } else if (waitingForRuntime) {
+    items.push({
+      id: "administrator",
+      label: "Administrator privileges",
+      detail: "Verifying Administrator privileges before starting the engine...",
+      status: "checking",
+      required: true,
+      blocking: true,
+    });
+  } else if (input.elevated === true) {
+    items.push({
+      id: "administrator",
+      label: "Administrator privileges",
+      detail: "Running elevated as Administrator; host inspection and engine jobs are allowed.",
+      status: "ready",
+      required: true,
+      blocking: true,
+    });
+  } else {
+    items.push({
+      id: "administrator",
+      label: "Administrator privileges",
+      detail:
+        "Access Denied: the workstation was not started as Administrator. Restart it as Administrator to continue.",
+      status: "missing",
+      required: true,
+      blocking: true,
+    });
+  }
 
   // Required: Python sidecar.
   if (capabilitiesError) {
@@ -86,7 +132,7 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
     items.push({
       id: "engine",
       label: "Python engine sidecar",
-      detail: "Probing the bundled engine and host tools...",
+      detail: "Starting engine... the bundled sidecar is warming up and probing host tools...",
       status: "checking",
       required: true,
       blocking: true,

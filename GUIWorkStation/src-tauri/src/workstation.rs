@@ -51,6 +51,7 @@ pub async fn get_bootstrap(app: AppHandle) -> Result<Value, String> {
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
+        state.inner().require_elevated()?;
         bootstrap::build_bootstrap(state.inner())
     })
     .await
@@ -201,6 +202,7 @@ pub async fn get_table_rows(
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
+        state.inner().require_elevated()?;
         load_table_rows(
             state.inner(),
             &table,
@@ -309,6 +311,7 @@ fn artifact_records(artifacts: &[Value]) -> Result<Vec<ArtifactRecord>, String> 
 
 #[tauri::command]
 pub fn save_scan(state: State<'_, AppState>, scan: Value) -> Result<(), String> {
+    state.require_elevated()?;
     let _sync_guard = sync_write_guard(&state)?;
     let Some(object) = scan.as_object() else {
         return Err("The scan payload must be a JSON object.".to_string());
@@ -452,6 +455,7 @@ pub fn label_scan(
     note: Option<String>,
     analyst: Option<String>,
 ) -> Result<(), String> {
+    state.require_elevated()?;
     let _sync_guard = sync_write_guard(&state)?;
     let scan_id = scan_id.trim().to_string();
     if scan_id.is_empty() {
@@ -522,6 +526,7 @@ pub fn label_scan(
 // ---------------------------------------------------------------------------
 #[tauri::command]
 pub fn save_candidate(state: State<'_, AppState>, candidate: Value) -> Result<(), String> {
+    state.require_elevated()?;
     let _sync_guard = sync_write_guard(&state)?;
     let Some(object) = candidate.as_object() else {
         return Err("The candidate payload must be a JSON object.".to_string());
@@ -672,6 +677,7 @@ pub async fn stage_labeled_scans(app: AppHandle, engine: String) -> Result<Value
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
+        state.inner().require_elevated()?;
         staging::stage_labeled_scans(state.inner(), &engine)
     })
     .await
@@ -687,6 +693,7 @@ pub fn write_report(
     path: String,
     content: String,
 ) -> Result<String, String> {
+    state.require_elevated()?;
     let _sync_guard = sync_write_guard(&state)?;
     let raw = path.trim();
     if raw.is_empty() {
@@ -769,6 +776,7 @@ pub fn write_report(
 // ---------------------------------------------------------------------------
 #[tauri::command]
 pub fn verify_audit_chain(state: State<'_, AppState>) -> Result<Value, String> {
+    state.require_elevated()?;
     let conn = db::open_readonly(&state.db_path)?;
     db::verify_audit_chain(&conn)
 }

@@ -13,6 +13,7 @@ import { Panel } from "@/components/ui/Card";
 import { Pill } from "@/components/ui/Badge";
 import { cn } from "@/lib/cn";
 import type { RequirementCheck } from "@/lib/requirements";
+import { useElapsedSeconds } from "@/lib/useElapsedSeconds";
 import type { RequirementItem, RequirementStatus } from "@/lib/preflight";
 
 const STATUS_ICON: Record<RequirementStatus, typeof CheckCircle2> = {
@@ -60,6 +61,7 @@ function RequirementRow({ item }: { item: RequirementItem }) {
  */
 export function RequirementsPanel({ check, className }: { check: RequirementCheck; className?: string }) {
   const { result } = check;
+  const elapsedSeconds = useElapsedSeconds(check.loading);
   const required = result.items.filter((item) => item.required);
   const optional = result.items.filter((item) => !item.required);
   const summaryTone = !result.desktop
@@ -100,8 +102,9 @@ export function RequirementsPanel({ check, className }: { check: RequirementChec
         <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-bronze-300/20 bg-bronze-400/[0.05] px-3 py-2.5 text-[11px] leading-relaxed text-bronze-100">
           <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" />
           <span>
-            Browser preview is a static seed snapshot. In the Windows EXE this gate verifies the bundled Python
-            sidecar, XGBoost, EVTX parser, database integrity, read-only guard and host tools before you enter.
+            Browser preview is a static seed snapshot. In the Windows EXE this gate requires an Administrator session
+            and verifies the bundled Python sidecar, XGBoost, EVTX parser, database integrity, read-only guard and
+            host tools before you enter.
           </span>
         </div>
       ) : (
@@ -110,6 +113,28 @@ export function RequirementsPanel({ check, className }: { check: RequirementChec
             The live sidecar probe must confirm the required checks before the workstation opens. Optional evidence
             tooling is reported honestly and is never simulated.
           </p>
+
+          {check.loading && (
+            <div
+              data-testid="engine-start-progress"
+              className="mt-3 rounded-xl border border-pulse-400/25 bg-pulse-400/[0.06] px-3 py-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-[12px] font-semibold text-pulse-100">
+                  <Loader2 className="h-4 w-4 animate-spin text-pulse-300" />
+                  Starting engine...
+                </span>
+                <span className="font-mono text-[10px] text-pulse-200/80">{elapsedSeconds}s elapsed</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
+                <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-pulse-400/30 via-pulse-300 to-pulse-400/30" />
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-mist-400">
+                Warming the bundled forensic engine and probing host tools. The one-folder sidecar starts without
+                self-extraction; first launch can still take a few seconds while Python packages load.
+              </p>
+            </div>
+          )}
 
           <div className="mt-3 space-y-1.5">
             {required.map((item) => (

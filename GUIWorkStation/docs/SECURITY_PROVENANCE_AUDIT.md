@@ -10,9 +10,9 @@ the application does and does not do.
 
 | Boundary | Trust / control |
 | --- | --- |
-| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened read-only; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by Machine Test. |
+| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened read-only; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by Machine Test. The desktop EXE requires an elevated Administrator token at startup; a non-elevated launch shows Access Denied and privileged commands enforce the same guard in Rust. |
 | Integrated workstation database | App-owned SQLite file at `<app_data>/workstation.db`. All mutations go through Rust commands; the renderer has no direct filesystem/DB access. |
-| Python engine sidecar | Executes ML/parser/acquisition code with the analyst's privileges. Treat `forensic-engine.exe` / `engine/` as application code; it is not a sandbox. It receives one request per process and never writes the integrated database. |
+| Python engine sidecar | Executes ML/parser/acquisition code with the Administrator privileges of the elevated workstation process. Treat `forensic-engine.exe` / `engine/` as application code; it is not a sandbox. It receives one request per process and never writes the integrated database. |
 | Renderer (webview) | Runs the bundled React build under a strict CSP (`tauri.conf.json` `app.security.csp`). Commands are allow-listed in `src-tauri/src/lib.rs`; capabilities grant `dialog`, `opener`, `process`, `updater` and `core:default` only to the `main` window. |
 | Signing key | Single Tauri/minisign (Ed25519) publisher key signs both the installer updater artifact and Sync Data Pack manifests. Public key is embedded at compile time; private key and password exist only as GitHub Actions secrets (never committed). |
 | Sync Data Pack | Untrusted input until verified offline: signature, version binding, allow-listed paths, exact entry set, size/hash per file, SQLite integrity. Nothing in a pack is executed. |

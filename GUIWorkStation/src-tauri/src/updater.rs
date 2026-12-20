@@ -62,6 +62,10 @@ fn apply_update_status(
 
 #[tauri::command]
 pub async fn check_for_updates(app: AppHandle) -> Result<SyncStatus, String> {
+    {
+        let state = app.state::<AppState>();
+        state.require_elevated()?;
+    }
     let updater = match app.updater() {
         Ok(updater) => updater,
         Err(error) => {
@@ -166,6 +170,10 @@ pub async fn check_for_updates(app: AppHandle) -> Result<SyncStatus, String> {
 
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    {
+        let state = app.state::<AppState>();
+        state.require_elevated()?;
+    }
     let updater = app.updater().map_err(|error| {
         format!(
             "The signed updater is not configured: {error}. Configure the Tauri updater public \

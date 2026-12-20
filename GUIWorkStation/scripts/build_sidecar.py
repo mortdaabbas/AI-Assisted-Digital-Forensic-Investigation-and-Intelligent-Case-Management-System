@@ -3,12 +3,13 @@
 Usage:
     python scripts/build_sidecar.py [--skip-probe] [--output-dir PATH]
 
-Output:
+Output (one-folder layout, replaced on every build):
     src-tauri/resources/engine/forensic-engine.exe   (Windows)
+    src-tauri/resources/engine/_internal/            (PyInstaller runtime and packages)
     src-tauri/resources/engine/forensic-engine       (other platforms)
 
 The build runs in a temporary directory so no PyInstaller work/dist folders are
-left in the repository. The frozen binary is then probed with ``--capabilities``
+left in the repository. The frozen sidecar is then probed with ``--capabilities``
 to prove it starts and reports honest runtime capabilities before it is bundled.
 """
 from __future__ import annotations
@@ -38,15 +39,34 @@ def sha256_file(path: Path) -> str:
 
 
 def find_built_binary(distpath: Path) -> Path:
-    expected = distpath / ("forensic-engine.exe" if os.name == "nt" else "forensic-engine")
+    executable = "forensic-engine.exe" if os.name == "nt" else "forensic-engine"
+    expected = distpath / "forensic-engine" / executable
     if expected.is_file():
         return expected
+    direct = distpath / executable
+    if direct.is_file():
+        return direct
     candidates = sorted(
         path for path in distpath.rglob("forensic-engine*") if path.is_file() and path.suffix.lower() in ("", ".exe")
     )
     if not candidates:
         raise FileNotFoundError(f"PyInstaller produced no forensic-engine binary under {distpath}")
     return candidates[0]
+
+
+def copy_sidecar_output(source_binary: Path, output_dir: Path) -> Path:
+    """Replace output_dir with the full one-folder PyInstaller output tree."""
+    source_dir = source_binary.parent
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source_dir, output_dir)
+    return output_dir / source_binary.name
+
+
+def tree_stats(directory: Path) -> tuple[int, int]:
+    files = [path for path in directory.rglob("*") if path.is_file()]
+    return len(files), sum(path.stat().st_size for path in files)
 
 
 def probe_binary(binary: Path) -> dict:
@@ -131,13 +151,13 @@ def main(argv: list[str] | None = None) -> int:
 
         built = find_built_binary(distpath)
         output_dir: Path = args.output_dir
-        output_dir.mkdir(parents=True, exist_ok=True)
-        target = output_dir / built.name
-        shutil.copy2(built, target)
+        target = copy_sidecar_output(built, output_dir)
         digest = sha256_file(target)
-        print(f"Frozen sidecar: {target}")
-        print(f"Size: {target.stat().st_size} bytes")
-        print(f"SHA-256: {digest}")
+        file_count, total_bytes = tree_stats(output_dir)
+        print(f"Frozen sidecar folder: {output_dir}")
+        print(f"Entrypoint: {target}")
+        print(f"Files: {file_count} ({total_bytes} bytes total)")
+        print(f"Entrypoint SHA-256: {digest}")
 
     if not args.skip_probe:
         capabilities = probe_binary(target)

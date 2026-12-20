@@ -32,10 +32,13 @@ Rust, which validates and persists state.
 
 - **Routing / shell** — `App.tsx` mounts the hash router and everything else:
   Sidebar, TopBar, global command palette (`Ctrl+K`), job dock, error boundary
-  and the Welcome pre-flight gate. Data is loaded through TanStack Query
-  (`store`/`queries`) from `api.bootstrap()`. The Welcome gate blocks entry
-  until required runtime/database checks pass; entering switches to the
-  workstation shell.
+  and the Welcome pre-flight gate. The desktop startup `RuntimeGate` calls
+  `get_runtime_status` and blocks all content behind an explicit **Access
+  Denied** screen when the process is not elevated (with *Restart as
+  Administrator* via UAC, *Recheck privileges* and *Exit*). Data is loaded
+  through TanStack Query (`store`/`queries`) from `api.bootstrap()`. The
+  Welcome gate blocks entry until required runtime/database checks pass;
+  entering switches to the workstation shell.
 - **Dual data adapter (`lib/api.ts`)** — In the Tauri runtime it calls
   `invoke()` commands; in a plain browser it serves `/dev-data.json` (a
   metadata-only snapshot of the clean seed) and disables actions that need the
@@ -43,9 +46,13 @@ Rust, which validates and persists state.
 - **Pre-flight check (`lib/preflight.ts`, `lib/requirements.ts`,
   `components/RequirementsPanel.tsx`)** — Pure requirement assessment plus a
   shared TanStack Query hook that calls `machine_capabilities` (with optional
-  stored Volatility path) and reads bootstrap health. Required failures block
-  entry on Welcome; the same panel is shown in Settings. Optional host tools
-  are reported honestly; browser preview remains enterable with a note.
+  stored Volatility path, served from a startup-prewarmed cache deduplicating
+  concurrent probes and cancelling an unused default warm-up when another key
+  is requested), `get_bootstrap` and `get_runtime_status`. Required
+  failures (including Administrator privileges) block entry on Welcome; the
+  same panel is shown in Settings. A pending engine probe shows a **"Starting
+  engine..."** progress state with elapsed seconds. Optional host tools are
+  reported honestly; browser preview remains enterable with a note.
 - **State (`store/`)** — `app.ts` (settings persisted in `localStorage`, UI
   flags), `jobs.ts` (streaming job log/phase/progress state). Preferences:
   `reducedMotion`, `ambientMotion`, `disable3d`, `denseTables`,
@@ -71,7 +78,8 @@ Rust, which validates and persists state.
 | Module | Responsibility |
 | --- | --- |
 | `main.rs` / `lib.rs` | Entry point, plugin registration (dialog, opener, process, updater), setup, command registration, cleanup of engine processes on exit. |
-| `state.rs` | `AppState`: app data dir, workspace root, integrated DB path, seed fingerprint, sync status, running jobs map, `sync_lock`, `stage_lock`. Resolves the workspace from stored metadata, `FORENSIC_WORKSPACE`, or ancestor detection. Initializes the integrated DB from `resources/seed.db` on first launch. |
+| `state.rs` | `AppState`: app data dir, workspace root, integrated DB path, seed fingerprint, startup `elevated` flag, sync status, running jobs map, `sync_lock`, `stage_lock`, capability-probe cache. Resolves the workspace from stored metadata, `FORENSIC_WORKSPACE`, or ancestor detection. Initializes the integrated DB from `resources/seed.db` on first launch. |
+| `elevation.rs` / `runtime.rs` | Windows Administrator token probe (`OpenProcessToken` + `GetTokenInformation(TokenElevation)`), `ShellExecuteW("runas")` relaunch helper, `get_runtime_status` / `restart_as_administrator` / `quit_app` commands, and the shared `Access Denied` guard used by privileged commands. |
 | `db.rs` | SQLite schema for `ws_*` tables, audit hash chain (`audit_append`, `verify_audit_chain`), append-only triggers, and the removed-engine purge/scrub (`purge_removed_engines`, `scrub_removed_value`). |
 | `sync.rs` | Locked atomic local sync pipeline: read-only `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
 | `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
@@ -141,9 +149,13 @@ restricted to tables that exist and columns are safely quoted
 
 The engine module code mirrors the project's existing feature engineering,
 policy thresholds and scoring formulas so workstation behaviour stays
-consistent with the project pipeline. It is packaged as a one-file
-`forensic-engine.exe` by `scripts/build_sidecar.py` and located by `jobs.rs`
-(frozen binary in bundled resources first, dev `.venv` fallback second).
+consistent with the project pipeline. It is packaged as a one-folder set
+(`forensic-engine.exe` plus `_internal/`) by `scripts/build_sidecar.py` and
+located by `jobs.rs` (frozen executable in bundled resources first, dev
+`.venv` fallback second). One-folder packaging avoids per-start self-extraction
+of the runtime; the host also prewarms the default capability probe in the
+background at startup, caches/deduplicates probe results and cancels the
+default warm-up if the first request needs a different probe key.
 
 ---
 

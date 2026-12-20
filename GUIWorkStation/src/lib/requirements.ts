@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { evaluatePreflight } from "@/lib/preflight";
 import { useBootstrap } from "@/lib/queries";
 import { useAppStore } from "@/store/app";
-import type { MachineCapabilities } from "@/types";
+import type { MachineCapabilities, RuntimeStatus } from "@/types";
 
 function errorMessage(error: unknown): string | null {
   if (!error) return null;
@@ -22,6 +22,14 @@ export function useRequirementCheck() {
   const volatilityPath = useAppStore((state) => state.settings.volatilityPath);
   const setSetting = useAppStore((state) => state.setSetting);
   const bootstrapQuery = useBootstrap();
+  const runtimeQuery = useQuery<RuntimeStatus>({
+    queryKey: ["runtime-status"],
+    queryFn: () => api.runtimeStatus(),
+    enabled: desktop,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
   const capabilitiesQuery = useQuery<MachineCapabilities>({
     queryKey: ["machine-capabilities", volatilityPath],
     queryFn: () => api.machineCapabilities(volatilityPath || undefined),
@@ -36,10 +44,11 @@ export function useRequirementCheck() {
     setVolatilityDraft(volatilityPath);
   }, [volatilityPath]);
 
-  const loading = desktop && (bootstrapQuery.isPending || capabilitiesQuery.isPending);
-  const refreshing = desktop && (bootstrapQuery.isFetching || capabilitiesQuery.isFetching);
+  const loading = desktop && (runtimeQuery.isPending || bootstrapQuery.isPending || capabilitiesQuery.isPending);
+  const refreshing = desktop && (runtimeQuery.isFetching || bootstrapQuery.isFetching || capabilitiesQuery.isFetching);
   const bootstrapError = errorMessage(bootstrapQuery.error);
   const capabilitiesError = errorMessage(capabilitiesQuery.error);
+  const runtimeError = errorMessage(runtimeQuery.error);
 
   const result = useMemo(
     () =>
@@ -51,13 +60,25 @@ export function useRequirementCheck() {
         bootstrapError,
         capabilitiesError,
         volatilityPath,
+        elevated: runtimeQuery.data?.elevated,
+        runtimeError,
       }),
-    [desktop, loading, bootstrapQuery.data, capabilitiesQuery.data, bootstrapError, capabilitiesError, volatilityPath],
+    [
+      desktop,
+      loading,
+      bootstrapQuery.data,
+      capabilitiesQuery.data,
+      bootstrapError,
+      capabilitiesError,
+      volatilityPath,
+      runtimeQuery.data?.elevated,
+      runtimeError,
+    ],
   );
 
   const refresh = async () => {
     if (!desktop) return;
-    await Promise.allSettled([bootstrapQuery.refetch(), capabilitiesQuery.refetch()]);
+    await Promise.allSettled([runtimeQuery.refetch(), bootstrapQuery.refetch(), capabilitiesQuery.refetch()]);
   };
 
   const applyVolatilityPath = () => {
@@ -91,6 +112,7 @@ export function useRequirementCheck() {
     result,
     capabilities: capabilitiesQuery.data,
     capabilitiesError,
+    runtimeStatus: runtimeQuery.data,
     volatilityPath,
     volatilityDraft,
     setVolatilityDraft,

@@ -35,9 +35,10 @@ cancels superseded runs per ref.
   helper + data pack/sidecar tests).
 - `python -m py_compile` on all `.github/scripts/*.py` and
   `GUIWorkStation/scripts/build_sidecar.py`.
-- `python GUIWorkStation/scripts/build_sidecar.py` — freezes the one-file
-  sidecar in a temp dir, copies it to `src-tauri/resources/engine/`, prints
-  its SHA-256 and probes `--capabilities` requiring `read_only: true`.
+- `python GUIWorkStation/scripts/build_sidecar.py` — freezes the one-folder
+  sidecar (`forensic-engine.exe` + `_internal/`) in a temp dir, replaces
+  `src-tauri/resources/engine/` with the full folder output, prints file
+  count/size/SHA-256 and probes `--capabilities` requiring `read_only: true`.
 
 ### `rust`
 - Node 24 builds the frontend (`npm ci && npm run build`) because Tauri's
@@ -80,15 +81,16 @@ lockfile is added later, consider switching CI to `--locked`.
    `RELEASE_VERSION`, `RELEASE_TAG`.
 3. Install `engine/requirements-build.txt`; `npm ci`.
 4. Frontend `typecheck` and `test`; engine + scripts unittests.
-5. `python GUIWorkStation/scripts/build_sidecar.py` (sidecar copied into
-   `src-tauri/resources/engine/forensic-engine.exe`).
+5. `python GUIWorkStation/scripts/build_sidecar.py` (one-folder sidecar
+   copied into `src-tauri/resources/engine/` as `forensic-engine.exe` +
+   `_internal/`).
 6. `npm run build`.
 7. `python .github/scripts/patch_tauri_config.py --config
    GUIWorkStation/src-tauri/tauri.conf.json --pubkey "$TAURI_UPDATER_PUBKEY"
-   --engine-resource resources/engine/forensic-engine.exe --require-engine-file`
-   — replaces the placeholder pubkey, adds the sidecar to
-   `bundle.resources`, fails if engine resource is missing or pubkey is a
-   placeholder. Idempotent helper.
+   --engine-resource resources/engine --require-engine-file`
+   — replaces the placeholder pubkey, adds the sidecar folder to
+   `bundle.resources`, fails if the engine executable or `_internal/` is
+   missing or the pubkey is a placeholder. Idempotent helper.
 8. `cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib`
    (compiles the patched config so `include_str!("../tauri.conf.json")` in
    `data_pack.rs` embeds the real public key).

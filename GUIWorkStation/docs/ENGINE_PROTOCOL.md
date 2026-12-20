@@ -15,7 +15,7 @@ job state/results, appends audit entries and re-emits events to the UI.
 
 | Aspect | Behaviour |
 | --- | --- |
-| Invocation | Frozen `forensic-engine.exe` (bundled resource) first; otherwise dev Python running `engine/__main__.py` (`-u`). Both variants receive `PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1` and `PYTHONUNBUFFERED=1`. Resolved by `jobs.rs::resolve_engine_runtime`. |
+| Invocation | Frozen one-folder `forensic-engine.exe` (bundled with `_internal/` as a resource) first; otherwise dev Python running `engine/__main__.py` (`-u`). Both variants receive `PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1` and `PYTHONUNBUFFERED=1`. Resolved by `jobs.rs::resolve_engine_runtime`. The host itself requires an elevated Administrator token at startup; privileged commands return `Access Denied` otherwise. |
 | Stream encoding | The engine reconfigures stdin/stdout/stderr to UTF-8 at startup and emits ASCII-escaped JSON (`ensure_ascii=true`), so non-ASCII paths, console text and host code pages (for example CP1252) cannot corrupt protocol lines. Rust reads lines lossily rather than aborting a job on a stray non-UTF-8 byte. |
 | Hidden window | Windows spawns use `CREATE_NO_WINDOW` (no console flash). Current directory is the workspace project root when it exists. |
 | Request | Exactly one JSON object line written to stdin and closed/flushed. |

@@ -10,6 +10,11 @@ The workstation is self-contained: it ships its own clean integrated SQLite
 database, runs a frozen Python engine sidecar for ML/parser jobs, and keeps
 all evidence on the analyst's computer. Nothing is uploaded automatically.
 
+The Windows desktop EXE **requires an Administrator session**. If it is
+started without elevation, startup fails closed with an explicit **Access
+Denied** screen (with *Restart as Administrator* and *Exit*); no engine probe,
+host inspection or workstation view runs until the app is elevated.
+
 This folder is independent of the project's raw data, scripts and backend UI
 at runtime. The only link is the explicit local sync (or optional signed Sync
 Data Pack import) selected by the analyst.
@@ -20,7 +25,7 @@ Data Pack import) selected by the analyst.
 
 | Screen | Purpose |
 | --- | --- |
-| **Welcome / Splash** | Pre-flight entry gate. Before entering, the desktop EXE runs the live sidecar capability probe and requires a working Python engine, XGBoost/pandas/numpy/scikit-learn, python-evtx, read-only host guard and SQLite integrity/audit check. Required failures or a pending probe disable entry (and the Enter shortcut); optional host tools are reported honestly and a local Volatility 3 executable can be located here or in Settings. |
+| **Welcome / Splash** | Pre-flight entry gate. The desktop startup gate first requires an elevated Administrator token (otherwise an **Access Denied** screen offers *Restart as Administrator* / *Exit* / *Recheck privileges*). Before entering Welcome, the EXE runs the live sidecar capability probe (with a **Starting engine...** elapsed-time progress state) and requires a working Python engine, XGBoost/pandas/numpy/scikit-learn, python-evtx, read-only host guard and SQLite integrity/audit check. Required failures or a pending probe disable entry (and the Enter shortcut); optional host tools are reported honestly and a local Volatility 3 executable can be located here or in Settings. |
 | **Dashboard** | Case/finding overview with a 3D Evidence Constellation (with an automatic 2D fallback and a manual "disable 3D" preference). |
 | **Cases / Dossiers** | Browse case records, findings, linked evidence and per-case detail. |
 | **Machine Test** | Read-only live acquisition of this PC: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. |
@@ -70,7 +75,7 @@ Data Pack import) selected by the analyst.
 | UI | React 19, TypeScript, Vite, Tailwind CSS v4, Three.js / React Three Fiber, TanStack Query/Table/Virtual, Zustand, Motion |
 | Desktop shell | Tauri v2 (`@tauri-apps/cli` 2.13.x), Rust (MSRV 1.94) |
 | Integrated database | SQLite via bundled `rusqlite` |
-| Engine sidecar | Python 3.12+ (PyInstaller one-file `forensic-engine.exe`), XGBoost, pandas, scikit-learn, python-evtx |
+| Engine sidecar | Python 3.12+ (PyInstaller one-folder `forensic-engine.exe` + `_internal/`), XGBoost, pandas, scikit-learn, python-evtx |
 | Optional host tools | Windows `wevtutil`, PowerShell CIM, Volatility 3 (`vol.exe` or `vol.py`; path selectable in the Welcome pre-flight gate, Settings, or Machine Test) |
 
 ---
@@ -130,11 +135,13 @@ npm run test
 ..\.venv\Scripts\python.exe -m unittest discover -s engine\tests -v
 ..\.venv\Scripts\python.exe -m unittest discover -s scripts\tests -v
 
-# 5. Build the frozen sidecar into src-tauri/resources/engine/forensic-engine.exe
+# 5. Build the frozen one-folder sidecar into src-tauri/resources/engine/
+#    (forensic-engine.exe plus _internal/)
 ..\.venv\Scripts\python.exe -m pip install -r engine\requirements-build.txt
 ..\.venv\Scripts\python.exe scripts\build_sidecar.py
 
-# 6. Run the desktop app (after patching the updater pubkey for signed testing)
+# 6. Run the desktop app from an elevated (Administrator) terminal
+#    (patch the updater pubkey first for signed testing)
 npx tauri dev   # or: npm run tauri dev
 ```
 
@@ -184,22 +191,27 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.12 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (7 files / 27 tests) and
-  `npm run build`; tests include the pure pre-flight assessment and the
-  desktop Welcome gate (entry blocked while required checks fail or are still
-  loading, Enter shortcut ignored, Volatility path re-probe and persistence).
+- Frontend: `npm run typecheck`, `npm run test` (8 files / 33 tests) and
+  `npm run build`; tests include the pure pre-flight assessment, the
+  forced Administrator RuntimeGate / Access Denied screen, the "Starting
+  engine..." progress state, the desktop Welcome gate (entry blocked while
+  required checks fail or are still loading, Enter shortcut ignored,
+  Volatility path re-probe and persistence).
 - Engine: `python -m unittest discover -s engine/tests` (149 tests, including
   UTF-8 protocol under a CP1252 host locale).
 - Release/data-pack helper scripts: `python -m unittest discover -s
-  scripts/tests` (12 tests) plus workflow YAML validation.
-- Rust: `cargo test --lib` (9 tests, including lossy stream reading and UTF-8
-  sidecar environment), release build and full
+  scripts/tests` (14 tests) plus workflow YAML validation.
+- Rust: `cargo test --lib` (14 tests, including lossy stream reading, UTF-8
+  sidecar environment, Windows elevation check/argv quoting, Administrator
+  command guard and capability cache/prewarm cancellation), release build and full
   `tauri build --bundles nsis --ci` using a locally generated updater key.
-- Frozen sidecar: PyInstaller build of `resources/engine/forensic-engine.exe`
-  and `--capabilities` probe with and without a configured Volatility 3 path
-  (reports `xgboost_version` and `volatility_version`).
-- Rebuilt release EXE: launched and inspected through the WebView2 runtime.
-  The Welcome pre-flight gate showed the checking state with entry disabled,
+- Frozen sidecar: PyInstaller one-folder build of
+  `resources/engine/forensic-engine.exe` + `_internal/` and `--capabilities`
+  probe with and without a configured Volatility 3 path (reports
+  `xgboost_version` and `volatility_version`).
+- Rebuilt release EXE: launched elevated and verified through the WebView2
+  runtime. A non-elevated launch shows the Access Denied screen; the elevated
+  launch shows "Starting engine..." while the prewarmed sidecar probe runs,
   then all required checks ready and entry enabled; selecting the local
   Volatility 3 Framework 2.28.2 `vol.exe` persisted the preference, re-probed
   the sidecar and displayed the optional check as ready before entry.

@@ -29,6 +29,8 @@ const BOOTSTRAP = {
   audit_log: [],
 };
 
+const RUNTIME_STATUS = { elevated: true, admin_required: true, platform: "win32 (x86_64)" };
+
 function capabilityResponse(overrides: Record<string, unknown> = {}) {
   return {
     platform: "Windows 10 (AMD64)",
@@ -85,6 +87,7 @@ describe("Welcome pre-flight gate (desktop runtime)", () => {
     const onEnter = vi.fn();
     const invoke = vi.fn(async (command: string, _args?: { volatilityPath?: string | null }) => {
       if (command === "get_bootstrap") return BOOTSTRAP;
+      if (command === "get_runtime_status") return RUNTIME_STATUS;
       if (command === "machine_capabilities") return capabilityResponse();
       throw new Error(`unexpected command: ${command}`);
     });
@@ -109,6 +112,7 @@ describe("Welcome pre-flight gate (desktop runtime)", () => {
     const onEnter = vi.fn();
     const invoke = vi.fn(async (command: string) => {
       if (command === "get_bootstrap") return BOOTSTRAP;
+      if (command === "get_runtime_status") return RUNTIME_STATUS;
       if (command === "machine_capabilities") {
         return capabilityResponse({ backend_available: false, read_only: false, xgboost_available: false });
       }
@@ -130,6 +134,7 @@ describe("Welcome pre-flight gate (desktop runtime)", () => {
     const volPath = "C:\\Users\\SSD\\Downloads\\Compressed\\vol.exe";
     const invoke = vi.fn(async (command: string, args?: { volatilityPath?: string | null }) => {
       if (command === "get_bootstrap") return BOOTSTRAP;
+      if (command === "get_runtime_status") return RUNTIME_STATUS;
       if (command === "machine_capabilities") {
         if (args?.volatilityPath === volPath) {
           return capabilityResponse({
@@ -164,6 +169,32 @@ describe("Welcome pre-flight gate (desktop runtime)", () => {
     expect(await screen.findByText("detected", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(await screen.findAllByText(/Volatility 3 Framework 2\.28\.2/, {}, { timeout: 5000 })).not.toHaveLength(0);
     expect(useAppStore.getState().settings.volatilityPath).toBe(volPath);
+    expect(screen.getByRole("button", { name: /Enter Workstation/i })).toBeEnabled();
+  });
+
+  it("shows a clear Starting engine... progress state while the capability probe is pending", async () => {
+    const onEnter = vi.fn();
+    let resolveCapabilities: (value: unknown) => void = () => undefined;
+    const pending = new Promise((resolve) => {
+      resolveCapabilities = resolve;
+    });
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "get_bootstrap") return BOOTSTRAP;
+      if (command === "get_runtime_status") return RUNTIME_STATUS;
+      if (command === "machine_capabilities") return pending;
+      throw new Error(`unexpected command: ${command}`);
+    });
+    renderWelcome(onEnter, invoke);
+
+    expect(await screen.findByTestId("engine-start-progress", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getAllByText(/Starting engine\.\.\./i).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("engine-starting-note")).toHaveTextContent(/elapsed/);
+    expect(screen.getByTestId("engine-starting-note")).toHaveTextContent(/no extraction/i);
+    expect(screen.getByRole("button", { name: /Starting engine/i })).toBeDisabled();
+    expect(screen.getByText(/Starting engine\.\.\. the bundled sidecar/i)).toBeInTheDocument();
+
+    resolveCapabilities(capabilityResponse());
+    expect(await screen.findByText("Ready to enter", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Enter Workstation/i })).toBeEnabled();
   });
 });

@@ -1,9 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller one-file specification for the AI-Assisted Digital Forensic Investigation and Intelligent Case Management System engine sidecar.
+"""PyInstaller one-folder specification for the AI-Assisted Digital Forensic Investigation and Intelligent Case Management System engine sidecar.
 
 The sidecar speaks JSON lines on stdin/stdout. It is intentionally built with
 ``console=True`` so stdout/stderr pipes remain available to the Rust host; the
 host launches it with CREATE_NO_WINDOW so no console window is shown.
+
+One-folder mode emits ``forensic-engine.exe`` plus an ``_internal/`` directory
+instead of a self-extracting one-file bundle, so startup does not extract the
+Python runtime to a temporary directory on every job or capability probe.
 """
 from pathlib import Path
 
@@ -46,9 +50,8 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="forensic-engine",
     debug=False,
     bootloader_ignore_signals=False,
@@ -62,4 +65,13 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+)
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="forensic-engine",
 )

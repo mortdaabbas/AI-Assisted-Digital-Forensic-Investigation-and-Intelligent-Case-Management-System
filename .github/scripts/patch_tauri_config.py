@@ -3,7 +3,7 @@
 
 - Replaces the placeholder updater public key with the real Tauri updater
   public key (also used to verify Sync Data Pack manifests).
-- Optionally adds the frozen Python engine sidecar to the bundled resources.
+- Optionally adds the frozen Python engine sidecar folder to the bundled resources.
 """
 from __future__ import annotations
 
@@ -50,8 +50,21 @@ def patch_config(
     if engine_resource:
         config_dir = config_path.parent
         engine_path = (config_dir / engine_resource).resolve()
-        if not engine_path.is_file() and require_engine_file:
-            raise ConfigPatchError(f"Frozen sidecar resource not found: {engine_path}")
+        if require_engine_file:
+            if not engine_path.exists():
+                raise ConfigPatchError(f"Frozen sidecar resource not found: {engine_path}")
+            if engine_path.is_dir():
+                if not any(
+                    (engine_path / name).is_file()
+                    for name in ("forensic-engine.exe", "forensic-engine", "engine-sidecar.exe")
+                ):
+                    raise ConfigPatchError(
+                        f"Frozen sidecar executable not found inside {engine_path}"
+                    )
+                if not (engine_path / "_internal").is_dir():
+                    raise ConfigPatchError(
+                        f"Frozen one-folder sidecar is missing _internal/ under {engine_path}"
+                    )
         bundle = config.setdefault("bundle", {})
         resources = bundle.get("resources")
         if resources is None:

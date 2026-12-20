@@ -31,7 +31,7 @@ The desktop workstation is independent of the raw data and backend UI at runtime
 
 ### GUIWorkStation desktop application
 
-- **Pre-flight requirements gate** — the desktop Welcome screen probes the bundled Python sidecar, XGBoost/scikit-learn, python-evtx, read-only guard and SQLite integrity before entry. Required failures or a pending probe block entry (including the Enter shortcut); optional host tools are reported honestly and a local `vol.exe`/`vol.py` path can be selected there.
+- **Pre-flight requirements gate** — the desktop app requires an elevated **Administrator** session; a non-elevated launch fails closed with an explicit Access Denied screen (Restart as Administrator / Exit) and no engine or host probe runs. The Welcome screen then probes the bundled one-folder Python sidecar, XGBoost/scikit-learn, python-evtx, read-only guard and SQLite integrity before entry, showing a "Starting engine..." elapsed-time progress state while probing. Required failures or a pending probe block entry (including the Enter shortcut); optional host tools are reported honestly and a local `vol.exe`/`vol.py` path can be selected there.
 - **Machine Test** — read-only live acquisition of Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is available. Unavailable sources are reported honestly and never counted as benign evidence.
 - **Scan History and Training Studio** — completed scans are saved unlabelled; analyst labels stage into new immutable, versioned datasets. Models produce candidate outputs only and never overwrite active models automatically.
 - **Test Bench** — single and batch testing with per-engine probabilities, verdicts, evidence, validation warnings and JSON/HTML reports.
@@ -153,11 +153,11 @@ The browser preview serves static seed data only; desktop-only actions (workspac
 
 Verified locally on Windows:
 
-- Frontend: TypeScript typecheck, 27 Vitest tests (7 files, including pre-flight assessment and the gated Welcome screen), production build.
-- Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (12).
-- Rust: `cargo test --lib` (9 tests), release build and NSIS installer build with a local updater key.
-- Frozen Python sidecar: PyInstaller one-file build and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
-- Rebuilt release EXE: Welcome pre-flight gate verified through the WebView2 runtime; required checks enabled entry and selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference. A command-line-only Machine Test scan also completed end-to-end (`SUCCEEDED`, three hashed artefacts, saved to Scan History).
+- Frontend: TypeScript typecheck, 33 Vitest tests (8 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress and the gated Welcome screen), production build.
+- Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (14).
+- Rust: `cargo test --lib` (14 tests, including elevation and command-guard checks), release build and NSIS installer build with a local updater key.
+- Frozen Python sidecar: PyInstaller one-folder build (`forensic-engine.exe` + `_internal/`) and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
+- Rebuilt release EXE: verified elevated (Welcome engine-start progress then pre-flight checks enabled entry; selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference) and non-elevated (explicit Access Denied screen blocks the app). A command-line-only Machine Test scan also completed end-to-end (`SUCCEEDED`, three hashed artefacts, saved to Scan History).
 - Installer: NSIS installer and updater `.sig` generated (trusted comment binds asset name and version `1.0.0-beta.1`); silent install/launch/uninstall were verified on an earlier local build with a local updater key.
 - GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend, Python engine/scripts and Rust backend jobs on `windows-latest`.
 

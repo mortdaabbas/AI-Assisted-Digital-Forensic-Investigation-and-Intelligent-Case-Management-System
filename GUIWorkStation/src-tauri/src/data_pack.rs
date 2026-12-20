@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use base64::Engine;
 use minisign_verify::{PublicKey, Signature};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 use crate::db;
 use crate::state::{AppState, SyncStatus};
@@ -645,7 +645,8 @@ fn install_data_pack_impl(app: &AppHandle, raw_path: &str) -> Result<SyncStatus,
 // Tauri commands
 // ---------------------------------------------------------------------------
 #[tauri::command]
-pub fn check_data_pack(path: String) -> Result<Value, String> {
+pub fn check_data_pack(state: State<'_, AppState>, path: String) -> Result<Value, String> {
+    state.require_elevated()?;
     let trimmed = path.trim();
     if trimmed.is_empty() {
         return Err("No Sync Data Pack file was selected.".to_string());
@@ -658,6 +659,10 @@ pub fn check_data_pack(path: String) -> Result<Value, String> {
 
 #[tauri::command]
 pub async fn install_data_pack(app: AppHandle, path: String) -> Result<SyncStatus, String> {
+    {
+        let state = app.state::<AppState>();
+        state.require_elevated()?;
+    }
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || install_data_pack_impl(&task_app, &path))
         .await

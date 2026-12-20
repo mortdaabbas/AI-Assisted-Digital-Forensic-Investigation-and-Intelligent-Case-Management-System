@@ -74,7 +74,7 @@ public key is malformed. It writes the patched public key into
 python .github/scripts/patch_tauri_config.py \
   --config GUIWorkStation/src-tauri/tauri.conf.json \
   --pubkey "$TAURI_UPDATER_PUBKEY" \
-  --engine-resource resources/engine/forensic-engine.exe \
+  --engine-resource resources/engine \
   --require-engine-file
 ```
 

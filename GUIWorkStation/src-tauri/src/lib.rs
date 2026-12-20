@@ -6,7 +6,9 @@
 mod bootstrap;
 mod data_pack;
 mod db;
+mod elevation;
 mod jobs;
+mod runtime;
 mod staging;
 mod state;
 mod sync;
@@ -36,10 +38,16 @@ pub fn run() {
                     .into());
                 }
             };
+            if state.elevated {
+                jobs::spawn_capability_prewarm(&state);
+            }
             app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            runtime::get_runtime_status,
+            runtime::restart_as_administrator,
+            runtime::quit_app,
             workstation::get_bootstrap,
             workstation::get_table_rows,
             jobs::start_job,

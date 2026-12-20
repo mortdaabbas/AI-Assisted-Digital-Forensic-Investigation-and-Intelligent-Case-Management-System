@@ -203,29 +203,30 @@ class ConfigPatchTests(unittest.TestCase):
                 json.dumps({"bundle": {"resources": ["resources/seed.db"]}, "plugins": {"updater": {"pubkey": "REPLACE_WITH_KEY"}}}),
                 encoding="utf-8",
             )
-            engine = base / "resources" / "engine" / "forensic-engine.exe"
-            engine.parent.mkdir(parents=True)
-            engine.write_bytes(b"fake exe")
+            engine_dir = base / "resources" / "engine"
+            (engine_dir / "_internal").mkdir(parents=True)
+            (engine_dir / "forensic-engine.exe").write_bytes(b"fake exe")
+            (engine_dir / "_internal" / "base_library.zip").write_bytes(b"runtime")
             pubkey = base64.b64encode(
                 b"untrusted comment: minisign public key: TEST\nRWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
             ).decode("ascii")
             patch_config.patch_config(
                 config_path,
                 pubkey,
-                engine_resource="resources/engine/forensic-engine.exe",
+                engine_resource="resources/engine",
                 require_engine_file=True,
             )
             patch_config.patch_config(
                 config_path,
                 pubkey,
-                engine_resource="resources/engine/forensic-engine.exe",
+                engine_resource="resources/engine",
                 require_engine_file=True,
             )
             patched = json.loads(config_path.read_text(encoding="utf-8"))
             self.assertEqual(patched["plugins"]["updater"]["pubkey"], pubkey)
             self.assertEqual(
                 patched["bundle"]["resources"],
-                ["resources/seed.db", "resources/engine/forensic-engine.exe"],
+                ["resources/seed.db", "resources/engine"],
             )
 
     def test_rejects_placeholder_and_missing_engine(self) -> None:
@@ -240,7 +241,18 @@ class ConfigPatchTests(unittest.TestCase):
                 patch_config.patch_config(
                     config_path,
                     pubkey,
-                    engine_resource="resources/engine/forensic-engine.exe",
+                    engine_resource="resources/engine",
+                    require_engine_file=True,
+                )
+            partial = base / "resources" / "engine"
+            (partial / "_internal").mkdir(parents=True)
+            (partial / "forensic-engine.exe").write_bytes(b"fake exe")
+            (partial / "_internal").rmdir()
+            with self.assertRaises(patch_config.ConfigPatchError):
+                patch_config.patch_config(
+                    config_path,
+                    pubkey,
+                    engine_resource="resources/engine",
                     require_engine_file=True,
                 )
 
@@ -340,6 +352,31 @@ class SidecarHelperTests(unittest.TestCase):
             expected = base / ("forensic-engine.exe" if sidecar.os.name == "nt" else "forensic-engine")
             expected.write_bytes(b"binary")
             self.assertEqual(sidecar.find_built_binary(base), expected)
+
+    def test_find_built_binary_locates_one_folder_output(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            executable = "forensic-engine.exe" if sidecar.os.name == "nt" else "forensic-engine"
+            expected = base / "forensic-engine" / executable
+            expected.parent.mkdir(parents=True)
+            expected.write_bytes(b"binary")
+            self.assertEqual(sidecar.find_built_binary(base), expected)
+
+    def test_copy_sidecar_output_replaces_folder_with_internal_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            source = base / "dist" / "forensic-engine"
+            (source / "_internal").mkdir(parents=True)
+            (source / "forensic-engine.exe").write_bytes(b"binary")
+            (source / "_internal" / "base_library.zip").write_bytes(b"runtime")
+            output = base / "resources" / "engine"
+            output.mkdir(parents=True)
+            (output / "stale.txt").write_text("old", encoding="utf-8")
+            target = sidecar.copy_sidecar_output(source / "forensic-engine.exe", output)
+            self.assertEqual(target, output / "forensic-engine.exe")
+            self.assertTrue((output / "forensic-engine.exe").is_file())
+            self.assertTrue((output / "_internal" / "base_library.zip").is_file())
+            self.assertFalse((output / "stale.txt").exists())
 
     def test_find_built_binary_reports_missing_output(self) -> None:
         with tempfile.TemporaryDirectory() as raw:

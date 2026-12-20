@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useRequirementCheck } from "@/lib/requirements";
+import { useElapsedSeconds } from "@/lib/useElapsedSeconds";
 import { useBootstrap } from "@/lib/queries";
 import { RequirementsPanel } from "@/components/RequirementsPanel";
 import { cn } from "@/lib/cn";
@@ -91,6 +92,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
   const canEnter = check.result.canEnter && !check.loading;
   const waiting = check.desktop && check.loading;
   const blocked = check.desktop && !check.loading && !check.result.canEnter;
+  const elapsedSeconds = useElapsedSeconds(waiting);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -209,7 +211,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
               >
                 {waiting ? (
                   <>
-                    Checking requirements <Loader2 className="h-4 w-4 animate-spin" />
+                    Starting engine... <Loader2 className="h-4 w-4 animate-spin" />
                   </>
                 ) : blocked ? (
                   <>
@@ -221,6 +223,12 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
                   </>
                 )}
               </button>
+              {waiting && (
+                <span data-testid="engine-starting-note" className="inline-flex items-center gap-1.5 text-[11px] text-pulse-200">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Starting engine... {elapsedSeconds}s elapsed ·
+                  one-folder runtime (no extraction)
+                </span>
+              )}
               {canEnter && (
                 <span className="hidden items-center gap-2 text-[11px] text-mist-500 sm:inline-flex">
                   or press <span className="kbd">Enter</span>

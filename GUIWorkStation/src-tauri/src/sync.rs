@@ -698,6 +698,7 @@ pub async fn sync_now(app: AppHandle) -> Result<SyncStatus, String> {
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
+        state.inner().require_elevated()?;
         sync_current(&task_app, state.inner())
     })
     .await
@@ -709,6 +710,7 @@ pub async fn set_workspace(app: AppHandle, path: String) -> Result<SyncStatus, S
     let task_app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let state = task_app.state::<AppState>();
+        state.inner().require_elevated()?;
         let root = resolve_workspace_root(Path::new(&path))?;
         sync_workspace(&task_app, state.inner(), &root)
     })

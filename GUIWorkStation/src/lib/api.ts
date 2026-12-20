@@ -4,6 +4,7 @@ import type {
   DataPackCheck,
   JobEvent,
   MachineCapabilities,
+  RuntimeStatus,
   StageResult,
   SyncStatus,
   TableData,
@@ -69,6 +70,23 @@ export const api = {
   async bootstrap(): Promise<BootstrapData> {
     if (isTauriRuntime()) return call<BootstrapData>("get_bootstrap");
     return loadPreview();
+  },
+
+  async runtimeStatus(): Promise<RuntimeStatus> {
+    if (isTauriRuntime()) return call<RuntimeStatus>("get_runtime_status");
+    return { elevated: true, admin_required: false, platform: "browser preview" };
+  },
+
+  async restartAsAdministrator(): Promise<void> {
+    if (!isTauriRuntime()) {
+      throw new Error("Restarting as Administrator is only available in the Windows desktop app.");
+    }
+    await call<void>("restart_as_administrator");
+  },
+
+  async quitApp(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await call<void>("quit_app");
   },
 
   async syncNow(): Promise<SyncStatus> {

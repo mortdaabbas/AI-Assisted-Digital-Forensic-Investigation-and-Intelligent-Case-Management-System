@@ -1,5 +1,11 @@
 export type Verdict = "MALICIOUS" | "SUSPICIOUS" | "BENIGN" | string | null;
 
+export interface RuntimeStatus {
+  elevated: boolean;
+  admin_required: boolean;
+  platform: string;
+}
+
 export interface RegistryInfo {
   engine: string;
   role: string;

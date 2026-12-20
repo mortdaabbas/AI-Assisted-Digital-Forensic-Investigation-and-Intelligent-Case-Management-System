@@ -7,6 +7,7 @@ import { queryKeys, useBootstrap } from "@/lib/queries";
 import { useAppStore } from "@/store/app";
 import type { BootstrapData } from "@/types";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { RuntimeGate } from "@/components/RuntimeGate";
 import { TopBar } from "@/components/layout/TopBar";
 import { Sidebar, MobileSidebar } from "@/components/layout/Sidebar";
 import { CommandPalette } from "@/components/layout/CommandPalette";
@@ -159,7 +160,9 @@ export function App() {
 export function AppRoot() {
   return (
     <HashRouter>
-      <App />
+      <RuntimeGate>
+        <App />
+      </RuntimeGate>
     </HashRouter>
   );
 }

@@ -81,6 +81,7 @@ function input(overrides: Partial<PreflightInput> = {}): PreflightInput {
     loading: false,
     bootstrap: bootstrap(),
     capabilities: capabilities(),
+    elevated: true,
     ...overrides,
   };
 }
@@ -104,6 +105,25 @@ describe("startup requirement evaluation", () => {
     const volatility = result.items.find((item) => item.id === "volatility");
     expect(volatility?.status).toBe("optional");
     expect(volatility?.blocking).toBe(false);
+  });
+
+  it("blocks a non-elevated desktop launch with an explicit Administrator requirement", () => {
+    const denied = evaluatePreflight(input({ elevated: false }));
+    expect(denied.canEnter).toBe(false);
+    expect(denied.blockers.join(" ")).toContain("Access Denied");
+    expect(denied.blockers.join(" ")).toContain("Administrator");
+    const item = denied.items.find((entry) => entry.id === "administrator");
+    expect(item?.status).toBe("missing");
+    expect(item?.required).toBe(true);
+    expect(item?.blocking).toBe(true);
+
+    const runtimeFailed = evaluatePreflight(input({ elevated: undefined, runtimeError: "privilege query failed" }));
+    expect(runtimeFailed.canEnter).toBe(false);
+    expect(runtimeFailed.blockers.join(" ")).toContain("privilege query failed");
+
+    expect(input().elevated).toBe(true);
+    const ready = evaluatePreflight(input());
+    expect(ready.items.find((entry) => entry.id === "administrator")?.status).toBe("ready");
   });
 
   it("blocks entry while loading or when core requirements fail", () => {
