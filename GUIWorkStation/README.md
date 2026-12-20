@@ -21,14 +21,15 @@ Data Pack import) selected by the analyst.
 
 ---
 
-## Installing and running (testers / end users)
+## Installation and requirements
 
-No compiler, SDK or build toolchain is needed on a tester machine. Install the
-signed NSIS setup executable
+No compiler, SDK or build toolchain is required. Install the signed NSIS setup
+executable
 (`AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe`);
 it bundles the desktop EXE, the frozen Python sidecar (`forensic-engine.exe` +
-`_internal/`) and the clean `seed.db`. Do not copy the standalone
-`forensic-workstation.exe` by itself — it is not a complete portable package.
+`_internal/`) and the clean `seed.db`. The standalone
+`forensic-workstation.exe` is not a complete portable package on its own; always
+install through the setup executable.
 
 | Requirement | Notes |
 | --- | --- |
@@ -39,15 +40,16 @@ it bundles the desktop EXE, the frozen Python sidecar (`forensic-engine.exe` +
 | Network | Not required for normal use; only update checks/downloads and first-time WebView2 download. |
 | Disk space | Installer ≈ 95 MB, installed app ≈ 250 MB, plus workspace/evidence/scan output. |
 
-Current private-repository testing notes:
+Release and update notes:
 
-- Testers must be added as repository collaborators and signed in to GitHub to
-  download release assets from the private **Releases** page.
+- Release assets are downloaded from the GitHub **Releases** page. While the
+  repository is private, downloads require signing in to GitHub with access to
+  the repository; once public, downloads are open to everyone.
 - The Tauri updater endpoints are unauthenticated GitHub release URLs, which
   return 404 on a private repository. In-app **Check for updates** therefore
-  fails honestly with a network/endpoint error; testers install each updated
-  setup executable manually from Releases until the repository is public or the
-  distribution endpoint changes.
+  reports a network/endpoint error; new versions can be installed manually from
+  the setup executable in Releases. Making the repository public enables in-app
+  updates without changing the app.
 - The installer is Tauri-updater-signed (signature verifies installer bytes) but
   has no Authenticode certificate, so SmartScreen may show **“Unknown
   publisher”**. Verify `SHA256SUMS.txt` from the release and choose **More info →
@@ -154,8 +156,8 @@ Tooling outside this folder:
 
 ## Quick start (development only)
 
-These tools are only needed to build or modify the app; testers installing the
-release need none of them.
+These tools are only needed to build or modify the app; installing and running
+the released application requires none of them.
 
 Prerequisites: Windows 10/11 x64, Node.js 24+, Python 3.12+, Rust 1.94+
 (`stable`) with the MSVC toolchain and Windows SDK, and WebView2.
@@ -217,11 +219,10 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
   sidecar, builds the EXE, builds and signs the custom NSIS installer, packages
   the Sync Data Pack/SBOM/checksums/`latest.json`, and publishes the versioned
   release plus (for beta) the rolling `beta` prerelease.
-- **Private-repository caveat:** unauthenticated updater URLs return 404 on a
-  private repository; testers download updated installers manually from the
-  private Releases page while signed in to GitHub. The repository must be made
-  public (or distribution moved to a publicly readable endpoint) for in-app
-  updates to work.
+- **Repository visibility:** unauthenticated updater URLs return 404 while the
+  repository is private, so updated installers must be downloaded manually from
+  the Releases page while signed in to GitHub. Making the repository public (or
+  serving releases from a publicly readable endpoint) enables in-app updates.
 
 ---
 
@@ -315,9 +316,9 @@ optional tool (see
 
 - Real GitHub Release publishing and end-to-end updater flow: no release tag
   has been pushed yet, the repository is private (so unauthenticated channel
-  endpoints return 404 until made public; testers can download release assets
-  manually while signed in), and no Windows Authenticode certificate is
-  provisioned (SmartScreen may show “Unknown publisher”).
+  endpoints return 404 until made public; release assets can be downloaded
+  manually from Releases while signed in), and no Windows Authenticode
+  certificate is provisioned (SmartScreen may show “Unknown publisher”).
 - Live memory-dump scoring with an actual memory image: the local Volatility 3
   Framework 2.28.2 executable was detected and validated, but no full memory
   image was available locally, so end-to-end dump scoring was not executed

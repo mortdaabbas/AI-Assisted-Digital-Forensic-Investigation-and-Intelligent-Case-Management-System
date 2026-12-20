@@ -85,15 +85,15 @@ The thresholds **80 / 65 / 55** are fixed across training, scoring and the deskt
 
 ---
 
-## Installing a release (testers)
+## Installation
 
-The packaged desktop app is delivered as the signed Windows NSIS installer
+The application is delivered as a signed Windows NSIS installer
 (`AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_<version>_x64-setup.exe`).
 It bundles the desktop EXE, the frozen Python engine sidecar (`forensic-engine.exe`
-+ `_internal/`) and the clean `seed.db`, so testers **do not need Python, Node.js,
-Rust, MSVC, the Windows SDK, NSIS or any other build tool**.
++ `_internal/`) and the clean `seed.db`, so **no Python, Node.js, Rust, MSVC,
+Windows SDK, NSIS or other build tools are required**.
 
-End-user requirements:
+System requirements:
 
 - **Windows 10/11 x64**.
 - **Administrator account + UAC approval.** The app requires an elevated token;
@@ -107,19 +107,22 @@ End-user requirements:
   need only built-in Windows tools.
 - Disk space: installer ≈ 95 MB, installed app ≈ 250 MB, plus evidence/scan output.
 
-Current private-repository notes for collaborators/testers:
+Release and update notes:
 
-- Testers must be added as repository collaborators and signed in to GitHub to
-  download release assets from the private **Releases** page.
+- Release assets are downloaded from the GitHub **Releases** page. While the
+  repository is private, downloads require signing in to GitHub with access to
+  the repository; once public, downloads are open to everyone.
 - Tauri updater signatures verify installer bytes, but there is no Authenticode
   certificate yet, so SmartScreen may show **“Unknown publisher”**; click
   **More info → Run anyway** and verify `SHA256SUMS.txt` from the release.
-- The in-app updater endpoints are unauthenticated GitHub URLs, so update checks
-  return 404 while the repository is private. Testers should install each new
-  `..._setup.exe` manually from Releases until the repository is public or the
-  distribution endpoint changes.
+- In-app updates read `latest.json` from GitHub Releases. These updater URLs are
+  unauthenticated, so they return 404 while the repository is private and update
+  checks report a network/endpoint error; new versions can still be installed
+  manually from Releases. Making the repository public enables in-app updates
+  without any app changes.
 - The standalone `GUIWorkStation/release/forensic-workstation.exe` is a local
-  build artifact, not a complete portable app; testers should use the installer.
+  build artifact, not a complete portable app; install the application with the
+  setup executable.
 
 ---
 
@@ -204,7 +207,7 @@ Verified locally on Windows:
 
 Still requiring a public release environment or real evidence:
 
-- Real GitHub Release publishing and end-to-end updater installation: no release tag has been pushed yet, and the repository is private, so unauthenticated updater endpoints return 404 until it is made public (testers can still install downloaded release assets manually while signed in to GitHub).
+- Real GitHub Release publishing and end-to-end updater installation: no release tag has been pushed yet, and the repository is private, so unauthenticated updater endpoints return 404 until it is made public (release assets can still be installed manually from Releases while signed in to GitHub).
 - Authenticode code signing of the EXE/installer (no certificate provisioned); SmartScreen may show “Unknown publisher”.
 - Live memory-dump scoring with an actual memory image: the local Volatility 3 Framework 2.28.2 executable was detected and validated, but no full memory image was available locally, so unavailable sources are reported honestly.
 
@@ -216,7 +219,7 @@ See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/D
 
 | Document | Contents |
 | --- | --- |
-| [`GUIWorkStation/README.md`](GUIWorkStation/README.md) | Desktop workstation features, tester install requirements, release channels, repository layout, development and build quick start |
+| [`GUIWorkStation/README.md`](GUIWorkStation/README.md) | Desktop workstation features, installation requirements, release channels, repository layout, development and build quick start |
 | [`GUIWorkStation/docs/ARCHITECTURE.md`](GUIWorkStation/docs/ARCHITECTURE.md) | Frontend, Rust host and Python sidecar architecture; database schema; locking and accessibility |
 | [`GUIWorkStation/docs/BUILD_AND_RUNTIME.md`](GUIWorkStation/docs/BUILD_AND_RUNTIME.md) | Toolchain, build steps, sidecar freezing, custom NSIS installer theme, runtime paths and environment variables |
 | [`GUIWorkStation/docs/SYNC_AND_DATA_PACKS.md`](GUIWorkStation/docs/SYNC_AND_DATA_PACKS.md) | Local sync pipeline, rollback and signed Sync Data Pack format |
