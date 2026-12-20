@@ -7,7 +7,6 @@ import {
   FileSearch,
   Fingerprint,
   Loader2,
-  Lock,
   Radar,
   ShieldAlert,
   ShieldCheck,
@@ -168,9 +167,6 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
         </div>
         <div className="flex items-center gap-2">
           <span className="chip border-bronze-300/20 bg-bronze-400/[0.07] text-bronze-200">v{data?.app.display_version || "1.0beta"}</span>
-          <span className="chip hidden border-pulse-400/20 bg-pulse-400/[0.06] text-pulse-200 sm:inline-flex">
-            <Lock className="h-3 w-3" /> Local-first
-          </span>
         </div>
       </header>
 
@@ -195,9 +191,9 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
               <span className="text-gradient-gold">and Intelligent Case Management System</span>
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-mist-300">
-              A standalone, local-first workstation for digital forensics. Investigate dossiers across an
-              evidence constellation, train candidate models with honest validation, test captures on the bench,
-              and run read-only machine checks — every artefact hash-tracked.
+              A workstation for digital forensics. Investigate dossiers across an evidence constellation,
+              train candidate models with honest validation, test captures on the bench, and run read-only
+              machine checks — every artefact hash-tracked.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
