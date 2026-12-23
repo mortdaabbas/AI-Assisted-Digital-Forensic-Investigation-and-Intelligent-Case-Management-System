@@ -241,12 +241,14 @@ Portal (it is an identifier, not a secret):
    `BUILTIN_APPLICATION_ID` and compiled into every build; end users do not
    configure anything. `FORENSIC_DISCORD_APPLICATION_ID` can override it at
    build time or runtime for development.
-4. Upload the app logo (`src-tauri/icons/icon.png`, 512x512) under the
-   application's **Rich Presence → Art Assets** page with the asset key
-   `forensic_logo`. `src-tauri/src/discord.rs` references that key as the
-   activity's large image with the hover text *Forensic Workstation*. If the
-   asset is not yet present or propagated, Discord still shows the text
-   activity.
+4. Upload the detective/magnifier product logo
+   (`src-tauri/icons/discord-logo.png`, a 1024x1024 PNG exported from
+   `public/logo.svg`) under the application's **Rich Presence → Art Assets**
+   page with the asset key `forensic_logo`. `src-tauri/src/discord.rs`
+   references that key as the activity's large image with the hover text
+   *Forensic Workstation*. If the asset needs replacing, delete it and
+   re-upload the same key. If the asset is not yet present or propagated,
+   Discord still shows the text activity.
 
 The Discord desktop application must be running on the same Windows account
 for presence to appear; the workstation retries quietly in the background

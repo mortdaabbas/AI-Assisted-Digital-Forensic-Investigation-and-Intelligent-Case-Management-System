@@ -28,7 +28,8 @@ const RECONNECT_INTERVAL: Duration = Duration::from_secs(15);
 const WORKER_TICK: Duration = Duration::from_millis(250);
 const INITIAL_ACTIVITY: &str = "welcome";
 /// Asset key uploaded to the Discord Developer Portal application's Rich
-/// Presence Art Assets (the app logo, `src-tauri/icons/icon.png`).
+/// Presence Art Assets (the detective/magnifier logo from `public/logo.svg`,
+/// exported as `src-tauri/icons/discord-logo.png`).
 const PRESENCE_LOGO_ASSET: &str = "forensic_logo";
 const PRESENCE_LOGO_TEXT: &str = "Forensic Workstation";
 
