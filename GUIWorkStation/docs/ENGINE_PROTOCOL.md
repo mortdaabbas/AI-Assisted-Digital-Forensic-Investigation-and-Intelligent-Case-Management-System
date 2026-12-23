@@ -168,7 +168,7 @@ write a **brand-new** versioned candidate folder and provenance manifest under
 ```
 
 Loads the registered case's stored features for that engine from the
-read-only view of the database, scores with the active model (or the project
+query-only view of the database, scores with the active model (or the project
 model via the manifest contract), and returns the per-engine result:
 `verdict`, `risk_score`, `threat_level`, per-engine probabilities, signals /
 flags, evidence payload and `warnings`. Missing case or missing feature
@@ -192,7 +192,7 @@ and returns the per-item results plus aggregate counts and `warnings`. Rows
 that cannot be scored carry explicit warnings and `verdict: null` rather than
 a fabricated verdict.
 
-### `machine_scan` — Machine Test (read-only live acquisition)
+### `machine_scan` — Machine Test (non-modifying live acquisition)
 
 ```json
 {
@@ -208,10 +208,10 @@ Flow (`engine/machine_scan.py`):
 
 1. Creates a fresh per-scan evidence directory
    `<workspace>/evidence/machine_scans/<scan_id>/` (must not already exist).
-2. Event logs: exports each requested channel read-only with `wevtutil` into
+2. Event logs: exports each requested channel with `wevtutil` into
    the evidence directory, hashes the exported file, parses/derives features
    and scores the eventlog model.
-3. Command lines (optional): read-only PowerShell/CIM enumeration (process /
+3. Command lines (optional): non-modifying PowerShell/CIM enumeration (process /
    command line / parent), scored with the cmdline model.
 4. Memory (optional): only when a dump path exists **and** Volatility 3 is
    available. Partial extraction is flagged honestly. No dump or no

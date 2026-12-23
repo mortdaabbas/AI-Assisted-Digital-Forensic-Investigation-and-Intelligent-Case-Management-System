@@ -6,7 +6,7 @@ from `main`; only pushed version tags `v*` trigger a release.
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| `ci.yml` | `push` to `main`, `pull_request`, `workflow_dispatch` | Validate frontend, Python engine/scripts, sidecar freeze, and Rust backend on `windows-latest`. Read-only (`contents: read`). |
+| `ci.yml` | `push` to `main`, `pull_request`, `workflow_dispatch` | Validate frontend, Python engine/scripts, sidecar freeze, and Rust backend on `windows-latest`. Uses repository read permissions only (`contents: read`). |
 | `release.yml` | `push` tag `v*` | Build, sign, package and publish the Windows installer, Sync Data Pack, SBOM and checksums to a GitHub Release (`contents: write`). Prerelease versions publish to the **beta** channel; plain versions publish to **stable**. |
 
 > Both workflows are checked by YAML parsing locally. CI runs on GitHub; the
@@ -50,8 +50,8 @@ cancels superseded runs per ref.
   (tests in `data_pack.rs` include a Tauri-generated minisign vector,
   tamper/allow-list/version-binding cases).
 
-No `Cargo.lock` is committed today; CI generates it on first build. If a
-lockfile is added later, consider switching CI to `--locked`.
+`Cargo.lock` is committed; CI and release builds consume it. Switching the
+Rust build steps to `--locked` is a reasonable hardening follow-up.
 
 ---
 

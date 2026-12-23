@@ -3,6 +3,48 @@ export type Verdict = "MALICIOUS" | "SUSPICIOUS" | "BENIGN" | string | null;
 /** Update channel preference: auto follows the installed build's prerelease state. */
 export type UpdateChannelPreference = "auto" | "stable" | "beta";
 
+/** Allow-listed generic Discord activity tokens; Rust maps each token to fixed copy. */
+export type DiscordActivityToken =
+  | "welcome"
+  | "dashboard"
+  | "cases"
+  | "case_detail"
+  | "timeline"
+  | "evidence"
+  | "machine_test"
+  | "scans"
+  | "training"
+  | "test_bench"
+  | "models"
+  | "datasets"
+  | "database"
+  | "audit"
+  | "settings"
+  | "machine_test:prepare"
+  | "machine_test:eventlog"
+  | "machine_test:cmdline"
+  | "machine_test:memory"
+  | "machine_test:combine"
+  | "machine_test:complete"
+  | "machine_test:other"
+  | "training:prepare"
+  | "training:validate"
+  | "training:fit"
+  | "training:write"
+  | "training:complete"
+  | "training:other"
+  | "test_bench:prepare"
+  | "test_bench:score"
+  | "test_bench:summarize"
+  | "test_bench:complete"
+  | "test_bench:other";
+
+export interface DiscordStatus {
+  configured: boolean;
+  enabled: boolean;
+  connected: boolean;
+}
+
 export interface RuntimeStatus {
   elevated: boolean;
   admin_required: boolean;

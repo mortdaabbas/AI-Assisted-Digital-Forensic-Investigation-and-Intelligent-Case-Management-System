@@ -34,7 +34,7 @@ const PILLARS = [
   },
   {
     icon: Radar,
-    title: "Read-only Machine Test",
+    title: "Live Machine Test",
     body: "Export event channels, score a memory image when Volatility is present and review command lines without changing the host.",
     tone: "bronze",
   },
@@ -192,8 +192,8 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-mist-300">
               A workstation for digital forensics. Investigate dossiers across an evidence constellation,
-              train candidate models with honest validation, test captures on the bench, and run read-only
-              machine checks — every artefact hash-tracked.
+              train candidate models with honest validation, test captures on the bench, and run live
+              machine checks - every artefact hash-tracked.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -317,7 +317,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
                 Mortada Abbas Fadil
               </a>
             </span>
-            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> Read-only host inspection</span>
+            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> Host inspection without changes</span>
             <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-pulse-300" /> No silent uploads</span>
           </div>
           <span className="max-w-md font-mono text-[10px] leading-relaxed">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · {data?.app.display_version || "1.0beta"}</span>

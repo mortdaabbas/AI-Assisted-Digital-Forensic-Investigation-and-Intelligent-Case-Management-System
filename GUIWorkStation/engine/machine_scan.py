@@ -1,7 +1,7 @@
-"""Read-only live Machine Test acquisition on Windows.
+"""Non-modifying live Machine Test acquisition on Windows.
 
 Contract:
-* Evidence is only ever acquired read-only. Nothing on the host is deleted,
+* Evidence is only ever acquired without modifying the host. Nothing on the host is deleted,
   remediated, stopped, configured or uploaded.
 * Every file written lands in a fresh per-scan evidence directory under the
   workstation workspace and is recorded with its SHA-256.
@@ -480,13 +480,13 @@ def _acquire_eventlog(
 
 
 # ---------------------------------------------------------------------------
-# Command-line acquisition (PowerShell / CIM, read-only)
+# Command-line acquisition (PowerShell / CIM, non-modifying)
 # ---------------------------------------------------------------------------
 PS_CIM_COMMAND = (
     "$ProgressPreference='SilentlyContinue';"
     "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
     "Get-CimInstance Win32_Process | "
-    # Exclude this read-only acquisition helper itself: its -NoProfile/-Command
+    # Exclude this non-modifying acquisition helper itself: its -NoProfile/-Command
     # invocation would otherwise be scored as a host process and self-flag.
     "Where-Object { $_.ProcessId -ne $PID } | "
     "Select-Object ProcessId,ParentProcessId,Name,CommandLine,CreationDate | "
@@ -527,7 +527,7 @@ def _acquire_cmdline(
     if not powershell:
         return fail("PowerShell was not found on PATH; Win32_Process command lines cannot be read.")
 
-    ctx.emit.phase("cmdline", "Reading Win32_Process command lines via CIM (read-only)", 0.48)
+    ctx.emit.phase("cmdline", "Reading Win32_Process command lines via CIM", 0.48)
     try:
         completed = subprocess.run(
             [powershell, "-NoProfile", "-NonInteractive", "-Command", PS_CIM_COMMAND],
@@ -720,7 +720,7 @@ def _acquire_cmdline(
 
 
 # ---------------------------------------------------------------------------
-# Memory image acquisition (optional Volatility 3, read-only)
+# Memory image acquisition (optional Volatility 3, non-modifying)
 # ---------------------------------------------------------------------------
 def _run_volatility(
     vol_path: str,
@@ -867,7 +867,7 @@ def _acquire_memory(
             "and is reported as an unavailable source rather than scored or treated as benign."
         )
 
-    ctx.emit.phase("memory", "Parsing the existing memory image read-only with Volatility windows.pslist", 0.66)
+    ctx.emit.phase("memory", "Parsing the existing memory image with Volatility windows.pslist", 0.66)
     try:
         pslist = _run_volatility(vol_path, vol_prefix, dump_path, "windows.pslist")
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
@@ -1036,12 +1036,12 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
     artifacts: list[dict[str, Any]] = []
     unavailable: list[dict[str, str]] = []
 
-    ctx.emit.phase("prepare", f"Prepared read-only scan {scan_id} · window {window_minutes:g} min", 0.05)
+    ctx.emit.phase("prepare", f"Prepared live capture {scan_id} · window {window_minutes:g} min", 0.05)
     ctx.emit.log(f"Evidence directory: {evidence_dir}")
     ctx.emit.log(
         f"Window {_iso(window_start)} → {_iso(window_end)}; baseline {_iso(baseline_start)} → {_iso(baseline_end)}"
     )
-    ctx.emit.log("Read-only contract: nothing is remediated, deleted, configured or uploaded.")
+    ctx.emit.log("Host safety contract: nothing is modified, deleted, configured or uploaded.")
 
     eventlog_block = _acquire_eventlog(
         ctx,
@@ -1162,5 +1162,5 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
         f"Combined: verdict={combined['verdict']} threat={combined['threat_level']} "
         f"risk={combined['risk_score']} · {len(artifacts)} artefact(s) hashed"
     )
-    ctx.emit.phase("complete", "Read-only Machine Test complete", 1.0)
+    ctx.emit.phase("complete", "Machine Test complete", 1.0)
     return result

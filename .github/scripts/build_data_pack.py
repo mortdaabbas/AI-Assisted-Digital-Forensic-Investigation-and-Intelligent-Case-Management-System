@@ -107,7 +107,7 @@ def validate_source_database(db_path: Path) -> None:
         uri = "file:" + quote(db_path.resolve().as_posix(), safe="/:") + "?mode=ro"
         conn = sqlite3.connect(uri, uri=True)
     except sqlite3.Error as error:
-        raise PackError(f"Could not open source database read-only: {error}") from error
+        raise PackError(f"Could not open source database without modifying it: {error}") from error
     try:
         check = conn.execute("PRAGMA integrity_check").fetchall()
         if check != [("ok",)]:

@@ -182,7 +182,7 @@ export function ModelVault() {
       <SectionHeader
         eyebrow="Engine room · Model Vault"
         title="Model registry & provenance"
-        description="Every model artifact in the integrated database with its registered hash, actual hash verification, metrics, split strategy and manifest. Read-only: promotion is always an explicit analyst action and is never automatic."
+        description="Every model artifact in the integrated database with its registered hash, actual hash verification, metrics, split strategy and manifest. Promotion is always an explicit analyst action and is never automatic."
         actions={
           <>
             <Pill tone="mint" icon={<Lock className="h-3 w-3" />}>immutable registry view</Pill>

@@ -81,13 +81,14 @@ Rust, which validates and persists state.
 | `state.rs` | `AppState`: app data dir, workspace root, integrated DB path, seed fingerprint, startup `elevated` flag, sync status, running jobs map, `sync_lock`, `stage_lock`, capability-probe cache. Resolves the workspace from stored metadata, `FORENSIC_WORKSPACE`, or ancestor detection. Initializes the integrated DB from `resources/seed.db` on first launch. |
 | `elevation.rs` / `runtime.rs` | Windows Administrator token probe (`OpenProcessToken` + `GetTokenInformation(TokenElevation)`), `ShellExecuteW("runas")` relaunch helper, `get_runtime_status` / `restart_as_administrator` / `quit_app` commands, and the shared `Access Denied` guard used by privileged commands. |
 | `db.rs` | SQLite schema for `ws_*` tables, audit hash chain (`audit_append`, `verify_audit_chain`), append-only triggers, and the removed-engine purge/scrub (`purge_removed_engines`, `scrub_removed_value`). |
-| `sync.rs` | Locked atomic local sync pipeline: read-only `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
+| `sync.rs` | Locked atomic local sync pipeline: non-modifying `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
 | `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
 | `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN`), job-start lock reservation. |
 | `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
 | `workstation.rs` | Commands: bootstrap, table rows, save scan, label scan, save candidate, stage labelled scans, write report, verify audit chain. |
 | `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). |
 | `updater.rs` | Tauri updater check/install commands, audit entries, status merge; network I/O runs without holding the sync lock. |
+| `discord.rs` | Optional Discord Rich Presence worker: local IPC connection with background retry, fixed allow-listed activity copy, status query commands, clear/close on disable or exit. The renderer never supplies presence text or case data; `DiscordPresenceBridge` only reports the current route or running job phase token. |
 | `util.rs` | Timestamps, SHA-256 helpers (`sha256_bytes`, `sha256_file`, `sha256_reader`), workspace detection, git commit lookup, command helpers. |
 
 ### Concurrency and locking
@@ -140,12 +141,12 @@ restricted to tables that exist and columns are safely quoted
 | --- | --- |
 | `__main__.py` | stdio JSON-lines entrypoint: `--capabilities` probe or one JSON request line. |
 | `capabilities.py` | Honest host capability probing (xgboost/pandas/sklearn/evtx, `wevtutil`, PowerShell, Volatility 3) and reasons for unavailable tools. |
-| `context.py` | `JobContext` + `Emitter` (phase/progress/log/result/error/done), per-job event throttling, DB connection read-only access, model metadata, scoring/combine helpers, file hashing. |
+| `context.py` | `JobContext` + `Emitter` (phase/progress/log/result/error/done), per-job event throttling, query-only DB access, model metadata, scoring/combine helpers, file hashing. |
 | `features.py` | Feature construction, thresholds (`80/65/55`), verdict mapping, aggregate/corroboration logic. |
 | `taxonomy.py` | Event families/signals mapping used by Machine Test evidence summaries. |
 | `scoring.py` | Test Bench single-capture and batch scoring jobs. |
 | `train.py` | Dataset validation, grouped out-of-fold validation, warnings, candidate model + manifest writing. |
-| `machine_scan.py` | Read-only live acquisition and scoring (event logs, optional command lines, optional existing memory dump). |
+| `machine_scan.py` | Non-modifying live acquisition and scoring (event logs, optional command lines, optional existing memory dump). |
 
 The engine module code mirrors the project's existing feature engineering,
 policy thresholds and scoring formulas so workstation behaviour stays
@@ -165,7 +166,7 @@ default warm-up if the first request needs a different probe key.
 
 1. Acquire `sync_lock`; reject if any job is running.
 2. Resolve the workspace database (`<root>/data/cases.db` or `<root>/cases.db`).
-3. Snapshot it read-only with `VACUUM INTO` into `<app_data>/sync/`.
+3. Snapshot it with `VACUUM INTO` into `<app_data>/sync/` without writing to the source.
 4. Normalize journal mode, clear stale `ws_*` rows in the staged snapshot,
    purge removed engines.
 5. Attach the current integrated DB, copy workstation state (`ws_*` tables

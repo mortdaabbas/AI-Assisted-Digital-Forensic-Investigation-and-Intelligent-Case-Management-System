@@ -14,7 +14,7 @@ const TITLES: Array<{ test: (path: string) => boolean; title: string; eyebrow: s
   { test: (p) => p.startsWith("/cases/"), title: "Case Dossier", eyebrow: "Investigate" },
   { test: (p) => p === "/timeline", title: "Investigation Timeline", eyebrow: "Investigate" },
   { test: (p) => p === "/evidence", title: "Evidence Locker", eyebrow: "Investigate" },
-  { test: (p) => p === "/machine-test", title: "Machine Test", eyebrow: "Engine room · Read-only live capture" },
+  { test: (p) => p === "/machine-test", title: "Machine Test", eyebrow: "Engine room · Live capture" },
   { test: (p) => p === "/scans", title: "Scan History", eyebrow: "Engine room · Analyst review & staging" },
   { test: (p) => p === "/training", title: "Training Studio", eyebrow: "Engine room" },
   { test: (p) => p === "/test-bench", title: "Test Bench", eyebrow: "Engine room" },

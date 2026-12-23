@@ -1,4 +1,4 @@
-"""Launch the local read-only case database UI.
+"""Launch the local query-only case database UI.
 
 Usage:
     python scripts/run_db_ui.py

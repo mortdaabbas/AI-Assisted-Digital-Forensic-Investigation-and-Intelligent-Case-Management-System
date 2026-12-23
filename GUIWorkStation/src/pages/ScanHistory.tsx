@@ -167,7 +167,7 @@ export function ScanHistory() {
         <EmptyState
           icon={<History className="h-6 w-6" />}
           title="No machine scans recorded yet"
-          description="Run a read-only Machine Test from the desktop app to produce your first scan. Completed scans are saved here automatically with their evidence artefacts and hashes."
+          description="Run a Machine Test from the desktop app to produce your first scan. Completed scans are saved here automatically with their evidence artefacts and hashes."
           action={
             <Link to="/machine-test" className="btn btn-primary">
               <Radar className="h-3.5 w-3.5" /> Open Machine Test
@@ -176,7 +176,7 @@ export function ScanHistory() {
         />
         <Reveal>
           <Panel className="flex flex-wrap items-center justify-between gap-3 p-4 text-[11px] text-mist-400">
-            <span className="inline-flex items-center gap-2"><Lock className="h-3.5 w-3.5 text-mint-400" /> Read-only acquisition · no host remediation</span>
+            <span className="inline-flex items-center gap-2"><Lock className="h-3.5 w-3.5 text-mint-400" /> Live acquisition · no host changes</span>
             <span className="inline-flex items-center gap-2"><Sparkles className="h-3.5 w-3.5 text-bronze-300" /> Human-in-the-loop: analyst labels only</span>
             <span className="inline-flex items-center gap-2"><DatabaseZap className="h-3.5 w-3.5 text-pulse-300" /> Staged datasets are versioned, never overwritten</span>
           </Panel>

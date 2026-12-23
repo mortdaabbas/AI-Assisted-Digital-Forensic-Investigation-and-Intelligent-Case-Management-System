@@ -6,6 +6,7 @@
 mod bootstrap;
 mod data_pack;
 mod db;
+mod discord;
 mod elevation;
 mod jobs;
 mod runtime;
@@ -42,12 +43,16 @@ pub fn run() {
                 jobs::spawn_capability_prewarm(&state);
             }
             app.manage(state);
+            discord::init(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             runtime::get_runtime_status,
             runtime::restart_as_administrator,
             runtime::quit_app,
+            discord::get_discord_status,
+            discord::set_discord_enabled,
+            discord::set_discord_activity,
             workstation::get_bootstrap,
             workstation::get_table_rows,
             jobs::start_job,
@@ -72,6 +77,7 @@ pub fn run() {
         .expect("error while building AI-Assisted Digital Forensic Investigation and Intelligent Case Management System")
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
+                discord::shutdown(app_handle);
                 jobs::terminate_all(app_handle);
             }
         });

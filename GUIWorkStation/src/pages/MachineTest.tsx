@@ -131,7 +131,7 @@ export function MachineTest() {
   };
 
   const pickDump = async () => {
-    const selected = await api.chooseFile("Select an existing memory image (read-only)", [
+    const selected = await api.chooseFile("Select an existing memory image", [
       { name: "Memory images", extensions: ["raw", "dmp", "img", "mem", "vmem", "bin"] },
       { name: "All files", extensions: ["*"] },
     ]);
@@ -163,7 +163,7 @@ export function MachineTest() {
   const startScan = async () => {
     setSaveError(null);
     setSavedJobId(null);
-    await startJob("machine_scan", "Machine Test — read-only live capture", {
+    await startJob("machine_scan", "Machine Test - live capture", {
       window_minutes: windowMinutes,
       channels: CHANNELS.filter((item) => channels.includes(item.id)),
       scan_cmdline: scanCmdline,
@@ -197,7 +197,7 @@ export function MachineTest() {
     if (!result) return;
     const html = buildReportHtml({
       title: "Machine Test Report",
-      subtitle: `Read-only live capture · ${result.scan_id}`,
+      subtitle: `Live capture · ${result.scan_id}`,
       generatedAt: formatDateTime(result.finished_at || new Date().toISOString()),
       accent: verdict === "MALICIOUS" ? "coral" : verdict === "SUSPICIOUS" ? "amber" : "mint",
       sections: [
@@ -226,12 +226,12 @@ export function MachineTest() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        eyebrow="Engine room · Read-only live capture"
+        eyebrow="Engine room · Live capture"
         title="Machine Test"
         description="Acquire evidence from this Windows host without changing it. Event channels are exported with wevtutil, command lines are read through CIM, and an existing memory image is scored only when Volatility is installed. Nothing is remediated, deleted or uploaded."
         actions={
           <>
-            <Pill tone="mint" icon={<Lock className="h-3 w-3" />}>Read-only</Pill>
+            <Pill tone="mint" icon={<Lock className="h-3 w-3" />}>Live capture</Pill>
             <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void capabilities.refetch()}>
               <RefreshCw className={cn("h-3.5 w-3.5", capabilities.isFetching && "animate-spin")} /> Refresh capabilities
             </button>
@@ -423,7 +423,7 @@ export function MachineTest() {
             </div>
 
             <div className="mt-4">
-              <label className="label" htmlFor="memory-dump">Memory image (optional, read-only)</label>
+              <label className="label" htmlFor="memory-dump">Memory image (optional, existing dump)</label>
               <div className="flex gap-2">
                 <input
                   id="memory-dump"
@@ -438,7 +438,7 @@ export function MachineTest() {
               </div>
               <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
                 {caps?.volatility_available
-                  ? `Volatility is available${caps.volatility_version ? ` (${caps.volatility_version})` : ""}. The existing image will be parsed read-only into an evidence subfolder.`
+                  ? `Volatility is available${caps.volatility_version ? ` (${caps.volatility_version})` : ""}. The existing image will be parsed without modifying it into an evidence subfolder.`
                   : "Volatility (vol) is not available yet. Locate vol.exe in the Volatility 3 field above (or add it to PATH), then refresh. A memory image can still be recorded as a path, but it will be reported as an unavailable source rather than silently skipped or fabricated."}
               </p>
             </div>
@@ -446,7 +446,7 @@ export function MachineTest() {
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
               <button type="button" className="btn btn-primary" onClick={() => void startScan()} disabled={running || preview || !engineReady || (channels.length === 0 && !scanCmdline && !memoryDumpPath.trim())}>
                 {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}
-                {running ? "Scan in progress…" : "Run read-only Machine Test"}
+                {running ? "Scan in progress…" : "Run Machine Test"}
               </button>
               {!preview && !caps?.backend_available && (
                 <span className="text-[11px] text-amber-300">Engine sidecar is unavailable — check Settings / logs.</span>

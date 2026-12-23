@@ -1,4 +1,4 @@
-"""Read-only Machine Test: taxonomy, artifact hashing, tool availability and evidence."""
+"""Live Machine Test: taxonomy, artifact hashing, tool availability and evidence."""
 from __future__ import annotations
 
 import hashlib
@@ -790,7 +790,7 @@ class NoSourcesAndUnavailableTests(MachineScanFixture):
         phases = [event["phase"] for event in emitter.of_type("phase")]
         self.assertEqual(phases, ["prepare", "combine", "complete"])
         logs = emitter.of_type("log")
-        self.assertTrue(any("Read-only contract: nothing is remediated" in event["message"] for event in logs))
+        self.assertTrue(any("Host safety contract: nothing is modified" in event["message"] for event in logs))
         self.assertTrue(any(event.get("level") == "warn" and "Unavailable" in event["message"] for event in logs))
         self.assertTrue(all(event["job_id"] == "machine-all-unavailable" for event in emitter.events))
         self.assertTrue(any(event["type"] == "progress" for event in emitter.events) is False)

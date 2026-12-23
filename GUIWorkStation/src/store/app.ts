@@ -7,6 +7,7 @@ export interface AppSettings {
   ambientMotion: boolean;
   denseTables: boolean;
   consoleFollow: boolean;
+  discordPresence: boolean;
   volatilityPath: string;
   updateChannel: UpdateChannelPreference;
 }
@@ -21,6 +22,7 @@ const DEFAULTS: AppSettings = {
   ambientMotion: true,
   denseTables: false,
   consoleFollow: true,
+  discordPresence: true,
   volatilityPath: "",
   updateChannel: "auto",
 };

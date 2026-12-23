@@ -1,4 +1,4 @@
-//! Workstation data-layer commands: bootstrap, read-only table explorer,
+//! Workstation data-layer commands: bootstrap, query-only table explorer,
 //! scan persistence, analyst labels, candidate registration, report export,
 //! audit-chain verification and the dataset-staging Tauri command.
 //!
@@ -59,7 +59,7 @@ pub async fn get_bootstrap(app: AppHandle) -> Result<Value, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Read-only Database Explorer
+// Query-only Database Explorer
 // ---------------------------------------------------------------------------
 fn load_table_rows(
     state: &AppState,
@@ -436,7 +436,7 @@ pub fn save_scan(state: State<'_, AppState>, scan: Value) -> Result<(), String> 
         "risk_score": risk_score,
         "artifact_count": records.len(),
         "artifacts": hashes,
-        "note": "Read-only Machine Test scan saved with its evidence artefacts. No label was assigned by the engine; labels are recorded only by explicit analyst action.",
+        "note": "Machine Test scan saved with its evidence artefacts. No label was assigned by the engine; labels are recorded only by explicit analyst action.",
     });
     db::audit_append(&tx, "scan_saved", Some(scan_id.as_str()), &detail)?;
     tx.commit()

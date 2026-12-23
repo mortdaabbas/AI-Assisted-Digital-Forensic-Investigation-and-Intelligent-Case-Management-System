@@ -162,12 +162,12 @@ export function DatabaseExplorer() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        eyebrow="System · Integrated read-only database"
+        eyebrow="System · Integrated database"
         title="Database Explorer"
-        description="Inspect every table in the workstation database through a typed, read-only query layer. Browse pages, search across columns, inspect row JSON and export the current view. No SQL console or write path is exposed to the renderer."
+        description="Inspect every table in the workstation database through a typed query layer. Browse pages, search across columns, inspect row JSON and export the current view. No SQL console or write path is exposed to the renderer."
         actions={
           <>
-            <Pill tone="mint" icon={<ShieldCheck className="h-3 w-3" />}>read-only</Pill>
+            <Pill tone="mint" icon={<ShieldCheck className="h-3 w-3" />}>query-only</Pill>
             <button
               type="button"
               className="btn !py-1.5 !text-[11px]"

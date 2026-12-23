@@ -1,1 +1,1 @@
-"""Local read-only API and UI for the case database."""
+"""Local query-only API and UI for the case database."""

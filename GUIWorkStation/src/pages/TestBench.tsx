@@ -249,7 +249,7 @@ export function TestBench() {
         description="Score a single stored capture or a batch of captures/dataset rows with the active model. Every result reports its probability, risk score, verdict, flags and evidence — plus honest warnings when the model has not been out-of-fold validated."
         actions={
           <>
-            <Pill tone="mint" icon={<ShieldCheck className="h-3 w-3" />}>read-only scoring</Pill>
+            <Pill tone="mint" icon={<ShieldCheck className="h-3 w-3" />}>capture scoring</Pill>
             <Pill tone="slate">thresholds 80 / 65 / 55</Pill>
           </>
         }

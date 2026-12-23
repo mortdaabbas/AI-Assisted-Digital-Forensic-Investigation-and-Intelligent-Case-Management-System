@@ -135,7 +135,7 @@ describe("startup requirement evaluation", () => {
 
     const unsafe = evaluatePreflight(input({ capabilities: capabilities({ read_only: false }) }));
     expect(unsafe.canEnter).toBe(false);
-    expect(unsafe.blockers.join(" ")).toContain("Read-only host guard");
+    expect(unsafe.blockers.join(" ")).toContain("Host safety guard");
 
     const noMl = evaluatePreflight(input({ capabilities: capabilities({ xgboost_available: false }) }));
     expect(noMl.canEnter).toBe(false);

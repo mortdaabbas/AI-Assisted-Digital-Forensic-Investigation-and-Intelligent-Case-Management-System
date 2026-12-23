@@ -4,7 +4,7 @@
 
 Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), contributor)
 
-> Read-only evidence acquisition · Human-in-the-loop labelling and review · Offline-verified updates and Sync Data Packs · Nothing uploaded automatically
+> Non-modifying evidence acquisition · Human-in-the-loop labelling and review · Offline-verified updates and Sync Data Packs · Nothing uploaded automatically
 
 ---
 
@@ -13,7 +13,7 @@ Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https:
 This repository contains the complete project in two complementary layers:
 
 - **`GUIWorkStation/`** — a standalone Windows x64 desktop application (Tauri v2 + Rust, React/TypeScript, and a frozen Python engine sidecar) for digital forensic triage, case management, dataset preparation, model testing and audit. It ships with its own clean SQLite database, a custom dark NSIS installer and separate beta/stable signed update channels, and never modifies or uploads host evidence.
-- **Core Python pipeline** — supervised XGBoost models, feature extractors, artifact parsers, a metadata-only SQLite case ledger (`data/cases.db`), and a read-only local browser UI for cases, artifacts, features, runs, alerts, models and datasets.
+- **Core Python pipeline** — supervised XGBoost models, feature extractors, artifact parsers, a metadata-only SQLite case ledger (`data/cases.db`), and a query-only local browser UI for cases, artifacts, features, runs, alerts, models and datasets.
 
 The desktop workstation is independent of the raw data and backend UI at runtime. It connects only through explicit local sync or an optional, offline-verified signed Sync Data Pack imported by the analyst.
 
@@ -27,17 +27,18 @@ The desktop workstation is independent of the raw data and backend UI at runtime
 - **Memory forensics pipeline** — consumes Volatility 3 plugin output (processes, DLLs, handles, malfind, callbacks, services, network, command lines) to build memory features and memory/command-line models.
 - **Command-line analysis** — XGBoost command-line classifier fused with memory findings in the end-to-end memory pipeline.
 - **Corroboration policy** — an aggregate score alone cannot label a case `MALICIOUS/CRITICAL`. Uncorroborated high scores are downgraded to `SUSPICIOUS/HIGH` until concrete artifacts support them (`backend/app/engines/policy.py`).
-- **Case database and reader** — `data/cases.db` stores metadata and provenance, never row-level training data or raw evidence; `python scripts/run_db_ui.py` serves the read-only local UI at `http://127.0.0.1:8765`.
+- **Case database and reader** — `data/cases.db` stores metadata and provenance, never row-level training data or raw evidence; `python scripts/run_db_ui.py` serves the query-only local UI at `http://127.0.0.1:8765`.
 
 ### GUIWorkStation desktop application
 
-- **Pre-flight requirements gate** — the desktop app requires an elevated **Administrator** session; a non-elevated launch fails closed with an explicit Access Denied screen (Restart as Administrator / Exit) and no engine or host probe runs. The Welcome screen then probes the bundled one-folder Python sidecar, XGBoost/scikit-learn, python-evtx, read-only guard and SQLite integrity before entry, showing a "Starting engine..." elapsed-time progress state while probing. Required failures or a pending probe block entry (including the Enter shortcut); optional host tools are reported honestly and a local `vol.exe`/`vol.py` path can be selected there.
-- **Machine Test** — read-only live acquisition of Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is available. Unavailable sources are reported honestly and never counted as benign evidence.
+- **Pre-flight requirements gate** — the desktop app requires an elevated **Administrator** session; a non-elevated launch fails closed with an explicit Access Denied screen (Restart as Administrator / Exit) and no engine or host probe runs. The Welcome screen then probes the bundled one-folder Python sidecar, XGBoost/scikit-learn, python-evtx, host safety guard and SQLite integrity before entry, showing a "Starting engine..." elapsed-time progress state while probing. Required failures or a pending probe block entry (including the Enter shortcut); optional host tools are reported honestly and a local `vol.exe`/`vol.py` path can be selected there.
+- **Machine Test** - live, non-modifying acquisition of Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is available. Unavailable sources are reported honestly and never counted as benign evidence.
 - **Scan History and Training Studio** — completed scans are saved unlabelled; analyst labels stage into new immutable, versioned datasets. Models produce candidate outputs only and never overwrite active models automatically.
 - **Test Bench** — single and batch testing with per-engine probabilities, verdicts, evidence, validation warnings and JSON/HTML reports.
-- **Model Vault and Evidence Locker** — read-only model registry with manifests, metrics, split strategy and on-disk hash verification; content-addressed evidence with SHA-256 digests.
+- **Model Vault and Evidence Locker** - query-only model registry with manifests, metrics, split strategy and on-disk hash verification; content-addressed evidence with SHA-256 digests.
 - **Audit & Health** — append-only, hash-chained `ws_audit_log`, SQLite integrity checks and full-chain verification.
-- **Signed updates and Sync Data Packs** — Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation. Application updates use separate **stable** (non-prerelease Latest release) and **beta** (prerelease versioned releases plus rolling `beta` manifest) channels, selectable in Settings as Auto/Stable/Beta; Auto defaults prerelease builds such as `1.0.0-beta.1` to beta.
+- **Signed updates and Sync Data Packs** - Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation. Application updates use separate **stable** (non-prerelease Latest release) and **beta** (prerelease versioned releases plus rolling `beta` manifest) channels, selectable in Settings as Auto/Stable/Beta; Auto defaults prerelease builds such as `1.0.0-beta.1` to beta.
+- **Discord Rich Presence** - optional generic workstation activity in the Discord desktop app, enabled by default with a toggle and status in Settings. Connects only to the local Discord desktop client (no bot, login, token or server), retries quietly when Discord is not running, and never sends case names, paths, hashes, usernames, process/scan data or verdicts.
 
 ### Shared verdict thresholds
 
@@ -69,7 +70,7 @@ The thresholds **80 / 65 / 55** are fixed across training, scoring and the deskt
 │   ├── app/parsers/             Event Log and memory artifact feature extractors
 │   ├── app/models/              Deployed model artifacts, feature stats and manifests
 │   ├── app/db/                  SQLite schema, store, ingestion helpers
-│   └── app/api/                 Read-only local HTTP server and browser UI
+│   └── app/api/                 Query-only local HTTP server and browser UI
 ├── scripts/                     Training, scoring, feature building, DB sync/backfill, UI runner
 ├── tests/                       Python tests for policy, Event Log flags, DB schema and adapters
 ├── data/
@@ -149,7 +150,7 @@ python scripts\db_init.py
 python scripts\db_backfill.py
 python scripts\db_sync.py --once
 
-# Launch the read-only local case database UI (http://127.0.0.1:8765)
+# Launch the query-only local case database UI (http://127.0.0.1:8765)
 python scripts\run_db_ui.py
 
 # Score a parsed case with the Event Log or Memory pipeline
@@ -196,9 +197,10 @@ The browser preview serves static seed data only; desktop-only actions (workspac
 
 Verified locally on Windows:
 
-- Frontend: TypeScript typecheck, 34 Vitest tests (8 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress, the gated Welcome screen and update-channel API/types), production build.
+- Frontend: TypeScript typecheck, 39 Vitest tests (9 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress, the gated Welcome screen, update-channel API/types and Discord presence activity mapping/default setting), production build.
 - Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (15, including separate beta/stable manifest validation).
-- Rust: `cargo test --lib` (17 tests, including elevation, command-guard checks and updater channel selection), release build and signed NSIS installer build with the production updater key patched in temporarily (committed `tauri.conf.json` keeps the placeholder).
+- Rust: `cargo test --lib` (22 tests, including elevation, command-guard checks, updater channel selection and Discord presence token allow-listing/copy checks), release build and signed NSIS installer build with the production updater key patched in temporarily (committed `tauri.conf.json` keeps the placeholder).
+- Discord Rich Presence: local Discord desktop IPC handshake (connect, set activity, clear activity, close) verified against the running Discord desktop client with the committed public application ID; no bot, login, token or server is used, and only fixed generic activity tokens/copy are sent.
 - Frozen Python sidecar: PyInstaller one-folder build (`forensic-engine.exe` + `_internal/`) and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
 - Rebuilt release EXE: verified elevated (Welcome engine-start progress then pre-flight checks enabled entry; selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference) and non-elevated (explicit Access Denied screen blocks the app). A command-line-only Machine Test scan also completed end-to-end (`SUCCEEDED`, three hashed artefacts, saved to Scan History).
 - Installer: custom dark NSIS template (`GUIWorkStation/src-tauri/installer/`) with branded sidebar, bundled OFL fonts and branding plugin, plus updater `.sig` (trusted comment binds asset name and version `1.0.0-beta.1`). Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`), `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA` uninstall and Per-Monitor V2 DPI awareness were verified locally.
@@ -235,11 +237,11 @@ See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/D
 
 ## Integrity principles
 
-- **Read-only host inspection** — Machine Test never remediates, deletes, stops, disables or uploads anything on the host.
+- **Host inspection without changes** - Machine Test never remediates, deletes, stops, disables or uploads anything on the host.
 - **Human-in-the-loop** — predictions are never treated as labels; model promotion is never automatic; scans start unlabelled.
 - **Honest unavailability** — missing tools, memory dumps or channels are recorded as unavailable instead of being silently treated as benign.
 - **Evidence integrity** — acquired evidence is written to a fresh scan directory with SHA-256 digests; audit actions are appended to a hash chain.
-- **Explicit sharing only** — no automatic uploads. Data moves between installs only through analyst-selected local sync or signed Sync Data Packs.
+- **Explicit sharing only** - no automatic uploads. Data moves between installs only through analyst-selected local sync or signed Sync Data Packs. Optional Discord Rich Presence shares only fixed generic activity text with the local Discord desktop client.
 
 ---
 

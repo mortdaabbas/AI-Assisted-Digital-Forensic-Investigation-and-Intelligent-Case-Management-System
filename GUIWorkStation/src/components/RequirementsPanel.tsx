@@ -103,7 +103,7 @@ export function RequirementsPanel({ check, className }: { check: RequirementChec
           <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" />
           <span>
             Browser preview is a static seed snapshot. In the Windows EXE this gate requires an Administrator session
-            and verifies the bundled Python sidecar, XGBoost, EVTX parser, database integrity, read-only guard and
+            and verifies the bundled Python sidecar, XGBoost, EVTX parser, database integrity, host safety guard and
             host tools before you enter.
           </span>
         </div>

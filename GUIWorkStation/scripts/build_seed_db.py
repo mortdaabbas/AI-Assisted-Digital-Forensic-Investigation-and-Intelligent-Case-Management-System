@@ -1,7 +1,7 @@
 """Build the clean workstation seed DB and browser-preview data.
 
 Input:  <repo>/data/cases.db (already synced and purged of removed engines)
-Output: src-tauri/resources/seed.db   - clean read-only seed for first launch
+Output: src-tauri/resources/seed.db   - clean seed for first launch
         public/dev-data.json          - metadata-only preview payload for `npm run dev`
 
 No raw evidence, training rows, model blobs or removed-engine rows are copied

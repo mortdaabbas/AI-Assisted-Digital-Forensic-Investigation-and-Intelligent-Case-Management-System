@@ -24,7 +24,7 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (8 files / 34 tests)
+npm run test         # Vitest (9 files / 39 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
@@ -66,7 +66,7 @@ state with elapsed seconds.
 | Bundled Python engine sidecar responds | Required | Blocks while probing, or when missing/unavailable/errored |
 | XGBoost, pandas, numpy/scikit-learn runtime | Required | Blocks when unavailable or import probe fails |
 | python-evtx parser | Required | Blocks when unavailable |
-| Read-only host guard (`read_only: true`) | Required | Blocks if not confirmed |
+| Host safety guard (`read_only: true` engine capability) | Required | Blocks if not confirmed |
 | SQLite `integrity_check` = `ok` | Required | Blocks on failure/unknown |
 | Audit chain and foreign keys | Required data check | Warns (integrity must still be `ok`); review Audit & Health after entry |
 | `wevtutil` (event log export) | Optional | Shown honestly; does not block |
@@ -172,6 +172,7 @@ npm run typecheck; npm run test; npm run build
 python -m unittest discover -s engine\tests -v
 python scripts\build_sidecar.py
 python ..\.github\scripts\patch_tauri_config.py --config src-tauri\tauri.conf.json --pubkey "$env:TAURI_UPDATER_PUBKEY" --engine-resource resources/engine --require-engine-file
+# Optional development override: $env:FORENSIC_DISCORD_APPLICATION_ID = "<application ID>"
 $env:TAURI_SIGNING_PRIVATE_KEY = "<base64 or path from tauri signer generate>"
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<key password>"
 cargo test --manifest-path src-tauri\Cargo.toml --lib
@@ -188,9 +189,8 @@ Artifacts produced under `src-tauri/target/release/bundle/`:
   Windows is the signed NSIS installer. The MSI target remains available for
   manual builds.
 
-Note: the workspace does not commit `Cargo.lock`; CI generates it on the
-build machine. If you commit a lockfile later, update the CI cache settings
-accordingly.
+Note: `Cargo.lock` is committed and updated with Rust dependency changes; CI
+and release builds consume it. Keep it in sync when adding or upgrading crates.
 
 ### Custom NSIS installer theme
 
@@ -227,10 +227,35 @@ stop those processes before deleting or rebuilding bundle output.
 
 ---
 
+### Discord Rich Presence application setup
+
+Rich Presence needs one public **Application ID** from the Discord Developer
+Portal (it is an identifier, not a secret):
+
+1. Create an application at <https://discord.com/developers/applications>
+   (for example, *Forensic Workstation*). No bot user, OAuth2 secret or server
+   is required.
+2. Copy the numeric **Application ID** from the General Information page.
+3. The public application ID (`1585308553684586580`, application name
+   *Forensic Workstation*) is committed in `src-tauri/src/discord.rs` as
+   `BUILTIN_APPLICATION_ID` and compiled into every build; end users do not
+   configure anything. `FORENSIC_DISCORD_APPLICATION_ID` can override it at
+   build time or runtime for development.
+4. Optional: upload a Rich Presence art asset in the Developer Portal and
+   extend the static `Activity` in `src-tauri/src/discord.rs` if a custom image
+   is desired; text-only presence works without any uploaded asset.
+
+The Discord desktop application must be running on the same Windows account
+for presence to appear; the workstation retries quietly in the background
+when it is absent. End users install the EXE and run Discord as usual; no
+Discord login, bot, token or server is involved. An invalid development
+override falls back to the committed application ID.
+
 ## Environment variables
 
 | Variable | Where read | Meaning |
 | --- | --- | --- |
+| `FORENSIC_DISCORD_APPLICATION_ID` | Rust `discord.rs` (compile-time via `option_env!`; runtime env override for development) | Optional public Discord Developer Portal Application ID override (digits only, ≤ 32 digits). Overrides the committed built-in ID (`1585308553684586580`) when valid; otherwise the built-in ID is used. No bot/token/secret is used. |
 | `FORENSIC_WORKSPACE` | Rust `state.rs` | Initial workspace root used when no workspace has been stored in `ws_meta` yet (must be an existing directory; once the app stores a workspace, that stored value wins). Also detects a project via ancestor search for `data/cases.db` / `cases.db`. |
 | `FORENSIC_PYTHON` | Rust `jobs.rs` | Preferred Python interpreter path for the development sidecar fallback (used if the file exists). Otherwise `.venv` under the project/workspace/app-data dirs, then `python`/`python3` on `PATH`. |
 | `FORENSIC_ENGINE_BIN` | Rust `jobs.rs` | Explicit path to a frozen engine binary. Used first if the file exists (overrides bundled resource discovery). |
@@ -254,10 +279,10 @@ as GitHub secrets and documented in
 | `<app_data>/sync/` | Temporary `VACUUM INTO` snapshots used by local sync (removed after commit/failure). |
 | `<app_data>/data-packs/pack-<version>-<manifest-hash>/` | Verified, extracted Sync Data Pack workspace used as the synced database root. |
 | Bundled `resources/seed.db` | Clean seed copied to `workstation.db` on first launch. |
-| `<workspace>/evidence/machine_scans/<scan_id>/` | Read-only Machine Test evidence artefacts (`eventlog_features.json`, `cmdline_scored.json`, `scan_report.json`, etc.) with recorded SHA-256. |
+| `<workspace>/evidence/machine_scans/<scan_id>/` | Machine Test evidence artefacts (`eventlog_features.json`, `cmdline_scored.json`, `scan_report.json`, etc.) with recorded SHA-256. |
 | `<workspace>/datasets/<engine>_staged_v<N>.csv` + `.manifest.json` | Immutable analyst-labelled dataset versions written with `create_new`. |
 | `<workspace>/candidates/<candidate_id>/` | Candidate model and provenance manifest produced by Training Studio. Never active models. |
-| Selected workspace root | Project folder containing `data/cases.db` (or a folder containing `cases.db`); the source database is opened read-only during sync and is never modified. |
+| Selected workspace root | Project folder containing `data/cases.db` (or a folder containing `cases.db`); the source database is opened during sync without modifying it. |
 
 Job logs and audit records never contain raw evidence contents; logs contain
 engine status lines, counts and messages emitted by the engine.
@@ -272,23 +297,23 @@ engine status lines, counts and messages emitted by the engine.
 | Welcome shows "Starting engine..." for more than a few seconds | The one-folder sidecar is loading its Python packages and probing host tools (the first probe in a new install or after an antivirus scan can still take a little time; there is no one-file self-extraction step). Wait for the elapsed-time progress state, then click Recheck if it appears stalled. |
 | Engine job fails with "Python engine runtime was not found" | Build the frozen one-folder sidecar (`scripts/build_sidecar.py`) or install `engine/requirements.txt` into the project `.venv`. Optionally set `FORENSIC_ENGINE_BIN` or `FORENSIC_PYTHON`. |
 | Job fails with `xgboost is not installed` / `backend_available: false` | Install the pinned engine requirements for the interpreter the app uses (or rebuild the frozen sidecar). Machine Test will honestly report unavailable engines. |
-| Welcome pre-flight blocks entry | One or more required checks failed (Administrator privileges, bundled Python engine sidecar, XGBoost, python-evtx, read-only guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
+| Welcome pre-flight blocks entry | One or more required checks failed (Administrator privileges, bundled Python engine sidecar, XGBoost, python-evtx, host safety guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
 | Welcome pre-flight shows optional tooling unavailable | `wevtutil`, PowerShell/CIM or Volatility 3 were not detected. These are optional and do not block entry; for memory scoring, use Browse in the pre-flight panel or Settings to select a local `vol.exe`/`vol.py`, or set `FORENSIC_VOLATILITY_BIN`. |
 | Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected at the selected path. Install it, choose its `vol.exe`/`vol.py` path in the Welcome pre-flight gate, Settings, or Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
 | Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights even though the app itself requires an Administrator token (for example a channel protected by additional ACLs or a missing service). The source is listed in `unavailable_sources`; nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
 | Update check fails with a network/endpoint error | GitHub is unreachable, the repository is private, or no release exists on the selected channel. The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.0.0-beta.1`. |
-| `npm run dev` buttons are disabled | Browser preview is a read-only snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
+| `npm run dev` buttons are disabled | Browser preview is a static snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
 
 ---
 
 ## Local verification limitations
 
-Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.12 build
+Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
-Vitest 8 files / 34 tests, `npm run build`), engine suite (149 tests),
-release-script suite (15 tests), Rust `cargo test --lib` (17 tests), frozen
+Vitest 9 files / 39 tests, `npm run build`), engine suite (149 tests),
+release-script suite (15 tests), Rust `cargo test --lib` (22 tests), frozen
 one-folder sidecar build and `--capabilities` probe, release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting

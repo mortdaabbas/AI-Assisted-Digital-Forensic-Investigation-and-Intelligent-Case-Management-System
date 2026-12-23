@@ -7,6 +7,7 @@ import { queryKeys, useBootstrap } from "@/lib/queries";
 import { useAppStore } from "@/store/app";
 import type { BootstrapData } from "@/types";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { DiscordPresenceBridge } from "@/components/DiscordPresenceBridge";
 import { RuntimeGate } from "@/components/RuntimeGate";
 import { TopBar } from "@/components/layout/TopBar";
 import { Sidebar, MobileSidebar } from "@/components/layout/Sidebar";
@@ -148,6 +149,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <DiscordPresenceBridge splashSeen={splashSeen} />
       {!splashSeen ? (
         <Welcome onEnter={() => setSplashSeen(true)} />
       ) : (

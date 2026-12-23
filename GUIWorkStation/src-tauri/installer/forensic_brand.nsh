@@ -30,7 +30,7 @@
 
 ; Welcome page copy
 !define MUI_WELCOMEPAGE_TITLE "Forensic Workstation"
-!define MUI_WELCOMEPAGE_TEXT "Version ${VERSION}  |  Windows x64$\r$\n$\r$\nThis wizard installs the AI-Assisted Digital Forensic Investigation and Intelligent Case Management System on this computer.$\r$\n$\r$\n- Evidence is acquired read-only and hashed$\r$\n- Machine results require human review$\r$\n- Nothing is uploaded automatically$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "Version ${VERSION}  |  Windows x64$\r$\n$\r$\nThis wizard installs the AI-Assisted Digital Forensic Investigation and Intelligent Case Management System on this computer.$\r$\n$\r$\n- Evidence is acquired without modifying the host and hashed$\r$\n- Machine results require human review$\r$\n- Nothing is uploaded automatically$\r$\n$\r$\nClick Next to continue."
 
 ; Finish page copy (MUI_FINISHPAGE_RUN / SHOWREADME are defined by the template)
 !define MUI_FINISHPAGE_TITLE "Installation Complete"

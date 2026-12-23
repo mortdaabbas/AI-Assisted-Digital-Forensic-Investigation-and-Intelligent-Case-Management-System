@@ -159,11 +159,11 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
     });
   }
 
-  // Required: read-only safety invariant.
+  // Required: host safety invariant (the engine capability flag is still `read_only`).
   if (capabilitiesError) {
     items.push({
       id: "read_only",
-      label: "Read-only host guard",
+      label: "Host safety guard",
       detail: "Not verified because the capability probe failed.",
       status: "missing",
       required: true,
@@ -172,8 +172,8 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
   } else if (waitingForCapabilities) {
     items.push({
       id: "read_only",
-      label: "Read-only host guard",
-      detail: "Waiting for the engine to confirm read_only=true...",
+      label: "Host safety guard",
+      detail: "Waiting for the engine to confirm host safety protections...",
       status: "checking",
       required: true,
       blocking: true,
@@ -181,8 +181,8 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
   } else if (capabilities?.read_only) {
     items.push({
       id: "read_only",
-      label: "Read-only host guard",
-      detail: "Engine confirms read_only=true; host inspection never remediates or modifies this machine.",
+      label: "Host safety guard",
+      detail: "Engine confirms host safety protections; inspection never remediates or modifies this machine.",
       status: "ready",
       required: true,
       blocking: true,
@@ -190,8 +190,8 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
   } else {
     items.push({
       id: "read_only",
-      label: "Read-only host guard",
-      detail: "The engine did not confirm read_only=true. Entry is blocked to protect this host.",
+      label: "Host safety guard",
+      detail: "The engine did not confirm host safety protections. Entry is blocked to protect this host.",
       status: "missing",
       required: true,
       blocking: true,
@@ -362,7 +362,7 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
       label: "Volatility 3 (memory scoring)",
       detail: `Ready${capabilities.volatility_version ? ` · ${capabilities.volatility_version}` : ""}${
         capabilities.tools?.volatility ? ` · ${capabilities.tools.volatility}` : ""
-      }. Existing memory images can be parsed read-only.`,
+      }. Existing memory images can be parsed without modifying them.`,
       status: "ready",
       required: false,
       blocking: false,
@@ -411,7 +411,7 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
     items.push({
       id: "wevtutil",
       label: "Event log export (wevtutil)",
-      detail: "Ready for read-only event-channel export.",
+      detail: "Ready for event-channel export.",
       status: "ready",
       required: false,
       blocking: false,
@@ -450,7 +450,7 @@ export function evaluatePreflight(input: PreflightInput): PreflightResult {
     items.push({
       id: "powershell",
       label: "Command-line scan (PowerShell/CIM)",
-      detail: "Ready for read-only command-line capture via CIM.",
+      detail: "Ready for command-line capture via CIM.",
       status: "ready",
       required: false,
       blocking: false,

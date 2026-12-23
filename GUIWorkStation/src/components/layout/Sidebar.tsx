@@ -141,7 +141,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span className="font-mono">{data?.health?.integrity === "ok" ? "DB integrity OK" : "check health"}</span>
         </div>
         <div className="mt-2 flex items-center justify-between text-[10px] text-mist-500">
-          <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3 w-3 text-mint-400" /> Read-only host</span>
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3 w-3 text-mint-400" /> Host protected</span>
           <span className="font-mono">{sync?.last_synced_at ? relativeTime(sync.last_synced_at) : "not synced"}</span>
         </div>
       </div>

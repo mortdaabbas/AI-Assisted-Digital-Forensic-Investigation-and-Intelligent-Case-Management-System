@@ -10,23 +10,26 @@ the application does and does not do.
 
 | Boundary | Trust / control |
 | --- | --- |
-| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened read-only; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by Machine Test. The desktop EXE requires an elevated Administrator token at startup; a non-elevated launch shows Access Denied and privileged commands enforce the same guard in Rust. |
+| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened without modification; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by Machine Test. The desktop EXE requires an elevated Administrator token at startup; a non-elevated launch shows Access Denied and privileged commands enforce the same guard in Rust. |
 | Integrated workstation database | App-owned SQLite file at `<app_data>/workstation.db`. All mutations go through Rust commands; the renderer has no direct filesystem/DB access. |
 | Python engine sidecar | Executes ML/parser/acquisition code with the Administrator privileges of the elevated workstation process. Treat `forensic-engine.exe` / `engine/` as application code; it is not a sandbox. It receives one request per process and never writes the integrated database. |
 | Renderer (webview) | Runs the bundled React build under a strict CSP (`tauri.conf.json` `app.security.csp`). Commands are allow-listed in `src-tauri/src/lib.rs`; capabilities grant `dialog`, `opener`, `process`, `updater` and `core:default` only to the `main` window. |
 | Signing key | Single Tauri/minisign (Ed25519) publisher key signs both the installer updater artifact and Sync Data Pack manifests. Public key is embedded at compile time; private key and password exist only as GitHub Actions secrets (never committed). |
 | Sync Data Pack | Untrusted input until verified offline: signature, version binding, allow-listed paths, exact entry set, size/hash per file, SQLite integrity. Nothing in a pack is executed. |
+| Discord Rich Presence (optional) | Enabled by default and controlled by the Settings toggle. The Rust host connects only to the local Discord desktop IPC pipe with the public application ID; no bot, login, token, server or outbound network call is involved. Renderer input is limited to allow-listed activity tokens mapped to hard-coded generic text in Rust. |
 
 No telemetry, no cloud backend and no automatic upload of evidence, scans,
-labels or workspace contents exists anywhere in the codebase.
+labels or workspace contents exists anywhere in the codebase. The optional
+Discord Rich Presence feature shares only generic activity text with the
+locally running Discord desktop client, as described below.
 
 ---
 
 ## Evidence integrity
 
-### Machine Test (read-only acquisition)
+### Machine Test (non-modifying acquisition)
 
-- **Read-only sources only:** `wevtutil` exports event channels; PowerShell/
+- **Non-modifying sources only:** `wevtutil` exports event channels; PowerShell/
   CIM queries command lines; Volatility 3 only reads an already-existing
   memory dump. The app never stops/terminates processes, deletes or modifies
   logs/registry/files, changes firewall/AV settings, quarantines, or captures
@@ -44,9 +47,35 @@ labels or workspace contents exists anywhere in the codebase.
   SHA-256 matches the content, and recorded in the audit log
   (`report_exported`) with path, byte count and SHA-256.
 
+### Discord Rich Presence privacy
+
+- **Local IPC only.** A background Rust worker connects to
+  `\\?\pipe\discord-ipc-0` through `discord-ipc-9` using the
+  `discord-rich-presence` client crate. It never contacts a remote server,
+  never opens a listening socket and never needs a bot, OAuth login, token or
+  client secret. If the Discord desktop client is absent or closes, the worker
+  retries quietly every 15 seconds and never blocks application startup.
+- **Allow-listed tokens, hard-coded copy.** The renderer sends only a fixed
+  activity token for the current screen or running job phase (for example
+  `settings` or `machine_test:eventlog`). `discord.rs` rejects any other token
+  and maps valid tokens to static generic `details`/`state` strings plus a
+  session-start timestamp. No case name or ID, evidence path, hash, username,
+  process or scan content, label, score, verdict or free-form log message is
+  accepted by the presence command or sent over IPC.
+- **Opt-out and cleanup.** Presence is enabled by default (matching ordinary
+  desktop apps) and stored in local webview preferences. Turning the Settings
+  toggle off or exiting the app clears the Discord activity and closes the IPC
+  connection. Resetting preferences restores the default.
+- **Build configuration.** The public Discord Developer Portal application ID
+  (`1585308553684586580`, *Forensic Workstation*) is committed in
+  `src-tauri/src/discord.rs` and compiled into the binary, so installed builds
+  connect without any user setup or secret. `FORENSIC_DISCORD_APPLICATION_ID`
+  may override it at build time or runtime for development; an invalid
+  override falls back to the committed ID.
+
 ### Sync snapshots
 
-- Local sync opens the workspace database read-only and copies it with SQLite
+- Local sync opens the workspace database without modifying it and copies it with SQLite
   `VACUUM INTO`, computing the source file's SHA-256 first. The source file is
   never written.
 - The staged snapshot is normalized and swapped atomically with a rollback
@@ -76,7 +105,7 @@ Security-relevant properties:
 - **Bounds:** manifest ≤ 4 MiB, signature ≤ 64 KiB, 1–4096 files, ≤ 2 GiB
   total payload, per-entry reads bounded with `Read::take(max + 1)` so a zip
   bomb cannot expand unbounded in memory.
-- **SQLite validation:** extracted `cases.db` is opened read-only and checked
+- **SQLite validation:** extracted `cases.db` is opened without modification and checked
   with `PRAGMA integrity_check` and required tables `cases`, `runs`, `models`
   before it is moved into the verified pack directory and merged.
 - **No code execution:** nothing in a pack is run or loaded as Python/JS. Only
@@ -173,8 +202,8 @@ re-sync cannot reintroduce them.
 - The update URL is fixed to the configured GitHub Releases endpoint; there is
   no user-supplied URL input.
 - Release secrets (`TAURI_SIGNING_PRIVATE_KEY`,
-  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) are read only
-  from GitHub Actions secrets. The workflow fails fast if any is missing,
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) are consumed
+  only from GitHub Actions secrets. The workflow fails fast if any is missing,
   empty or a placeholder, or if `TAURI_UPDATER_PUBKEY` is not valid base64
   minisign public-key text.
 - `tauri.conf.json` in the repository carries the placeholder

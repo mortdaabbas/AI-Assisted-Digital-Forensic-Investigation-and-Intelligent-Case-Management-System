@@ -2,7 +2,7 @@
 //! own `ws_*` state across, purge removed engines, then atomically replace the
 //! integrated database.
 //!
-//! The project database is treated as read-only input. The integrated database
+//! The project database is treated as non-modifying input. The integrated database
 //! is replaced only after the snapshot, the workstation-state copy, the purge
 //! and the content hash have all succeeded; the previous file is kept as a
 //! rollback copy until the new file is in place.
@@ -595,7 +595,7 @@ fn sync_workspace_locked(
             .map_err(|e| format!("Could not hash the source database: {e}"))?;
         {
             let source_conn = db::open_readonly(&source)
-                .map_err(|e| format!("Could not open the source database read-only: {e}"))?;
+                .map_err(|e| format!("Could not open the source database without modifying it: {e}"))?;
             source_conn
                 .execute(
                     &format!("VACUUM INTO {}", sql_string_literal(&staging_path)),

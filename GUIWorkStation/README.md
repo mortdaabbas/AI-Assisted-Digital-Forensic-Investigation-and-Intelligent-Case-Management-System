@@ -63,24 +63,42 @@ Release and update notes:
 
 | Screen | Purpose |
 | --- | --- |
-| **Welcome / Splash** | Pre-flight entry gate. The desktop startup gate first requires an elevated Administrator token (otherwise an **Access Denied** screen offers *Restart as Administrator* / *Exit* / *Recheck privileges*). Before entering Welcome, the EXE runs the live sidecar capability probe (with a **Starting engine...** elapsed-time progress state) and requires a working Python engine, XGBoost/pandas/numpy/scikit-learn, python-evtx, read-only host guard and SQLite integrity/audit check. Required failures or a pending probe disable entry (and the Enter shortcut); optional host tools are reported honestly and a local Volatility 3 executable can be located here or in Settings. |
+| **Welcome / Splash** | Pre-flight entry gate. The desktop startup gate first requires an elevated Administrator token (otherwise an **Access Denied** screen offers *Restart as Administrator* / *Exit* / *Recheck privileges*). Before entering Welcome, the EXE runs the live sidecar capability probe (with a **Starting engine...** elapsed-time progress state) and requires a working Python engine, XGBoost/pandas/numpy/scikit-learn, python-evtx, host safety guard and SQLite integrity/audit check. Required failures or a pending probe disable entry (and the Enter shortcut); optional host tools are reported honestly and a local Volatility 3 executable can be located here or in Settings. |
 | **Dashboard** | Case/finding overview with a 3D Evidence Constellation (with an automatic 2D fallback and a manual "disable 3D" preference). |
 | **Cases / Dossiers** | Browse case records, findings, linked evidence and per-case detail. |
-| **Machine Test** | Read-only live acquisition of this PC: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. |
+| **Machine Test** | Live acquisition of this PC without changing it: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. |
 | **Scan History** | Every completed scan is saved **unlabelled**. Analysts assign ground-truth labels; labelled scans are staged into new immutable, versioned datasets. |
 | **Training Studio** | Native dataset picker + drag-and-drop, schema validation, SHA-256 hashing, grouped-split checks, streaming phase/log console, cancellation, and candidate-only outputs. Never overwrites active models. |
 | **Test Bench** | Single-capture and batch testing with per-engine probabilities, verdicts, flags, evidence, honest validation warnings, and JSON/HTML reports. |
-| **Model Vault** | Read-only registry of active models and candidates with manifests, metrics, split strategy and on-disk hash verification. Promotion is never automatic. |
+| **Model Vault** | Query-only registry of active models and candidates with manifests, metrics, split strategy and on-disk hash verification. Promotion is never automatic. |
 | **Datasets** | Dataset provenance, label counts, paths and hashes. |
 | **Evidence Locker** | Content-addressed scan artefacts and evidence files with hashes and sizes. |
 | **Timeline** | Combined investigation timeline across cases, runs and analyst activity. |
 | **Database Explorer** | Interactive, paginated, searchable browser over every table in the integrated workstation database. |
 | **Audit & Health** | SQLite integrity, foreign keys, and full verification of the append-only, hash-chained audit log. |
-| **Settings** | Workspace selection, local sync, signed application updates with **Auto/Stable/Beta** release-channel selector, signed Sync Data Pack import, accessibility preferences and local diagnostics export. |
+| **Settings** | Workspace selection, local sync, signed application updates with **Auto/Stable/Beta** release-channel selector, signed Sync Data Pack import, accessibility preferences, Discord Rich Presence toggle/status and local diagnostics export. |
+
+### Discord Rich Presence
+
+Discord Rich Presence is enabled by default and can be switched off in
+**Settings** at any time; the Settings row also reports whether the app is
+connected to the Discord desktop client. When Discord is not running the app
+starts normally and retries quietly in the background (every 15 seconds). No
+Discord login, bot, token or server is used: the Rust host connects only to the
+local Discord desktop IPC pipe with the public application ID baked into the
+build.
+
+The status uses a small fixed set of generic phrases (for example *In the
+workstation*, *Running Machine Test* with a generic phase such as *Scoring
+processes*, or the current screen name). Case names, IDs, paths, hashes,
+usernames, process or scan contents, labels, scores and verdicts are never sent
+to Discord. The renderer can only send an allow-listed activity token; Rust
+validates the token and maps it to hard-coded copy. Disabling the feature or
+exiting the app clears the activity.
 
 ### Integrity guarantees
 
-- **Read-only host inspection.** Machine Test never remediates, deletes,
+- **Host inspection without changes.** Machine Test never remediates, deletes,
   stops, disables or uploads anything on the host. Every evidence file is
   written to a fresh scan directory with a SHA-256 digest.
 - **Honest unavailability.** Missing `wevtutil`, PowerShell, Volatility 3, a
@@ -105,6 +123,10 @@ Release and update notes:
 - **Signed Sync Data Packs only.** Database/model/result snapshots are
   verified offline (minisign/Ed25519 + per-file SHA-256 + SQLite integrity)
   and merged atomically with rollback. Nothing in a pack is ever executed.
+- **Privacy-preserving Discord presence.** The optional Rich Presence worker
+  contacts only the local Discord desktop IPC pipe, retries quietly without
+  blocking startup, and shares only hard-coded generic activity copy. No case,
+  evidence, host or scan data can reach Discord.
 
 ---
 
@@ -261,26 +283,31 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 
 ## Verification status
 
-Verified locally on Windows (Python 3.12 build environment, Node, Rust stable
+Verified locally on Windows (Python 3.15.2 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (8 files / 34 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (9 files / 39 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while
   required checks fail or are still loading, Enter shortcut ignored,
-  Volatility path re-probe and persistence), and the update channel API/types.
+  Volatility path re-probe and persistence), the update channel API/types, and
+  Discord presence route/job-phase mapping plus the default enabled setting.
 - Engine: `python -m unittest discover -s engine/tests` (149 tests, including
   UTF-8 protocol under a CP1252 host locale).
 - Release/data-pack helper scripts: `python -m unittest discover -s
   scripts/tests` (15 tests, including stable/beta updater manifest channels)
   plus workflow YAML validation.
-- Rust: `cargo test --lib` (17 tests, including lossy stream reading, UTF-8
+- Rust: `cargo test --lib` (22 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
-  command guard, capability cache/prewarm cancellation and updater channel
-  selection), release build and full `tauri build --bundles nsis --ci` using
+  command guard, capability cache/prewarm cancellation, updater channel
+  selection and Discord presence token allow-listing/copy checks), release
+  build and full `tauri build --bundles nsis --ci` using
   the production updater key patched in temporarily (the committed
   `tauri.conf.json` keeps the placeholder).
+- Discord Rich Presence: local Discord desktop IPC handshake (connect, set
+  activity, clear activity, close) verified against the running Discord
+  desktop client with the committed public application ID.
 - Frozen sidecar: PyInstaller one-folder build of
   `resources/engine/forensic-engine.exe` + `_internal/` and `--capabilities`
   probe with and without a configured Volatility 3 path (reports
@@ -291,7 +318,7 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   then all required checks ready and entry enabled; selecting the local
   Volatility 3 Framework 2.28.2 `vol.exe` persisted the preference, re-probed
   the sidecar and displayed the optional check as ready before entry.
-- Rebuilt release EXE Machine Test: a command-line-only read-only scan ran
+- Rebuilt release EXE Machine Test: a command-line-only non-modifying scan ran
   end-to-end through the UI with the bundled sidecar, kept the protocol stream
   UTF-8/ASCII-safe under the Windows code page, wrote three SHA-256 recorded
   artefacts, saved the scan to Scan History and finished `SUCCEEDED`.

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Accessibility,
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   Download,
   Eye,
   FolderOpen,
+  Gamepad2,
   Gauge,
   HardDrive,
   Laptop,
@@ -81,6 +82,13 @@ const SETTING_META: Array<{
     icon: TerminalSquare,
     group: "workspace",
   },
+  {
+    key: "discordPresence",
+    label: "Discord Rich Presence",
+    hint: "Show generic workstation activity in Discord when the desktop app is running. Never includes case names, paths, hashes, usernames or scan results.",
+    icon: Gamepad2,
+    group: "workspace",
+  },
 ];
 
 function Toggle({
@@ -143,6 +151,24 @@ export function Settings() {
   const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
 
   const preview = Boolean(data?.preview || !api.isTauri());
+  const discordStatus = useQuery({
+    queryKey: ["discord-status"],
+    queryFn: () => api.discordStatus(),
+    enabled: !preview && settings.discordPresence,
+    refetchInterval: 5_000,
+    retry: false,
+  });
+  const discordStatusLabel = !settings.discordPresence
+    ? "Disabled"
+    : discordStatus.isError
+      ? "Status unavailable"
+      : !discordStatus.data
+        ? "Checking..."
+        : !discordStatus.data.configured
+          ? "Unavailable in this build"
+          : discordStatus.data.connected
+            ? "Connected to Discord"
+            : "Waiting for Discord desktop";
   const sync = data?.sync;
   const syncing = syncNow.isPending || sync?.state === "syncing";
   const updateInfo = updateResult || checkUpdates.data || null;
@@ -310,6 +336,7 @@ export function Settings() {
         ["ambientMotion", true],
         ["denseTables", false],
         ["consoleFollow", true],
+        ["discordPresence", true],
       ] as Array<[BooleanSettingKey, boolean]>
     ).forEach(([key, value]) => setSetting(key, value));
     setSetting("volatilityPath", "");
@@ -321,7 +348,7 @@ export function Settings() {
       <SectionHeader
         eyebrow="System · Workstation configuration"
         title="Settings"
-        description="Workspace location, local sync, signed application updates, accessibility preferences and diagnostics. Machine evidence stays on this computer; only explicit update checks contact GitHub."
+        description="Workspace location, local sync, signed application updates, accessibility preferences, Discord Rich Presence and diagnostics. Machine evidence stays on this computer; only explicit update checks contact GitHub."
         actions={
           <>
             <Pill tone={preview ? "bronze" : "mint"} icon={<Lock className="h-3 w-3" />}>{preview ? "preview snapshot" : "offline desktop"}</Pill>
@@ -458,6 +485,11 @@ export function Settings() {
                           {item.hint}
                           {lockedByReducedMotion ? " Currently overridden by Reduce motion." : ""}
                         </div>
+                        {item.key === "discordPresence" && !preview && (
+                          <div className="mt-1 font-mono text-[9.5px] text-mist-500">
+                            Status: {discordStatusLabel}
+                          </div>
+                        )}
                       </div>
                       <Toggle
                         checked={checked && !lockedByReducedMotion}
@@ -783,7 +815,7 @@ export function Settings() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[9.5px] text-mist-500">
                   <span>thresholds 80 MALICIOUS · 65 / 55 SUSPICIOUS</span>
-                  <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-mint-400" /> read-only host inspection</span>
+                  <span className="inline-flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-mint-400" /> host inspection without changes</span>
                   <span className="inline-flex items-center gap-1"><UploadCloud className="h-3 w-3 text-mist-500" /> no silent uploads</span>
                   <span className="inline-flex items-center gap-1"><Laptop className="h-3 w-3 text-mist-500" /> last check {formatDateTime(new Date().toISOString())}</span>
                 </div>

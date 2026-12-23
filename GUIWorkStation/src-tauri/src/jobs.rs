@@ -139,7 +139,7 @@ fn title_for_kind(kind: &str) -> String {
         "train" => "Training candidate",
         "test_single" => "Test single capture",
         "test_batch" => "Test batch",
-        "machine_scan" => "Machine Test — read-only live capture",
+        "machine_scan" => "Machine Test - live capture",
         other => other,
     }
     .to_string()

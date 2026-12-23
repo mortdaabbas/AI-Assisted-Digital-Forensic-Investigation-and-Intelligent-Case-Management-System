@@ -120,7 +120,7 @@ export function EvidenceLocker() {
       <SectionHeader
         eyebrow="Investigate · Evidence Locker"
         title="Hash-tracked artefacts & documents"
-        description="Every supported file and synced source document is indexed with size, origin and SHA-256. This locker is a read-only index — it never modifies or uploads evidence."
+        description="Every supported file and synced source document is indexed with size, origin and SHA-256. This locker only indexes evidence - it never modifies or uploads it."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

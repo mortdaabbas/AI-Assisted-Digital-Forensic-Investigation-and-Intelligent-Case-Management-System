@@ -11,7 +11,7 @@
 //! accepted. Nothing in a pack is ever executed.
 //!
 //! Installation extracts the verified files into a fresh directory under the
-//! application data folder, validates the SQLite snapshot read-only, then hands
+//! application data folder, validates the SQLite snapshot without modifying it, then hands
 //! that directory to the same locked atomic sync pipeline used for local
 //! workspace sync (snapshot, preserve `ws_*` state, purge removed engines,
 //! replace with rollback, audit). The previous database is restored if the
@@ -487,7 +487,7 @@ fn pack_summary(verified: &VerifiedPack, path: &Path) -> Value {
 
 fn validate_pack_database(db_file: &Path) -> Result<(), String> {
     let conn = db::open_readonly(db_file)
-        .map_err(|error| format!("The data pack database could not be opened read-only: {error}"))?;
+        .map_err(|error| format!("The data pack database could not be opened for verification: {error}"))?;
     let mut stmt = conn
         .prepare("PRAGMA integrity_check")
         .map_err(|error| format!("The data pack database integrity check could not start: {error}"))?;

@@ -22,7 +22,7 @@ loop, no remote polling and no automatic upload of evidence, labels or scans.
    engine job is still running…"). The workspace must contain
    `data/cases.db` (primary) or `cases.db` (fallback). Selecting
    `data/cases.db` itself in the folder picker resolves to its project root.
-2. **Read-only snapshot.** The source database is opened read-only and copied
+2. **Non-modifying snapshot.** The source database is opened without modification and copied
    with SQLite `VACUUM INTO` into `<app_data>/sync/workstation-<utc>-<uuid>.db`.
    The source file's SHA-256 is computed first; the source database is never
    written, vacuumed or modified in place.
@@ -32,7 +32,7 @@ loop, no remote polling and no automatic upload of evidence, labels or scans.
    every trace of the retired `host` / `host_web` engines (rows, dataset
    names, path tokens and nested JSON keys/strings).
 4. **Preserve workstation state.** The live integrated database is attached
-   read-only under the alias `live`. The following tables are copied into the
+   without modification under the alias `live`. The following tables are copied into the
    staged snapshot with explicit column lists:
    `ws_meta`, `ws_scans` (labels/reports/evidence dirs), `ws_scan_artifacts`,
    `ws_jobs`, `ws_candidates`, `ws_audit_log` (hash chain intact), plus any
@@ -186,7 +186,7 @@ python .github/scripts/build_data_pack.py package \
   --output "$RUNNER_TEMP/release-assets/AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${VERSION}_sync_data_pack.zip"
 ```
 
-`prepare` validates the source database read-only (`PRAGMA integrity_check`,
+`prepare` validates the source database without modifying it (`PRAGMA integrity_check`,
 required `cases`, `runs`, `models` tables), limits each source file to 512 MiB
 and the total payload to 2 GiB, and skips removed-engine model/result paths
 (tokens `host_web`, `xgboost_host`, `host_feature`, `host_training`,
@@ -198,7 +198,7 @@ writes the zip atomically via a `.tmp` + `os.replace`.
 
 ## Verification and installation in the app
 
-### Check (read-only)
+### Check (verification only)
 
 `Settings → Sync Data Pack channel → Check data pack.` opens a native `.zip`
 picker and calls `check_data_pack(path)`, which:
@@ -228,7 +228,7 @@ pack.* button. Clicking it requires explicit confirmation and then calls
 2. Re-verifies the archive while extracting verified files only into a fresh
    `<app_data>/data-packs/.staging-<uuid>/` directory (files created with
    `create_new`, flushed with `sync_all`).
-3. Verifies the extracted `data/cases.db` with read-only
+3. Verifies the extracted `data/cases.db` without modifying it using
    `PRAGMA integrity_check` and checks required tables `cases`, `runs`,
    `models`.
 4. Moves the staging directory to a durable

@@ -84,13 +84,13 @@ New package: backend/app/db/
   ingest.py       -> artifact indexing + feature JSON ingestion
 
 New API/UI: backend/app/api/
-  server.py       -> stdlib read-only HTTP API
+  server.py       -> stdlib query-only HTTP API
   static/index.html -> dark search UI (Cases, Artifacts, Features, Runs,
                        Alerts, Models, Datasets, JSON Files)
 
 UI detail viewer: click any artifact/feature/model/dataset/JSON row to open a
 collapsible tree (Tree/Raw/Expand/Collapse/Copy). The JSON Files tab browses
-data/parsed_json read-only; paths outside that folder are rejected (403).
+data/parsed_json without modifying it; paths outside that folder are rejected (403).
 
 New scripts:
   db_init.py      -> create/migrate data/cases.db

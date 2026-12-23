@@ -1,4 +1,4 @@
-"""Tiny read-only HTTP API + UI server for the case database (stdlib only).
+"""Tiny query-only HTTP API + UI server for the case database (stdlib only).
 
 Run:
     python scripts/run_db_ui.py
@@ -86,7 +86,7 @@ def _documents(
     limit: int = 100,
     offset: int = 0,
 ) -> dict:
-    """List JSON documents under data/parsed_json (read-only)."""
+    """List JSON documents under data/parsed_json without modifying them."""
     if not PARSED_ROOT.exists():
         return {"items": [], "total": 0, "limit": limit, "offset": offset}
 

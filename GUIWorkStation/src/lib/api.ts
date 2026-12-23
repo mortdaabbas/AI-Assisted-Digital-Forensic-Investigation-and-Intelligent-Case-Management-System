@@ -2,6 +2,8 @@ import type {
   AuditChainVerification,
   BootstrapData,
   DataPackCheck,
+  DiscordActivityToken,
+  DiscordStatus,
   JobEvent,
   MachineCapabilities,
   RuntimeStatus,
@@ -88,6 +90,21 @@ export const api = {
   async quitApp(): Promise<void> {
     if (!isTauriRuntime()) return;
     await call<void>("quit_app");
+  },
+
+  async setDiscordEnabled(enabled: boolean): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await call<void>("set_discord_enabled", { enabled });
+  },
+
+  async setDiscordActivity(activity: DiscordActivityToken): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await call<void>("set_discord_activity", { activity });
+  },
+
+  async discordStatus(): Promise<DiscordStatus> {
+    if (isTauriRuntime()) return call<DiscordStatus>("get_discord_status");
+    return { configured: false, enabled: false, connected: false };
   },
 
   async syncNow(): Promise<SyncStatus> {
