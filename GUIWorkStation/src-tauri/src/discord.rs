@@ -30,7 +30,7 @@ const INITIAL_ACTIVITY: &str = "welcome";
 /// Asset key uploaded to the Discord Developer Portal application's Rich
 /// Presence Art Assets (the detective/magnifier logo from `public/logo.svg`,
 /// exported as `src-tauri/icons/discord-logo.png`).
-const PRESENCE_LOGO_ASSET: &str = "forensic_logo";
+const PRESENCE_LOGO_ASSET: &str = "forensic_detective_logo";
 const PRESENCE_LOGO_TEXT: &str = "Forensic Workstation";
 
 /// Hard-coded Discord copy for one allowed activity token.
@@ -591,7 +591,7 @@ mod tests {
                     .large_text(PRESENCE_LOGO_TEXT),
             );
         let value = serde_json::to_value(activity).expect("serialize activity");
-        assert_eq!(value["assets"]["large_image"], "forensic_logo");
+        assert_eq!(value["assets"]["large_image"], "forensic_detective_logo");
         assert_eq!(value["assets"]["large_text"], "Forensic Workstation");
     }
 }

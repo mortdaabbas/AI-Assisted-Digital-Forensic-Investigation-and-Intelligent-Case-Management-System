@@ -91,7 +91,7 @@ build.
 The status uses a small fixed set of generic phrases (for example *In the
 workstation*, *Running Machine Test* with a generic phase such as *Scoring
 processes*, or the current screen name). The activity shows the app logo as its
-large image (the static `forensic_logo` asset uploaded to the Developer Portal
+large image (the static `forensic_detective_logo` asset uploaded to the Developer Portal
 application, with hover text *Forensic Workstation*). Case names, IDs, paths,
 hashes, usernames, process or scan contents, labels, scores and verdicts are
 never sent to Discord. The renderer can only send an allow-listed activity
@@ -308,7 +308,7 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   the production updater key patched in temporarily (the committed
   `tauri.conf.json` keeps the placeholder).
 - Discord Rich Presence: local Discord desktop IPC handshake (connect, set
-  activity with the `forensic_logo` large-image asset, clear activity, close)
+  activity with the `forensic_detective_logo` large-image asset, clear activity, close)
   verified against the running Discord desktop client with the committed
   public application ID.
 - Frozen sidecar: PyInstaller one-folder build of

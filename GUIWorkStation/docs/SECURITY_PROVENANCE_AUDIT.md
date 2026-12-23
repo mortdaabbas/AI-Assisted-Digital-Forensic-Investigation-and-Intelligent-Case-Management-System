@@ -59,7 +59,7 @@ locally running Discord desktop client, as described below.
   activity token for the current screen or running job phase (for example
   `settings` or `machine_test:eventlog`). `discord.rs` rejects any other token
   and maps valid tokens to static generic `details`/`state` strings, the fixed
-  logo asset key `forensic_logo` (with static hover text *Forensic Workstation*)
+  logo asset key `forensic_detective_logo` (with static hover text *Forensic Workstation*)
   and a session-start timestamp. No case name or ID, evidence path, hash,
   username, process or scan content, label, score, verdict or free-form log
   message or dynamic image URL is accepted by the presence command or sent

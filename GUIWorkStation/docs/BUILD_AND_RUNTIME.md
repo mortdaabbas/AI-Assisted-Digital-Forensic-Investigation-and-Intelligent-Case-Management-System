@@ -244,11 +244,12 @@ Portal (it is an identifier, not a secret):
 4. Upload the detective/magnifier product logo
    (`src-tauri/icons/discord-logo.png`, a 1024x1024 PNG exported from
    `public/logo.svg`) under the application's **Rich Presence → Art Assets**
-   page with the asset key `forensic_logo`. `src-tauri/src/discord.rs`
+   page with the asset key `forensic_detective_logo`. `src-tauri/src/discord.rs`
    references that key as the activity's large image with the hover text
-   *Forensic Workstation*. If the asset needs replacing, delete it and
-   re-upload the same key. If the asset is not yet present or propagated,
-   Discord still shows the text activity.
+   *Forensic Workstation*. Discord caches asset keys aggressively, so if the
+   artwork needs replacing, upload it under a new key and update
+   `PRESENCE_LOGO_ASSET` instead of reusing the old key. If the asset is not
+   yet present or propagated, Discord still shows the text activity.
 
 The Discord desktop application must be running on the same Windows account
 for presence to appear; the workstation retries quietly in the background
