@@ -297,7 +297,9 @@ struct Worker {
     client: Option<DiscordIpcClient>,
     current: ActivityCopy,
     sent: Option<ActivityCopy>,
-    activity_started_ms: i64,
+    /// Fixed at app launch so Discord's elapsed time keeps counting across
+    /// screen and job-phase changes for the whole workstation session.
+    session_started_ms: i64,
     last_attempt: Option<Instant>,
     status: Arc<Mutex<DiscordStatus>>,
 }
@@ -310,6 +312,10 @@ impl Worker {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         status.enabled = self.enabled;
         status.connected = self.client.is_some();
+    }
+
+    fn apply_activity(&mut self, copy: ActivityCopy) {
+        self.current = copy;
     }
 
     fn connect_if_needed(&mut self) {
@@ -352,7 +358,7 @@ impl Worker {
                     .large_image(PRESENCE_LOGO_ASSET)
                     .large_text(PRESENCE_LOGO_TEXT),
             )
-            .timestamps(Timestamps::new().start(self.activity_started_ms));
+            .timestamps(Timestamps::new().start(self.session_started_ms));
         let result = match self.client.as_mut() {
             Some(client) => client.set_activity(payload),
             None => return,
@@ -399,7 +405,7 @@ fn worker_loop(
         client: None,
         current: initial,
         sent: None,
-        activity_started_ms: now_ms(),
+        session_started_ms: now_ms(),
         last_attempt: None,
         status,
     };
@@ -424,10 +430,10 @@ fn worker_loop(
             }
             Ok(Command::SetActivity(copy)) => {
                 if copy != worker.current {
-                    if copy.details != worker.current.details {
-                        worker.activity_started_ms = now_ms();
-                    }
-                    worker.current = copy;
+                    // Copy changes only; the session timer deliberately stays
+                    // fixed so Discord's elapsed time never resets on task
+                    // switches such as starting Machine Test.
+                    worker.apply_activity(copy);
                 }
             }
             Ok(Command::Shutdown) => break,
@@ -578,6 +584,35 @@ mod tests {
             Some("1585308553684586580".to_string())
         );
         assert!(application_id().is_some());
+    }
+
+    #[test]
+    fn switching_activities_keeps_the_session_timer() {
+        let session_started_ms = 1_700_000_000_000;
+        let initial = activity_copy("welcome").expect("welcome token");
+        let mut worker = Worker {
+            app_id: None,
+            enabled: true,
+            client: None,
+            current: initial,
+            sent: None,
+            session_started_ms,
+            last_attempt: None,
+            status: Arc::new(Mutex::new(DiscordStatus {
+                configured: true,
+                enabled: true,
+                connected: false,
+            })),
+        };
+        let machine = activity_copy("machine_test:eventlog").expect("machine token");
+        assert_ne!(machine.details, worker.current.details);
+        worker.apply_activity(machine);
+        assert_eq!(worker.current, machine);
+        assert_eq!(worker.session_started_ms, session_started_ms);
+        let dashboard = activity_copy("dashboard").expect("dashboard token");
+        worker.apply_activity(dashboard);
+        assert_eq!(worker.current, dashboard);
+        assert_eq!(worker.session_started_ms, session_started_ms);
     }
 
     #[test]

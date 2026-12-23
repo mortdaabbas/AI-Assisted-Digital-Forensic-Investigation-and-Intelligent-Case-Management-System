@@ -319,7 +319,7 @@ engine status lines, counts and messages emitted by the engine.
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
 Vitest 9 files / 39 tests, `npm run build`), engine suite (149 tests),
-release-script suite (15 tests), Rust `cargo test --lib` (23 tests), frozen
+release-script suite (15 tests), Rust `cargo test --lib` (24 tests), frozen
 one-folder sidecar build and `--capabilities` probe, release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting

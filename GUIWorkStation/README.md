@@ -300,7 +300,7 @@ with MSVC, WebView2, PyInstaller 6.22.3):
 - Release/data-pack helper scripts: `python -m unittest discover -s
   scripts/tests` (15 tests, including stable/beta updater manifest channels)
   plus workflow YAML validation.
-- Rust: `cargo test --lib` (23 tests, including lossy stream reading, UTF-8
+- Rust: `cargo test --lib` (24 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
   command guard, capability cache/prewarm cancellation, updater channel
   selection and Discord presence token allow-listing/copy checks), release
