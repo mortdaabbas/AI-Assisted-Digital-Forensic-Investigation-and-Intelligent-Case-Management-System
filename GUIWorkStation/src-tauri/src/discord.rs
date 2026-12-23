@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use discord_rich_presence::activity::{Activity, Timestamps};
+use discord_rich_presence::activity::{Activity, Assets, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -27,6 +27,10 @@ const BUILTIN_APPLICATION_ID: &str = "1585308553684586580";
 const RECONNECT_INTERVAL: Duration = Duration::from_secs(15);
 const WORKER_TICK: Duration = Duration::from_millis(250);
 const INITIAL_ACTIVITY: &str = "welcome";
+/// Asset key uploaded to the Discord Developer Portal application's Rich
+/// Presence Art Assets (the app logo, `src-tauri/icons/icon.png`).
+const PRESENCE_LOGO_ASSET: &str = "forensic_logo";
+const PRESENCE_LOGO_TEXT: &str = "Forensic Workstation";
 
 /// Hard-coded Discord copy for one allowed activity token.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -342,6 +346,11 @@ impl Worker {
         let payload = Activity::new()
             .details(self.current.details)
             .state(self.current.state)
+            .assets(
+                Assets::new()
+                    .large_image(PRESENCE_LOGO_ASSET)
+                    .large_text(PRESENCE_LOGO_TEXT),
+            )
             .timestamps(Timestamps::new().start(self.activity_started_ms));
         let result = match self.client.as_mut() {
             Some(client) => client.set_activity(payload),
@@ -568,5 +577,20 @@ mod tests {
             Some("1585308553684586580".to_string())
         );
         assert!(application_id().is_some());
+    }
+
+    #[test]
+    fn activity_includes_the_logo_asset() {
+        let activity = Activity::new()
+            .details("In the workstation")
+            .state("Preparing workspace")
+            .assets(
+                Assets::new()
+                    .large_image(PRESENCE_LOGO_ASSET)
+                    .large_text(PRESENCE_LOGO_TEXT),
+            );
+        let value = serde_json::to_value(activity).expect("serialize activity");
+        assert_eq!(value["assets"]["large_image"], "forensic_logo");
+        assert_eq!(value["assets"]["large_text"], "Forensic Workstation");
     }
 }

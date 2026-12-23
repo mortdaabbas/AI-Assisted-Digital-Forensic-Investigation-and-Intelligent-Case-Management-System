@@ -241,9 +241,12 @@ Portal (it is an identifier, not a secret):
    `BUILTIN_APPLICATION_ID` and compiled into every build; end users do not
    configure anything. `FORENSIC_DISCORD_APPLICATION_ID` can override it at
    build time or runtime for development.
-4. Optional: upload a Rich Presence art asset in the Developer Portal and
-   extend the static `Activity` in `src-tauri/src/discord.rs` if a custom image
-   is desired; text-only presence works without any uploaded asset.
+4. Upload the app logo (`src-tauri/icons/icon.png`, 512x512) under the
+   application's **Rich Presence → Art Assets** page with the asset key
+   `forensic_logo`. `src-tauri/src/discord.rs` references that key as the
+   activity's large image with the hover text *Forensic Workstation*. If the
+   asset is not yet present or propagated, Discord still shows the text
+   activity.
 
 The Discord desktop application must be running on the same Windows account
 for presence to appear; the workstation retries quietly in the background
@@ -313,7 +316,7 @@ engine status lines, counts and messages emitted by the engine.
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
 Vitest 9 files / 39 tests, `npm run build`), engine suite (149 tests),
-release-script suite (15 tests), Rust `cargo test --lib` (22 tests), frozen
+release-script suite (15 tests), Rust `cargo test --lib` (23 tests), frozen
 one-folder sidecar build and `--capabilities` probe, release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting

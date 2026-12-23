@@ -90,11 +90,13 @@ build.
 
 The status uses a small fixed set of generic phrases (for example *In the
 workstation*, *Running Machine Test* with a generic phase such as *Scoring
-processes*, or the current screen name). Case names, IDs, paths, hashes,
-usernames, process or scan contents, labels, scores and verdicts are never sent
-to Discord. The renderer can only send an allow-listed activity token; Rust
-validates the token and maps it to hard-coded copy. Disabling the feature or
-exiting the app clears the activity.
+processes*, or the current screen name). The activity shows the app logo as its
+large image (the static `forensic_logo` asset uploaded to the Developer Portal
+application, with hover text *Forensic Workstation*). Case names, IDs, paths,
+hashes, usernames, process or scan contents, labels, scores and verdicts are
+never sent to Discord. The renderer can only send an allow-listed activity
+token; Rust validates the token and maps it to hard-coded copy. Disabling the
+feature or exiting the app clears the activity.
 
 ### Integrity guarantees
 
@@ -298,7 +300,7 @@ with MSVC, WebView2, PyInstaller 6.22.3):
 - Release/data-pack helper scripts: `python -m unittest discover -s
   scripts/tests` (15 tests, including stable/beta updater manifest channels)
   plus workflow YAML validation.
-- Rust: `cargo test --lib` (22 tests, including lossy stream reading, UTF-8
+- Rust: `cargo test --lib` (23 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
   command guard, capability cache/prewarm cancellation, updater channel
   selection and Discord presence token allow-listing/copy checks), release
@@ -306,8 +308,9 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   the production updater key patched in temporarily (the committed
   `tauri.conf.json` keeps the placeholder).
 - Discord Rich Presence: local Discord desktop IPC handshake (connect, set
-  activity, clear activity, close) verified against the running Discord
-  desktop client with the committed public application ID.
+  activity with the `forensic_logo` large-image asset, clear activity, close)
+  verified against the running Discord desktop client with the committed
+  public application ID.
 - Frozen sidecar: PyInstaller one-folder build of
   `resources/engine/forensic-engine.exe` + `_internal/` and `--capabilities`
   probe with and without a configured Volatility 3 path (reports

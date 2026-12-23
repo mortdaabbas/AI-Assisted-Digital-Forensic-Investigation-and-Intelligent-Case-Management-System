@@ -58,10 +58,12 @@ locally running Discord desktop client, as described below.
 - **Allow-listed tokens, hard-coded copy.** The renderer sends only a fixed
   activity token for the current screen or running job phase (for example
   `settings` or `machine_test:eventlog`). `discord.rs` rejects any other token
-  and maps valid tokens to static generic `details`/`state` strings plus a
-  session-start timestamp. No case name or ID, evidence path, hash, username,
-  process or scan content, label, score, verdict or free-form log message is
-  accepted by the presence command or sent over IPC.
+  and maps valid tokens to static generic `details`/`state` strings, the fixed
+  logo asset key `forensic_logo` (with static hover text *Forensic Workstation*)
+  and a session-start timestamp. No case name or ID, evidence path, hash,
+  username, process or scan content, label, score, verdict or free-form log
+  message or dynamic image URL is accepted by the presence command or sent
+  over IPC.
 - **Opt-out and cleanup.** Presence is enabled by default (matching ordinary
   desktop apps) and stored in local webview preferences. Turning the Settings
   toggle off or exiting the app clears the Discord activity and closes the IPC
