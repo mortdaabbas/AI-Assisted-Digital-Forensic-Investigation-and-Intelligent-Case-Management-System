@@ -2,7 +2,7 @@
 
 **Windows digital forensics workstation and ML-assisted investigation pipeline.**
 
-Version `1.0.0-beta.1` (`1.0beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), contributor)
+Version `1.1.0-beta.1` (`1.1beta`) · Created by **[Abdullah Fadil Korjy](https://github.com/lllFreemanlll)** ([@lllFreemanlll](https://github.com/lllFreemanlll)) and **[Mortada Abbas Fadil](https://github.com/mortdaabbas)** ([@mortdaabbas](https://github.com/mortdaabbas), contributor)
 
 > Non-modifying evidence acquisition · Human-in-the-loop labelling and review · Offline-verified updates and Sync Data Packs · Nothing uploaded automatically
 
@@ -37,7 +37,7 @@ The desktop workstation is independent of the raw data and backend UI at runtime
 - **Test Bench** — single and batch testing with per-engine probabilities, verdicts, evidence, validation warnings and JSON/HTML reports.
 - **Model Vault and Evidence Locker** - query-only model registry with manifests, metrics, split strategy and on-disk hash verification; content-addressed evidence with SHA-256 digests.
 - **Audit & Health** — append-only, hash-chained `ws_audit_log`, SQLite integrity checks and full-chain verification.
-- **Signed updates and Sync Data Packs** - Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation. Application updates use separate **stable** (non-prerelease Latest release) and **beta** (prerelease versioned releases plus rolling `beta` manifest) channels, selectable in Settings as Auto/Stable/Beta; Auto defaults prerelease builds such as `1.0.0-beta.1` to beta.
+- **Signed updates and Sync Data Packs** - Tauri updater artifacts and data packs are verified offline with Ed25519/minisign signatures plus per-file SHA-256 and SQLite integrity checks before any merge or installation. Application updates use separate **stable** (non-prerelease Latest release) and **beta** (prerelease versioned releases plus rolling `beta` manifest) channels, selectable in Settings as Auto/Stable/Beta; Auto defaults prerelease builds such as `1.1.0-beta.1` to beta.
 - **Discord Rich Presence** - optional generic workstation activity in the Discord desktop app, enabled by default with a toggle and status in Settings. Shows the app logo as the large image, connects only to the local Discord desktop client (no bot, login, token or server), retries quietly when Discord is not running, and never sends case names, paths, hashes, usernames, process/scan data or verdicts.
 
 ### Shared verdict thresholds
@@ -115,9 +115,11 @@ System requirements:
 Release and update notes:
 
 - Release assets are downloaded from the public GitHub **Releases** page. The
-  current `1.0beta` release hosts the setup executable, `.sig`, signed
-  `latest.json` and `SHA256SUMS.txt`; installer/signature assets are replaced
-  in place under the same filename.
+  versioned `v1.1.0-beta.1` prerelease hosts the setup executable, `.sig`, Sync
+  Data Pack, SBOM, signed `latest.json` and `SHA256SUMS.txt`; the legacy
+  `1.0beta` release keeps the earlier `1.0.0-beta.1` assets. The rolling `beta`
+  prerelease serves the current beta updater manifest at
+  `/releases/download/beta/latest.json`.
 - Tauri updater signatures verify installer bytes, but there is no Authenticode
   certificate yet, so SmartScreen may show **“Unknown publisher”**; click
   **More info → Run anyway** and verify `SHA256SUMS.txt` from the release.
@@ -126,13 +128,14 @@ Release and update notes:
   session) and on demand from Settings; when a newer signed release is
   available, **Install update** downloads, signature-verifies and runs the
   installer only after explicit confirmation. Signed `latest.json` manifests
-  are published for `1.0.0-beta.1` on the rolling `beta` prerelease
-  (`/releases/download/beta/latest.json`) and on the legacy `1.0beta` release
-  (which also serves `/releases/latest/download/latest.json` while it is the
-  latest non-prerelease release). Because the manifest and the installed build
-  are both `1.0.0-beta.1`, the check currently reports that no update is
-  available; publishing a newer signed version requires a version bump and a
-  `v<version>` release workflow run.
+  are published for `1.1.0-beta.1` on the rolling `beta` prerelease
+  (`/releases/download/beta/latest.json`) and on the versioned
+  `v1.1.0-beta.1` prerelease. The legacy `1.0beta` release retains the earlier
+  `1.0.0-beta.1` manifest (and serves `/releases/latest/download/latest.json`
+  while it is the latest non-prerelease release). Installed `1.0.0-beta.1`
+  builds can check the beta channel for `1.1.0-beta.1`; the current
+  `1.1.0-beta.1` build reports up to date. Publishing a newer signed version
+  requires a version bump and a `v<version>` release workflow run.
 - The standalone `GUIWorkStation/release/forensic-workstation.exe` is a local
   build artifact, not a complete portable app; install the application with the
   setup executable.
@@ -209,19 +212,19 @@ The browser preview serves static seed data only; desktop-only actions (workspac
 
 Verified locally on Windows:
 
-- Frontend: TypeScript typecheck, 45 Vitest tests (10 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress, the gated Welcome screen, update-channel API/types, optional Sysmon EULA-gated confirmation/error/disabled-state tests and Discord presence activity mapping/default setting), production build.
-- Python: root project tests (35), GUIWorkStation engine tests (149), release/data-pack helper tests (15, including separate beta/stable manifest validation).
-- Rust: `cargo test --lib` (28 tests, including elevation, command-guard checks, updater channel selection, optional Sysmon Microsoft-signature/official-host/conservative-config/zip-extraction checks and Discord presence token allow-listing/copy/logo-asset/continuous-session-timer checks), release build and signed NSIS installer build with the production updater key patched in temporarily (committed `tauri.conf.json` keeps the placeholder).
+- Frontend: TypeScript typecheck, 61 Vitest tests (12 files, including pre-flight assessment, the forced Administrator runtime gate / Access Denied screen, "Starting engine..." progress, the gated Welcome screen, update-channel API/types, optional Sysmon EULA-gated confirmation/error/disabled-state tests, validation/policy notices, Log Changes and Discord presence activity mapping/default setting), production build.
+- Python: root project tests (41), GUIWorkStation engine tests (154, including Volatility heartbeat/timeout reporting and frozen-build `.py` handling), release/data-pack helper tests (16, including separate beta/stable manifest validation).
+- Rust: `cargo test --lib` (32 tests, including elevation, command-guard checks, updater channel selection, optional Sysmon Microsoft-signature/official-host/conservative-config/zip-extraction checks and Discord presence token allow-listing/copy/logo-asset/continuous-session-timer checks), release build and signed NSIS installer build with the production updater key patched in temporarily (committed `tauri.conf.json` keeps the placeholder).
 - Discord Rich Presence: local Discord desktop IPC handshake (connect, set activity with the `forensic_detective_logo` large-image asset, clear activity, close) verified against the running Discord desktop client with the committed public application ID; no bot, login, token or server is used, and only fixed generic activity tokens/copy and the static logo key are sent.
 - Frozen Python sidecar: PyInstaller one-folder build (`forensic-engine.exe` + `_internal/`) and `--capabilities` probe, verified with and without a configured local Volatility 3 path (reports `Volatility 3 Framework 2.28.2` when configured).
 - Rebuilt release EXE: verified elevated (Welcome engine-start progress then pre-flight checks enabled entry; selecting the local `vol.exe` updated the optional memory-scoring check and persisted the preference) and non-elevated (explicit Access Denied screen blocks the app). A command-line-only Machine Test scan also completed end-to-end (`SUCCEEDED`, three hashed artefacts, saved to Scan History).
-- Installer: custom dark NSIS template (`GUIWorkStation/src-tauri/installer/`) with branded sidebar, bundled OFL fonts and branding plugin, plus updater `.sig` (trusted comment binds asset name and version `1.0.0-beta.1`). Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`), `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA` uninstall and Per-Monitor V2 DPI awareness were verified locally.
-- Update channels: stable and beta manifests use separate GitHub Releases endpoints, with Auto/Stable/Beta in Settings; Auto defaults prerelease builds to beta. The production updater keypair is stored outside the repository and the three GitHub Actions secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) are configured. Public signed `latest.json` manifests for `1.0.0-beta.1` are published on the rolling `beta` prerelease and the legacy `1.0beta` release, and the installed build's live update check was verified against them.
+- Installer: custom dark NSIS template (`GUIWorkStation/src-tauri/installer/`) with branded sidebar, bundled OFL fonts and branding plugin, plus updater `.sig`; the locally verified 1.0beta build's signature trusted comment bound asset name and version `1.0.0-beta.1`, and the release workflow produces the same signed layout for `1.1.0-beta.1`. Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`), `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA` uninstall and Per-Monitor V2 DPI awareness were verified locally.
+- Update channels: stable and beta manifests use separate GitHub Releases endpoints, with Auto/Stable/Beta in Settings; Auto defaults prerelease builds to beta. The production updater keypair is stored outside the repository and the three GitHub Actions secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) are configured. The versioned `v1.1.0-beta.1` prerelease publishes signed `1.1.0-beta.1` assets and the rolling `beta` prerelease serves the `1.1.0-beta.1` manifest; the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` manifest, which the installed build's live update check was verified against.
 - GitHub Actions workflows (`ci.yml`, `release.yml`) cover the frontend, Python engine/scripts and Rust backend jobs on `windows-latest`; CI passed on the latest `main` commit.
 
 Still requiring a release environment, explicit analyst action or real evidence:
 
-- Real end-to-end installation of a newer auto-update: the signed beta `latest.json` feed is public and the installed build's automatic/manual update check succeeds (reporting up to date at `1.0.0-beta.1`), but downloading and installing a newer signed version was not exercised locally because the version is held at `1.0.0-beta.1`. A version bump and `v<version>` release workflow run will exercise that path.
+- Real end-to-end installation of a newer auto-update: the signed beta `latest.json` feed publishes `1.1.0-beta.1` from the immutable `v1.1.0-beta.1` prerelease, and the installed `1.0.0-beta.1` build's update check was verified against the earlier manifest; downloading and installing the newer signed build through the updater remains a post-release VM check.
 - End-to-end Sysmon installation on a host: not executed during local verification because it requires accepting Microsoft's license terms and intentionally modifying the host. Rust/Vitest tests, schema validation of the bundled conservative config, Authenticode validation against the official downloaded Sysmon 15.31.0.0 executable, and the installed app's pre-install status and EULA-gated confirmation flow were verified; installation remains an explicit analyst action.
 - Authenticode code signing of the EXE/installer (no certificate provisioned); SmartScreen may show "Unknown publisher".
 - Live memory-dump scoring with an actual memory image: the local Volatility 3 Framework 2.28.2 executable was detected and validated, but no full memory image was available locally, so unavailable sources are reported honestly.

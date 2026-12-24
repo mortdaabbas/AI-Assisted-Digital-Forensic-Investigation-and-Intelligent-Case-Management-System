@@ -1328,7 +1328,7 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
         },
         "app": {
             "version": env!("CARGO_PKG_VERSION"),
-            "display_version": "1.0beta",
+            "display_version": "1.1beta",
             "brand": "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System",
             "name": "Forensic Workstation",
             "meta": meta,

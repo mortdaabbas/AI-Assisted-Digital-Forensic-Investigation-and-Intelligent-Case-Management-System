@@ -34,7 +34,9 @@ import {
 } from "@/components/ui/Badge";
 import { RiskMeter, ScoreDial } from "@/components/ui/Meter";
 import { JsonViewer } from "@/components/ui/JsonViewer";
+import { PolicyNotice, ValidationScopeNotice, ValidationWarningsNotice } from "@/components/ui/Notices";
 import { buildReportHtml } from "@/lib/report";
+import { validationScopeNote, validationWarning } from "@/lib/modelVault";
 import {
   captureUnscoredDetail,
   isCaptureScored,
@@ -58,16 +60,6 @@ const ENGINES = [
 
 type BenchMode = "single" | "batch";
 type BatchSource = "cases" | "dataset";
-
-function validationWarning(status: string | null | undefined, note?: string | null): string | null {
-  if (status === "validated_oof") return null;
-  if (status === "holdout_independent") return null;
-  const base =
-    status === "failed_test"
-      ? "The active model failed its held-out validation. Scores are displayed as recorded but must not be treated as reliable."
-      : "The active model is not out-of-fold validated. Treat probabilities as uncalibrated and inspect the evidence before relying on the verdict.";
-  return note ? `${base} ${note}` : base;
-}
 
 export function TestBench() {
   const queryClient = useQueryClient();
@@ -211,10 +203,22 @@ export function TestBench() {
         ["Accuracy", typeof result.summary.accuracy === "number" ? formatPercent(result.summary.accuracy) : "—"],
       );
     }
+    const exportedWarnings = [...(result.warnings || [])];
+    if (exportedWarnings.length === 0 && result.model) {
+      const fallback = validationWarning(result.model.validation_status, result.model.validation_note);
+      if (fallback) exportedWarnings.push(fallback);
+    }
+    const exportedScopeNote = validationScopeNote(
+      result.model?.validation_status,
+      result.model?.validation_note,
+    );
     const sections = [
       { heading: "Run summary", rows: summaryRows },
-      ...((result.warnings || []).length
-        ? [{ heading: "Validation warnings", body: (result.warnings || []).join(" ") }]
+      ...(exportedWarnings.length
+        ? [{ heading: "Model validation warnings", body: exportedWarnings.join(" ") }]
+        : []),
+      ...(exportedScopeNote
+        ? [{ heading: "Validation scope", body: exportedScopeNote }]
         : []),
       ...((result.captures || []).length
         ? [
@@ -241,10 +245,22 @@ export function TestBench() {
   const modelWarning = activeModel
     ? validationWarning(activeModel.validation_status, activeModel.validation_note)
     : null;
+  const modelScopeNote = activeModel
+    ? validationScopeNote(activeModel.validation_status, activeModel.validation_note)
+    : null;
 
   const summary = result?.summary;
   const captures = result?.captures || [];
-  const resultWarnings = result?.warnings || [];
+  const rawResultWarnings = result?.warnings || [];
+  const resultFallbackWarning =
+    result?.model && rawResultWarnings.length === 0
+      ? validationWarning(result.model.validation_status, result.model.validation_note)
+      : null;
+  const resultWarnings = resultFallbackWarning ? [resultFallbackWarning] : rawResultWarnings;
+  const resultScopeNote = validationScopeNote(
+    result?.model?.validation_status,
+    result?.model?.validation_note,
+  );
   const hasConsidered = captures.filter((capture) => capture.verdict).length;
   const captureSummary = summarizeCaptures(captures);
   const unscoredNotice = unscoredCaptureNotice(captures);
@@ -360,10 +376,10 @@ export function TestBench() {
                     {activeModel.trained_at && <span>trained {formatDateTime(activeModel.trained_at)}</span>}
                   </div>
                   {modelWarning && (
-                    <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] px-3 py-2 text-[10.5px] leading-relaxed text-amber-200">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{modelWarning}</span>
-                    </div>
+                    <ValidationWarningsNotice warnings={[modelWarning]} compact className="mt-2.5" />
+                  )}
+                  {modelScopeNote && (
+                    <ValidationScopeNotice note={modelScopeNote} compact className="mt-2.5" />
                   )}
                   <Link
                     to={`/models?model=${activeModel.id}`}
@@ -650,21 +666,12 @@ export function TestBench() {
                 )}
               </div>
 
-              {(resultWarnings.length > 0 || result.model?.validation_note) && (
-                <div className="relative mt-4 flex items-start gap-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] p-3.5">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                  <div className="min-w-0">
-                    <div className="text-[11.5px] font-semibold text-amber-200">Model validation warnings</div>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-mist-300">
-                      {resultWarnings.map((warning, index) => (
-                        <li key={index}>{warning}</li>
-                      ))}
-                      {resultWarnings.length === 0 && result.model?.validation_note && (
-                        <li>{result.model.validation_note}</li>
-                      )}
-                    </ul>
-                  </div>
-                </div>
+              {resultWarnings.length > 0 && (
+                <ValidationWarningsNotice warnings={resultWarnings} className="relative mt-4" />
+              )}
+
+              {resultScopeNote && (
+                <ValidationScopeNotice note={resultScopeNote} className="relative mt-4" />
               )}
 
               {unscoredNotice && (
@@ -825,7 +832,7 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
               </Pill>
             )}
             {capture.policy_adjustment && (
-              <Pill tone="amber" icon={<AlertTriangle className="h-3 w-3" />}>
+              <Pill tone="pulse" icon={<ShieldQuestion className="h-3 w-3" />}>
                 policy adjusted
               </Pill>
             )}
@@ -864,10 +871,7 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
       )}
 
       {capture.policy_adjustment && (
-        <div className="mx-4 mb-3 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200 sm:mx-5">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>{capture.policy_adjustment}</span>
-        </div>
+        <PolicyNotice adjustment={capture.policy_adjustment} compact className="mx-4 mb-3 sm:mx-5" />
       )}
 
       {((capture.corroboration_reasons || []).length > 0 || warningList.length > 0) && (

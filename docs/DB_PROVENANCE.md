@@ -150,6 +150,11 @@ original score and labels it instead of deleting or silently replacing it:
 - Current active-model validation is explicit: Event Log is `validated_oof`
   (grouped 5-fold by host only), Memory is `failed_test` (0/4 malicious test
   captures detected), and Cmdline is `unvalidated`.
+- In the UI, a validated model's `validation_note` is shown as a neutral
+  "Validation scope" caveat, while `unvalidated`/`failed_test` notes remain
+  amber validation warnings. Verdict-policy adjustments (such as the Event Log
+  corroboration downgrade) are shown as labelled policy notices, not model
+  warnings or scoring errors.
 
 Raw feature counts are never labelled with a derived-model schema. Atomic
 Event Log captures whose export lacks the pre-window family breakdown stay

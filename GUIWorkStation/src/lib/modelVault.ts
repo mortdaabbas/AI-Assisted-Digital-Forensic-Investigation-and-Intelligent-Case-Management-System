@@ -28,6 +28,7 @@ export type ValidationKind = "validated" | "failed" | "unvalidated" | "not_recor
 export interface ModelVaultStats {
   total: number;
   active: number;
+  activeEngines: number;
   retired: number;
   activeValidated: number;
   activeUnvalidated: number;
@@ -190,6 +191,58 @@ export function validationKind(status: string | null | undefined): ValidationKin
   return "other";
 }
 
+/**
+ * Validation warning text matching the Python engine's
+ * `JobContext.validation_warnings()` semantics. Validated models return null;
+ * unvalidated/failed/not-recorded models stay explicitly warned.
+ */
+export function validationWarning(
+  status: string | null | undefined,
+  note?: string | null,
+): string | null {
+  const kind = validationKind(status);
+  if (kind === "validated") return null;
+  const base =
+    kind === "failed"
+      ? "The active model failed its held-out validation. Scores are displayed as recorded but must not be treated as reliable."
+      : "The active model is not out-of-fold validated. Treat probabilities as uncalibrated and inspect the evidence before relying on the verdict.";
+  const trimmed = (note || "").trim();
+  return trimmed ? `${base} ${trimmed}` : base;
+}
+
+/**
+ * Validated models may carry a scope caveat (for example that OOF metrics have
+ * no independent machine/campaign holdout). This is explanatory context, not a
+ * validation warning, and is only returned for validated statuses.
+ */
+export function validationScopeNote(
+  status: string | null | undefined,
+  note?: string | null,
+): string | null {
+  if (validationKind(status) !== "validated") return null;
+  const trimmed = (note || "").trim();
+  return trimmed || null;
+}
+
+export interface ActiveVariantEngine {
+  engine: string;
+  count: number;
+}
+
+/** Engines that currently hold more than one active registry slot (schema variants). */
+export function activeVariantEngines(models: Model[]): ActiveVariantEngine[] {
+  const counts = new Map<string, number>();
+  for (const model of models) {
+    if (!isActiveModel(model)) continue;
+    const engine = (model.engine || "unknown").trim().toLowerCase() || "unknown";
+    counts.set(engine, (counts.get(engine) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([engine, count]) => ({ engine, count }))
+    .sort((left, right) => left.engine.localeCompare(right.engine));
+}
+
 export function needsAttention(model: Model, models: Model[]): boolean {
   if (!isActiveModel(model)) return false;
   if (hashStatus(model, models).issue) return true;
@@ -200,6 +253,7 @@ export function modelVaultStats(models: Model[]): ModelVaultStats {
   const stats: ModelVaultStats = {
     total: models.length,
     active: 0,
+    activeEngines: 0,
     retired: 0,
     activeValidated: 0,
     activeUnvalidated: 0,
@@ -212,12 +266,14 @@ export function modelVaultStats(models: Model[]): ModelVaultStats {
     supersededRetired: 0,
     attention: 0,
   };
+  const activeEngines = new Set<string>();
   for (const model of models) {
     const active = isActiveModel(model);
     const kind = validationKind(model.validation_status);
     const hash = hashStatus(model, models);
     if (active) {
       stats.active += 1;
+      activeEngines.add((model.engine || "unknown").trim().toLowerCase() || "unknown");
       if (kind === "validated") stats.activeValidated += 1;
       else if (kind === "unvalidated") stats.activeUnvalidated += 1;
       else if (kind === "failed") stats.activeFailed += 1;
@@ -232,5 +288,6 @@ export function modelVaultStats(models: Model[]): ModelVaultStats {
     }
     if (needsAttention(model, models)) stats.attention += 1;
   }
+  stats.activeEngines = activeEngines.size;
   return stats;
 }

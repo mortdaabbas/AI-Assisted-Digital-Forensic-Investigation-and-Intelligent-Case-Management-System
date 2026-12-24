@@ -285,7 +285,7 @@ Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
 '{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
 ```
 
-Full engine unit tests (149 tests):
+Full engine unit tests (154 tests):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v

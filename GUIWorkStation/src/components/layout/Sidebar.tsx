@@ -137,7 +137,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span>AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</span>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-mist-500">
-          <span>Workstation v{data?.app.display_version || "1.0beta"}</span>
+          <span>Workstation v{data?.app.display_version || "1.1beta"}</span>
           <span className="font-mono">{data?.health?.integrity === "ok" ? "DB integrity OK" : "check health"}</span>
         </div>
         <div className="mt-2 flex items-center justify-between text-[10px] text-mist-500">

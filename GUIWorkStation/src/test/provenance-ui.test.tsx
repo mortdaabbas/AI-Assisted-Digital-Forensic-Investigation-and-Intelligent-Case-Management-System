@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ValidationBadge } from "@/components/ui/Badge";
+import { PolicyNotice, ValidationScopeNotice, ValidationWarningsNotice } from "@/components/ui/Notices";
 import {
+  activeVariantEngines,
   hashStatus,
   isActiveModel,
   modelVaultStats,
   needsAttention,
   validationKind,
+  validationScopeNote,
+  validationWarning,
 } from "@/lib/modelVault";
 import {
   graphLinkDescription,
@@ -123,6 +127,8 @@ describe("Model Vault provenance and validation presentation", () => {
     const stats = modelVaultStats(models);
     expect(stats.total).toBe(7);
     expect(stats.active).toBe(4);
+    expect(stats.activeEngines).toBe(3);
+    expect(activeVariantEngines(models)).toEqual([{ engine: "memory", count: 2 }]);
     expect(stats.retired).toBe(3);
     expect(stats.activeValidated).toBe(1);
     expect(stats.activeUnvalidated).toBe(1);
@@ -149,6 +155,40 @@ describe("Model Vault provenance and validation presentation", () => {
     );
     expect(screen.getByText("Validation not recorded")).toBeInTheDocument();
     expect(screen.getAllByText("Unvalidated")).toHaveLength(1);
+  });
+
+  it("separates validated scope caveats from honest validation warnings", () => {
+    const caveat = "Grouped 5-fold out-of-fold metrics only; no independent machine or campaign holdout.";
+    expect(validationWarning("validated_oof", caveat)).toBeNull();
+    expect(validationScopeNote("validated_oof", caveat)).toBe(caveat);
+    expect(validationScopeNote("holdout_independent", caveat)).toBe(caveat);
+
+    const failed = validationWarning("failed_test", "0/4 malicious captures detected.");
+    expect(failed).toContain("failed its held-out validation");
+    expect(failed).toContain("0/4 malicious captures detected.");
+    expect(validationScopeNote("failed_test", "0/4 malicious captures detected.")).toBeNull();
+
+    const unvalidated = validationWarning("unvalidated", "No validation metrics recorded in the repository.");
+    expect(unvalidated).toContain("not out-of-fold validated");
+    expect(unvalidated).toContain("No validation metrics recorded");
+    expect(validationScopeNote("unvalidated", "No validation metrics recorded.")).toBeNull();
+  });
+
+  it("renders scope caveats, warnings and policy notices with distinct labels", () => {
+    render(
+      <div>
+        <ValidationScopeNotice note="Grouped OOF only; no independent holdout." />
+        <ValidationWarningsNotice warnings={["The active model failed its held-out validation."]} />
+        <PolicyNotice adjustment="downgraded from MALICIOUS/CRITICAL: no concrete artefact" />
+      </div>,
+    );
+    expect(screen.getByText("Validation scope")).toBeInTheDocument();
+    expect(screen.getByText("Grouped OOF only; no independent holdout.")).toBeInTheDocument();
+    expect(screen.getByText("Model validation warning")).toBeInTheDocument();
+    expect(screen.getByText("The active model failed its held-out validation.")).toBeInTheDocument();
+    expect(screen.getByText("Policy notice · corroboration rule")).toBeInTheDocument();
+    expect(screen.getByText("downgraded from MALICIOUS/CRITICAL: no concrete artefact")).toBeInTheDocument();
+    expect(screen.getByText(/not a model load or scoring error/i)).toBeInTheDocument();
   });
 });
 

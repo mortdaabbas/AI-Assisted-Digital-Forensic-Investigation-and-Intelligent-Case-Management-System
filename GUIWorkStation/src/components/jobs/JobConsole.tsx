@@ -26,12 +26,19 @@ export function JobConsole({ job, onClose, className, maxHeight = 300 }: { job: 
   const cancelJob = useJobStore((state) => state.cancelJob);
   const [copied, setCopied] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [, setClockTick] = useState(0);
 
   useEffect(() => {
     if (follow && !paused && logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
   }, [job.logs.length, follow, paused]);
+
+  useEffect(() => {
+    if (job.status !== "running") return;
+    const timer = window.setInterval(() => setClockTick((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [job.status]);
 
   const logText = useMemo(
     () => job.logs.map((entry) => `[${entry.ts}] [${entry.level.toUpperCase()}] ${entry.message}`).join("\n"),

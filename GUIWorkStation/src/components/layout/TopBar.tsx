@@ -53,8 +53,8 @@ export function TopBar() {
   const manualCheck = useRef(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const changelogRef = useRef<HTMLDivElement>(null);
-  const versionLabel = data?.app.display_version || "1.0beta";
-  const versionFull = data?.app.version || "1.0.0-beta.1";
+  const versionLabel = data?.app.display_version || "1.1beta";
+  const versionFull = data?.app.version || "1.1.0-beta.1";
   const bundledRelease = currentChangelog(versionFull, versionLabel);
   const serverNotes = updateInfo?.update_available
     ? parseReleaseNotes(updateInfo.release_notes)

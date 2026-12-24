@@ -9,8 +9,8 @@ const BOOTSTRAP = {
   preview: false,
   workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/workstation.db", mode: "sqlite" },
   app: {
-    version: "1.0.0-beta.1",
-    display_version: "1.0beta",
+    version: "1.1.0-beta.1",
+    display_version: "1.1beta",
     brand: "AI-Assisted",
     name: "Forensic Workstation",
     meta: {},
@@ -96,8 +96,8 @@ describe("TopBar Log Changes dropdown", () => {
     const dropdown = screen.getByTestId("changelog-dropdown");
     expect(within(dropdown).getByText("Latest Update")).toBeInTheDocument();
     expect(within(dropdown).getByText("Log Changes")).toBeInTheDocument();
-    expect(within(dropdown).getByText("1.0beta")).toBeInTheDocument();
-    expect(within(dropdown).getByText(/Sysmon installation confirmation dialog/i)).toBeInTheDocument();
+    expect(within(dropdown).getByText("1.1beta")).toBeInTheDocument();
+    expect(within(dropdown).getByText(/Volatility 3 memory scans now log/i)).toBeInTheDocument();
     expect(within(dropdown).getByText(/80 MALICIOUS \/ 65-55 SUSPICIOUS thresholds are unchanged/i)).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: "Escape" });
@@ -134,10 +134,11 @@ describe("TopBar Log Changes dropdown", () => {
     expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
   });
 
-  it("parses bullet release notes and falls back to the bundled 1.0beta change log", () => {
+  it("parses bullet release notes and falls back to the bundled 1.1beta change log", () => {
     expect(parseReleaseNotes("• One\n\n- Two\nThree")).toEqual(["One", "Two", "Three"]);
     expect(parseReleaseNotes(null)).toEqual([]);
-    expect(currentChangelog("9.9.9").label).toBe("1.0beta");
-    expect(currentChangelog("1.0.0-beta.1").changes.length).toBeGreaterThan(3);
+    expect(currentChangelog("9.9.9").label).toBe("1.1beta");
+    expect(currentChangelog("1.1.0-beta.1").changes.length).toBeGreaterThan(3);
+    expect(currentChangelog("1.0.0-beta.1").label).toBe("1.0beta");
   });
 });

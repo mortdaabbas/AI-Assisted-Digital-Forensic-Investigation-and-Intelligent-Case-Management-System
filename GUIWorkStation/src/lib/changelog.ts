@@ -16,6 +16,21 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.1.0-beta.1",
+    label: "1.1beta",
+    date: "2026-12-24",
+    changes: [
+      "Improved validation and policy presentation: model validation scope is shown as a neutral caveat, honest Command Line unvalidated and Memory failed_test warnings remain visible, and corroboration-policy downgrades appear as a distinct policy notice instead of an error.",
+      "Clarified Model Vault active model counts as active engines and active slots (3 active engines across 4 active slots), without hiding Memory's two failed_test variants.",
+      "Volatility 3 memory scans now log plugin start, finish and timeout details with the image size, emit heartbeat progress while windows.pslist and windows.malfind run, and support a configurable per-plugin timeout (5-30 minutes) in Machine Test.",
+      "Fixed packaged-build handling of Volatility 3 .py entrypoints: the frozen sidecar now requires a real Python interpreter with volatility3 installed (or FORENSIC_VOLATILITY_PYTHON) and gives an actionable error; vol.exe remains the recommended standalone choice.",
+      "The job console elapsed timer now updates every second while a job is running, including long Volatility phases.",
+      "Event Log (grouped OOF scope caveat), Command Line (unvalidated) and Memory (failed_test) model statuses are unchanged; dataset-dependent retraining is deferred.",
+      "Discord Rich Presence, session timer, privacy restrictions, branding/credits and the 80 MALICIOUS / 65-55 SUSPICIOUS thresholds are unchanged.",
+      "Version bumped to 1.1beta (1.1.0-beta.1), enabling signed beta-channel updates from 1.0.0-beta.1.",
+    ],
+  },
+  {
     version: "1.0.0-beta.1",
     label: "1.0beta",
     date: "2026-12-24",

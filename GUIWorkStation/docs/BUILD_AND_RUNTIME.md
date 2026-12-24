@@ -24,7 +24,7 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (10 files / 45 tests)
+npm run test         # Vitest (12 files / 61 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
@@ -203,7 +203,7 @@ npx tauri build --bundles nsis --ci
 
 Artifacts produced under `src-tauri/target/release/bundle/`:
 
-- `nsis/AI-Assisted Digital Forensic Investigation and Intelligent Case Management System_1.0.0-beta.1_x64-setup.exe` and its updater
+- `nsis/AI-Assisted Digital Forensic Investigation and Intelligent Case Management System_1.1.0-beta.1_x64-setup.exe` and its updater
   signature `...-setup.exe.sig` (generated because `createUpdaterArtifacts` is
   `true`; Tauri signs the NSIS installer with the updater key).
 - MSI is also declared as a target in `tauri.conf.json`, but the release
@@ -332,7 +332,7 @@ engine status lines, counts and messages emitted by the engine.
 | Optional Sysmon installation fails | The dialog shows the exact failure (network/redirect/host check, archive bounds, Microsoft Authenticode signature check, installer exit or post-install service/driver/channel verification) and appends `sysmon_install_failed` to the audit log. No retry is silent, nothing is executed when signature verification fails, and an existing Sysmon installation is never overwritten. Declining keeps scans non-modifying and reports the channel as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
-| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (public signed manifests for `1.0.0-beta.1` are currently published on the legacy `1.0beta` release and rolling `beta` prerelease). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.0.0-beta.1`. |
+| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (the signed beta manifest for `1.1.0-beta.1` is published on the rolling `beta` prerelease and versioned `v1.1.0-beta.1` prerelease; the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` manifest at the stable endpoint). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.1.0-beta.1`. |
 | `npm run dev` buttons are disabled | Browser preview is a static snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
 
 ---
@@ -341,8 +341,8 @@ engine status lines, counts and messages emitted by the engine.
 
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
-Vitest 10 files / 45 tests, `npm run build`), engine suite (149 tests),
-release-script suite (15 tests), Rust `cargo test --lib` (28 tests), frozen
+Vitest 12 files / 61 tests, `npm run build`), engine suite (154 tests),
+release-script suite (16 tests), Rust `cargo test --lib` (32 tests), frozen
 one-folder sidecar build and `--capabilities` probe, release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting
@@ -359,11 +359,11 @@ locally:
   2.28.2 was detected and validated by the capability probe at a local
   executable path, but no full memory image was available to score.
 - Real end-to-end installation of a newer auto-update: the signed beta
-  `latest.json` feed is public and the installed build's automatic/manual update
-  check succeeds (reporting up to date at `1.0.0-beta.1`), but downloading and
-  installing a newer signed version was not exercised locally because the
-  version is held at `1.0.0-beta.1`. A version bump and `v<version>` release
-  workflow run will exercise that path.
+  `latest.json` feed publishes `1.1.0-beta.1` from the immutable
+  `v1.1.0-beta.1` prerelease, and the installed `1.0.0-beta.1` build's live
+  update check was verified against the earlier manifest. Downloading and
+  installing the newer signed `1.1.0-beta.1` build locally was not exercised;
+  the post-release VM checklist covers that path.
 - End-to-end Sysmon installation on a host: intentionally not executed during
   local verification because it requires accepting Microsoft's license terms
   and changing the host. Rust/Vitest tests, schema validation of the bundled

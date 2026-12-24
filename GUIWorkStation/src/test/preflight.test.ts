@@ -6,7 +6,7 @@ function bootstrap(overrides: Partial<BootstrapData["health"]> = {}): BootstrapD
   return {
     preview: false,
     workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/workstation.db", mode: "sqlite" },
-    app: { version: "1.0.0-beta.1", display_version: "1.0beta", brand: "AI-Assisted", name: "Forensic Workstation", meta: {} },
+    app: { version: "1.1.0-beta.1", display_version: "1.1beta", brand: "AI-Assisted", name: "Forensic Workstation", meta: {} },
     sync: { state: "synced", last_synced_at: null, data_version: "v1", source_commit: null, message: "Ready", changed: 0 },
     health: {
       integrity: "ok",

@@ -24,8 +24,8 @@ REPO_ROOT = WS_ROOT.parent
 SOURCE_DB = REPO_ROOT / "data" / "cases.db"
 SEED_DB = WS_ROOT / "src-tauri" / "resources" / "seed.db"
 PUBLIC_DEV = WS_ROOT / "public" / "dev-data.json"
-APP_VERSION = "1.0.0-beta.1"
-DISPLAY_VERSION = "1.0beta"
+APP_VERSION = "1.1.0-beta.1"
+DISPLAY_VERSION = "1.1beta"
 
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))

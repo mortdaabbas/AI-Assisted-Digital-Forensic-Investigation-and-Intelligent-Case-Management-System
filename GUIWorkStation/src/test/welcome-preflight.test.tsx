@@ -8,7 +8,7 @@ import { useAppStore } from "@/store/app";
 const BOOTSTRAP = {
   preview: false,
   workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/workstation.db", mode: "sqlite" },
-  app: { version: "1.0.0-beta.1", display_version: "1.0beta", brand: "AI-Assisted", name: "Forensic Workstation", meta: {} },
+  app: { version: "1.1.0-beta.1", display_version: "1.1beta", brand: "AI-Assisted", name: "Forensic Workstation", meta: {} },
   sync: { state: "synced", last_synced_at: null, data_version: "v1", source_commit: null, message: "Ready", changed: 0 },
   health: { integrity: "ok", foreign_key_issues: 0, schema_version: 6, audit: [], audit_ok: true, seed_sha256: "abc" },
   stats: { cases: 2, runs: 1, models: 1, active_models: 1, registry: 1, datasets: 1, documents: 0, features: 0, alerts: 0, artifacts: 0, feature_values: 0, scans: 0, candidates: 0 },

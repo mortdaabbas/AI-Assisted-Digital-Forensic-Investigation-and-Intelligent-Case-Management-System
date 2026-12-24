@@ -433,7 +433,7 @@ fn commit_synced_database(
     db::set_meta(&conn, "source_commit", &source_commit)?;
     db::set_meta(&conn, "sync_message", &message)?;
     db::set_meta(&conn, "app_version", env!("CARGO_PKG_VERSION"))?;
-    db::set_meta(&conn, "display_version", "1.0beta")?;
+    db::set_meta(&conn, "display_version", "1.1beta")?;
     db::set_meta(&conn, "brand", "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System")?;
 
     db::audit_append(

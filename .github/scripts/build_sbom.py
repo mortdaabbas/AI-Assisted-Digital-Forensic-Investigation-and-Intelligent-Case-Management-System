@@ -140,7 +140,7 @@ def merge_components(*groups: list[dict[str, str]]) -> list[dict[str, str]]:
 def build_sbom(
     components: list[dict[str, str]],
     name: str = "forensic-workstation",
-    version: str = "1.0.0-beta.1",
+    version: str = "1.1.0-beta.1",
     timestamp: str | None = None,
 ) -> dict[str, Any]:
     if not components:

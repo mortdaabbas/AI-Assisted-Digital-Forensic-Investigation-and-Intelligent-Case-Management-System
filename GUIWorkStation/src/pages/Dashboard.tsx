@@ -22,6 +22,7 @@ import { useBootstrap } from "@/lib/queries";
 import { Panel, Reveal, SectionHeader, StatCard } from "@/components/ui/Card";
 import { EngineBadge, LabelBadge, Pill, SplitBadge, ValidationBadge, VerdictBadge } from "@/components/ui/Badge";
 import { RiskMeter } from "@/components/ui/Meter";
+import { PolicyNotice } from "@/components/ui/Notices";
 import { formatDateTime, formatNumber, humanize, relativeTime } from "@/lib/format";
 import { graphLinkDescription, graphLinkLabel, runPolicyExplanation } from "@/lib/graph";
 import { cn } from "@/lib/cn";
@@ -60,6 +61,10 @@ export function Dashboard() {
     [data],
   );
   const activeModels = useMemo(() => (data?.models || []).filter((model) => model.active), [data]);
+  const activeEngineCount = useMemo(
+    () => new Set(activeModels.map((model) => (model.engine || "unknown").toLowerCase())).size,
+    [activeModels],
+  );
   const selectedNode: GraphNode | undefined = useMemo(
     () => data?.graph.nodes.find((node) => node.id === selectedNodeId),
     [data, selectedNodeId],
@@ -147,7 +152,7 @@ export function Dashboard() {
                 Evidence <span className="text-gradient-pulse">constellation</span> &amp; case intelligence
               </h1>
               <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mist-400">
-                {stats.cases} dossiers linked across {stats.runs} scoring runs, {stats.active_models} active models and{" "}
+                {stats.cases} dossiers linked across {stats.runs} scoring runs, {stats.active_models} active model slots and{" "}
                 {stats.datasets} datasets. {stats.alerts} analyst alerts recorded; every hash and provenance field is
                 inspectable.
               </p>
@@ -194,9 +199,9 @@ export function Dashboard() {
         </Reveal>
         <Reveal delay={0.06}>
           <StatCard
-            label="Active models"
+            label="Active model slots"
             value={formatNumber(stats.active_models)}
-            hint={`${stats.models} total artifacts · ${stats.registry} registry slots`}
+            hint={`${stats.models} total artifacts · ${stats.registry} registry slots${activeEngineCount ? ` · ${activeEngineCount} active engine${activeEngineCount === 1 ? "" : "s"}` : ""}`}
             icon={<ShieldCheck className="h-4 w-4" />}
             tone="bronze"
             onClick={() => navigate("/models")}
@@ -325,10 +330,7 @@ export function Dashboard() {
                     </div>
                   )}
                   {policyExplanation && (
-                    <div className="mt-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] px-3 py-2 text-[10.5px] leading-relaxed text-amber-100">
-                      <div className="font-semibold text-amber-200">Verdict policy context</div>
-                      <div className="mt-0.5">{policyExplanation}</div>
-                    </div>
+                    <PolicyNotice adjustment={policyExplanation} compact className="mt-2.5" />
                   )}
                   {selectedNode.provenance_warning && (
                     <div className="mt-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] px-3 py-2 text-[10.5px] leading-relaxed text-amber-100">

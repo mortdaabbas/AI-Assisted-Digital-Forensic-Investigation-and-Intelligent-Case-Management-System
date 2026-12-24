@@ -6,7 +6,7 @@ const PREVIEW = {
   generated_at: "2026-01-01T00:00:00Z",
   preview: true,
   workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/cases.db", mode: "preview" },
-  app: { version: "1.0.0-beta.1", display_version: "1.0beta", brand: "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System", name: "Forensic Workstation", meta: {} },
+  app: { version: "1.1.0-beta.1", display_version: "1.1beta", brand: "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System", name: "Forensic Workstation", meta: {} },
   sync: { state: "synced", last_synced_at: null, data_version: "abc", source_commit: null, message: "Preview", changed: 0 },
   health: { integrity: "ok", foreign_key_issues: 0, schema_version: 6, audit: [], audit_ok: true, seed_sha256: "abc" },
   stats: { cases: 2, runs: 1, models: 1, active_models: 1, registry: 1, datasets: 1, documents: 0, features: 0, alerts: 0, artifacts: 0, feature_values: 0, scans: 0, candidates: 0 },

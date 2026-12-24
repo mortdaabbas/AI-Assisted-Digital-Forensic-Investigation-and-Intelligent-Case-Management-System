@@ -32,6 +32,53 @@ def _module_available(name: str) -> bool:
         return False
 
 
+def _python_for_volatility_script(script: str) -> tuple[str, list[str]]:
+    """Return an interpreter command for a ``vol.py`` entrypoint.
+
+    In a development runtime ``sys.executable`` is a real Python interpreter.
+    In a packaged build it is the frozen ``forensic-engine.exe`` sidecar, so a
+    ``.py`` script must be paired with an actual Python installation instead of
+    recursively launching the sidecar.
+    """
+    if not getattr(sys, "frozen", False):
+        return sys.executable, [script]
+
+    script_dir = os.path.dirname(script)
+    candidates: list[str] = []
+    for key in ("FORENSIC_VOLATILITY_PYTHON", "VOLATILITY_PYTHON", "FORENSIC_PYTHON"):
+        raw = (os.environ.get(key) or "").strip().strip("\"'")
+        if raw:
+            candidates.append(os.path.abspath(os.path.expandvars(os.path.expanduser(raw))))
+    candidates.extend([
+        os.path.join(script_dir, "python.exe"),
+        os.path.join(script_dir, "Scripts", "python.exe"),
+        os.path.join(os.path.dirname(script_dir), "Scripts", "python.exe"),
+        os.path.join(os.path.dirname(script_dir), ".venv", "Scripts", "python.exe"),
+        os.path.join(os.path.dirname(script_dir), "venv", "Scripts", "python.exe"),
+    ])
+    for name in ("python", "python3"):
+        found = _which(name)
+        if found:
+            candidates.append(found)
+    for candidate in candidates:
+        if not candidate or not os.path.isfile(candidate):
+            continue
+        try:
+            if os.path.normcase(os.path.abspath(candidate)) == os.path.normcase(os.path.abspath(sys.executable)):
+                continue
+        except OSError:
+            pass
+        return os.path.abspath(candidate), [script]
+    launcher = _which("py")
+    if launcher and os.path.isfile(launcher):
+        return os.path.abspath(launcher), ["-3", script]
+    raise RuntimeError(
+        f"Volatility 3 script '{script}' requires a real Python interpreter, but this "
+        "packaged workstation sidecar is a frozen executable. Select a vol.exe build "
+        "or set FORENSIC_VOLATILITY_PYTHON to a python.exe that has volatility3 installed."
+    )
+
+
 def _volatility_binary(override: str | None = None) -> tuple[str | None, list[str]]:
     explicit = (override or "").strip().strip("\"'")
     if not explicit:
@@ -41,13 +88,13 @@ def _volatility_binary(override: str | None = None) -> tuple[str | None, list[st
         candidate = os.path.abspath(os.path.expandvars(os.path.expanduser(explicit)))
         if os.path.isfile(candidate):
             if candidate.lower().endswith(".py"):
-                return sys.executable, [candidate]
+                return _python_for_volatility_script(candidate)
             return candidate, []
     for name in ("vol", "vol.py", "vol3", "volatility3"):
         found = _which(name)
         if found:
             if found.lower().endswith(".py"):
-                return sys.executable, [found]
+                return _python_for_volatility_script(found)
             return found, []
     return None, []
 
@@ -125,7 +172,13 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
     if is_windows and not powershell_available:
         reasons.append("PowerShell is not on PATH; the optional command-line scan is unavailable.")
 
-    vol_path, vol_prefix = _volatility_binary()
+    vol_path, vol_prefix = None, []
+    volatility_error: str | None = None
+    try:
+        vol_path, vol_prefix = _volatility_binary()
+    except RuntimeError as error:
+        volatility_error = str(error)
+        reasons.append(volatility_error)
     volatility_available = bool(vol_path)
     volatility_version: str | None = None
     if vol_path and run_probes:
@@ -139,8 +192,8 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
             vol_path = None
             vol_prefix = []
             volatility_available = False
-    if not volatility_available and not any(
-        reason.startswith("Volatility 3 at ") for reason in reasons
+    if not volatility_available and not volatility_error and not any(
+        reason.startswith("Volatility 3") for reason in reasons
     ):
         reasons.append(
             "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."

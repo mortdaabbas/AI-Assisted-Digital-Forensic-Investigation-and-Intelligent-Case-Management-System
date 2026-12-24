@@ -1,7 +1,7 @@
 {
   "name": "gui-workstation",
   "private": true,
-  "version": "1.0.0-beta.1",
+  "version": "1.1.0-beta.1",
   "description": "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System - Forensic Workstation desktop GUI (Tauri v2 + React + Three.js + Python engine sidecar)",
   "type": "module",
   "scripts": {

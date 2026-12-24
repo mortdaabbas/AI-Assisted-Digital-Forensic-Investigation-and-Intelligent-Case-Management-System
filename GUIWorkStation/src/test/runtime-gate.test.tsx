@@ -35,7 +35,7 @@ describe("RuntimeGate forced Administrator startup gate", () => {
     expect(screen.getByText(/was not started as Administrator/i)).toBeInTheDocument();
     expect(screen.getByText(/Abdullah Fadil Korjy/)).toBeInTheDocument();
     expect(screen.getByText(/Mortada Abbas Fadil/)).toBeInTheDocument();
-    expect(screen.getAllByText(/1\.0beta/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1\.1beta/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: /Restart as Administrator/i }));
     await waitFor(() => {

@@ -205,6 +205,58 @@ class CapabilityProbeTests(unittest.TestCase):
         ):
             self.assertEqual(_volatility_binary(), (None, []))
 
+    def test_volatility_python_script_in_frozen_sidecar_needs_real_interpreter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "vol.py"
+            script.write_text("print('volatility')\n", encoding="utf-8")
+            base_env = {
+                "FORENSIC_VOLATILITY_BIN": str(script),
+                "VOLATILITY_BIN": "",
+                "FORENSIC_VOLATILITY_PYTHON": "",
+                "VOLATILITY_PYTHON": "",
+                "FORENSIC_PYTHON": "",
+            }
+            with (
+                mock.patch.dict(os.environ, base_env, clear=False),
+                mock.patch.object(capabilities, "_which", return_value=None),
+                mock.patch.object(capabilities.sys, "frozen", True, create=True),
+            ):
+                with self.assertRaises(RuntimeError) as context:
+                    _volatility_binary()
+                self.assertIn("requires a real Python interpreter", str(context.exception))
+
+            python = Path(directory) / "python.exe"
+            python.write_bytes(b"MZ")
+            with (
+                mock.patch.dict(os.environ, base_env, clear=False),
+                mock.patch.object(capabilities, "_which", return_value=None),
+                mock.patch.object(capabilities.sys, "frozen", True, create=True),
+            ):
+                self.assertEqual(_volatility_binary(), (str(python), [str(script)]))
+
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "vol.py"
+            script.write_text("print('volatility')\n", encoding="utf-8")
+            external = Path(directory) / "tools" / "python.exe"
+            external.parent.mkdir(parents=True)
+            external.write_bytes(b"MZ")
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "FORENSIC_VOLATILITY_BIN": str(script),
+                        "VOLATILITY_BIN": "",
+                        "FORENSIC_VOLATILITY_PYTHON": str(external),
+                        "VOLATILITY_PYTHON": "",
+                        "FORENSIC_PYTHON": "",
+                    },
+                    clear=False,
+                ),
+                mock.patch.object(capabilities, "_which", return_value=None),
+                mock.patch.object(capabilities.sys, "frozen", True, create=True),
+            ):
+                self.assertEqual(_volatility_binary(), (str(external), [str(script)]))
+
     def test_volatility_version_probe_checks_a_real_runnable_tool(self):
         ok = mock.Mock(returncode=0, stdout=b"Volatility 3 Framework 2.28.2\nusage: vol.exe", stderr=b"")
         with mock.patch.object(capabilities.subprocess, "run", return_value=ok) as run:

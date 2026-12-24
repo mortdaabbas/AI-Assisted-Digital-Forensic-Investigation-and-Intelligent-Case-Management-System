@@ -166,7 +166,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="chip border-bronze-300/20 bg-bronze-400/[0.07] text-bronze-200">v{data?.app.display_version || "1.0beta"}</span>
+          <span className="chip border-bronze-300/20 bg-bronze-400/[0.07] text-bronze-200">v{data?.app.display_version || "1.1beta"}</span>
         </div>
       </header>
 
@@ -320,7 +320,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
             <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> Host inspection without changes</span>
             <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-pulse-300" /> No silent uploads</span>
           </div>
-          <span className="max-w-md font-mono text-[10px] leading-relaxed">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · {data?.app.display_version || "1.0beta"}</span>
+          <span className="max-w-md font-mono text-[10px] leading-relaxed">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · {data?.app.display_version || "1.1beta"}</span>
         </motion.div>
       </main>
     </div>

@@ -130,8 +130,8 @@ and path traversal (`..`, absolute paths, `\`, `:`, NUL) are rejected.
 {
   "format": "forensic-sync-data-pack",
   "schema_version": 1,
-  "pack_version": "1.0.0-beta.1",
-  "app_version": "1.0.0-beta.1",
+  "pack_version": "1.1.0-beta.1",
+  "app_version": "1.1.0-beta.1",
   "created_at": "2026-12-18T00:00:00Z",
   "source_commit": "<40-hex git sha or 'unknown'>",
   "thresholds": { "malicious": 80, "suspicious_high": 65, "suspicious_low": 55 },

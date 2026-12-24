@@ -30,7 +30,7 @@ cancels superseded runs per ref.
   `engine/requirements-build.txt`.
 - Installs `requirements-build.txt` (which includes `requirements.txt` plus
   `pyinstaller==6.22.3`).
-- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (149 tests).
+- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (154 tests).
 - `python -m unittest discover -s GUIWorkStation/scripts/tests -v` (release
   helper + data pack/sidecar tests).
 - `python -m py_compile` on all `.github/scripts/*.py` and
@@ -60,18 +60,18 @@ Rust build steps to `--locked` is a reasonable hardening follow-up.
 ### Trigger contract
 
 - Tag must be `v<version>` where `<version>` equals `tauri.conf.json`
-  `"version"` (currently `1.0.0-beta.1`, so tag `v1.0.0-beta.1`). A mismatch
+  `"version"` (currently `1.1.0-beta.1`, so tag `v1.1.0-beta.1`). A mismatch
   fails immediately.
 - The workflow derives `RELEASE_CHANNEL` from the version: a semver prerelease
   (`-beta.N`, `-rc.N`, …) maps to `beta`; a plain `x.y.z` version maps to
   `stable`. The same rule is enforced again by `build_latest_json.py`.
 - Updater clients fetch either channel's `latest.json` without
   authentication, so the repository/release assets must be publicly reachable.
-  This repository is public. The legacy `1.0beta` release and rolling `beta`
-  prerelease currently publish a signed `latest.json` for `1.0.0-beta.1`
-  pointing at the replaced legacy installer; future versioned releases
-  published through this workflow will publish their own manifests pointing at
-  their immutable versioned tag.
+  This repository is public. The versioned `v1.1.0-beta.1` prerelease holds the
+  immutable `1.1.0-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums
+  and `latest.json`; the rolling `beta` prerelease serves the same signed
+  `latest.json` for the beta channel. The legacy `1.0beta` release keeps the
+  earlier `1.0.0-beta.1` assets and manifest.
 - Required repository secrets (fail fast if missing/empty/placeholder):
 
 | Secret | Purpose |
@@ -201,7 +201,7 @@ All helpers use only the Python standard library.
 
 ## Tests covering the pipeline
 
-`GUIWorkStation/scripts/tests/test_release_scripts.py` (15 tests) exercises:
+`GUIWorkStation/scripts/tests/test_release_scripts.py` (16 tests) exercises:
 
 - data pack `prepare` (filters removed engines, non-JSON, enforces required
   `payload/data/cases.db`), deterministic `package`, tampered file, extra
@@ -237,11 +237,11 @@ Run them with:
      return 404.
 2. Download `SHA256SUMS.txt` through a separate channel and verify each asset
    (`Get-FileHash <asset> -Algorithm SHA256`).
-3. Install the previous version on a clean Windows VM, select Auto/Stable/Beta
-   in Settings (auto resolves to beta for the current `1.0.0-beta.1` build),
-   confirm the channel-specific update prompt, verify the update installs and
-   relaunches, and confirm `Audit & Health` shows `update_installed` with the
-   selected channel and endpoint.
+3. Install the previous `1.0.0-beta.1` build on a clean Windows VM, select
+   Auto/Stable/Beta in Settings (auto resolves to beta for that prerelease
+   build), confirm the channel-specific update prompt for `1.1.0-beta.1`,
+   verify the update installs and relaunches, and confirm `Audit & Health`
+   shows `update_installed` with the selected channel and endpoint.
 4. In Settings → Sync Data Pack, pick the released pack zip → verify
    succeeds offline → confirm install → check `data_pack_installed` audit entry
    and merged rows/counts.

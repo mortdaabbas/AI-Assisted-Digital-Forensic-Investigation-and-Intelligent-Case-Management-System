@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  AlertTriangle,
   ArrowLeft,
   Boxes,
   BrainCircuit,
@@ -27,6 +26,7 @@ import {
   VerdictBadge,
 } from "@/components/ui/Badge";
 import { RiskMeter, ScoreDial } from "@/components/ui/Meter";
+import { PolicyNotice } from "@/components/ui/Notices";
 import { JsonNumberGrid, JsonViewer } from "@/components/ui/JsonViewer";
 import { formatBytes, formatDateTime, formatRisk, humanize, truncateMiddle } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -118,10 +118,7 @@ function RunCard({ run, modelHref }: { run: Run; modelHref?: string | null }) {
           </div>
         </div>
         {run.policy_adjustment && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>{run.policy_adjustment}</span>
-          </div>
+          <PolicyNotice adjustment={run.policy_adjustment} compact className="mt-3" />
         )}
       </div>
 

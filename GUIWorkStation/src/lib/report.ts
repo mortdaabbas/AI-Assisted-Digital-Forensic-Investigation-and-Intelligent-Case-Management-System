@@ -80,7 +80,7 @@ export function buildReportHtml(options: {
     <div class="meta">${escapeHtml(options.subtitle || "")}${options.generatedAt ? ` · ${escapeHtml(options.generatedAt)}` : ""}</div>
   </header>
   ${sections}
-  <footer>Generated locally by AI-Assisted Digital Forensic Investigation and Intelligent Case Management System 1.0beta. Reports may contain sensitive host evidence; review before sharing. No data was uploaded automatically.</footer>
+  <footer>Generated locally by AI-Assisted Digital Forensic Investigation and Intelligent Case Management System 1.1beta. Reports may contain sensitive host evidence; review before sharing. No data was uploaded automatically.</footer>
 </main>
 </body>
 </html>`;

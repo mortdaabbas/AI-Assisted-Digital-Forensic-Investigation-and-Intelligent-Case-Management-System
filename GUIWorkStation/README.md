@@ -1,6 +1,6 @@
 # AI-Assisted Digital Forensic Investigation and Intelligent Case Management System — Forensic Workstation (`GUIWorkStation/`)
 
-> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.0beta (`1.0.0-beta.1`)  
+> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.1beta (`1.1.0-beta.1`)  
 > **Created by:** [Abdullah Fadil Korjy](https://github.com/lllFreemanlll) ([@lllFreemanlll](https://github.com/lllFreemanlll)) and [Mortada Abbas Fadil](https://github.com/mortdaabbas) ([@mortdaabbas](https://github.com/mortdaabbas), contributor)  
 > **Platform:** Windows x64 desktop application (Tauri v2)
 
@@ -44,19 +44,21 @@ install through the setup executable.
 Release and update notes:
 
 - Release assets are downloaded from the public GitHub **Releases** page. The
-  current `1.0beta` release hosts the setup executable, `.sig`, signed
-  `latest.json` and `SHA256SUMS.txt`; installer/signature assets are replaced
-  in place under the same filename. The rolling `beta` prerelease also serves
-  the beta updater manifest at `/releases/download/beta/latest.json`.
+  versioned `v1.1.0-beta.1` prerelease hosts the setup executable, `.sig`, Sync
+  Data Pack, SBOM, signed `latest.json` and `SHA256SUMS.txt`; the legacy
+  `1.0beta` release keeps the earlier `1.0.0-beta.1` assets. The rolling `beta`
+  prerelease serves the current beta updater manifest at
+  `/releases/download/beta/latest.json`.
 - The Tauri updater endpoints are unauthenticated GitHub release URLs looking
   for `latest.json`. The desktop app checks automatically once per session on
   launch and on demand via **Check for updates** in Settings. When a newer
   signed release is announced, **Install update** downloads the installer from
   the signed manifest, verifies its updater signature against the embedded
   production public key, runs the NSIS installer in passive mode and restarts
-  only after explicit confirmation. Current manifest and build versions are
-  both `1.0.0-beta.1`, so checks report up to date; publishing a newer version
-  requires a version bump and a signed `v<version>` release workflow run.
+  only after explicit confirmation. Installed `1.0.0-beta.1` builds can check
+  the beta channel for `1.1.0-beta.1`; the current `1.1.0-beta.1` manifest and
+  build report up to date. Publishing a newer version requires a version bump
+  and a signed `v<version>` release workflow run.
 - The installer is Tauri-updater-signed (signature verifies installer bytes) but
   has no Authenticode certificate, so SmartScreen may show **“Unknown
   publisher”**. Verify `SHA256SUMS.txt` from the release and choose **More info →
@@ -172,7 +174,7 @@ GUIWorkStation/
 ├── src/test/                Vitest unit tests
 ├── public/                  Static preview data and logo
 ├── engine/                  Python sidecar package + pinned requirements
-│   └── tests/               Python unittest suite (149 tests)
+│   └── tests/               Python unittest suite (154 tests)
 ├── scripts/
 │   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
 │   ├── build_seed_db.py     Clean seed DB + browser preview payload
@@ -253,23 +255,25 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
   such as `1.0.0`).
 - **Beta channel:** `https://github.com/<owner>/<repo>/releases/download/beta/latest.json`,
   published from a rolling `beta` prerelease carrying only `latest.json`. Each
-  versioned prerelease tag (for example `v1.0.0-beta.1`) keeps its immutable
+  versioned prerelease tag (for example `v1.1.0-beta.1`) keeps its immutable
   installer + `.sig` and its manifest points at that versioned tag.
 - **In-app selector:** Settings → *Signed app updates* offers **Auto / Stable /
   Beta**. Auto resolves to beta for prerelease versions (the current
-  `1.0.0-beta.1` build) and stable for plain versions. Installation always
+  `1.1.0-beta.1` build) and stable for plain versions. Installation always
   requires explicit confirmation and signature verification.
 - **Release pipeline:** pushing a `v<version>` tag matching
   `tauri.conf.json` triggers `.github/workflows/release.yml`, which freezes the
   sidecar, builds the EXE, builds and signs the custom NSIS installer, packages
   the Sync Data Pack/SBOM/checksums/`latest.json`, and publishes the versioned
   release plus (for beta) the rolling `beta` prerelease.
-- **Current release feed:** the public legacy `1.0beta` release and the rolling
-  `beta` prerelease publish a signed `latest.json` for `1.0.0-beta.1` pointing
-  at the replaced legacy installer asset. The installed build's automatic and
-  manual update check succeeds and reports up to date; a newer signed version
-  requires bumping the version and running the release workflow for a
-  `v<version>` tag.
+- **Current release feed:** the versioned `v1.1.0-beta.1` prerelease holds the
+  signed `1.1.0-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums and
+  `latest.json`; the rolling `beta` prerelease serves the same signed
+  `latest.json` at the beta endpoint. The legacy `1.0beta` release keeps the
+  earlier `1.0.0-beta.1` installer and manifest (and serves it at the stable
+  endpoint while it remains the latest non-prerelease release). Installed
+  `1.0.0-beta.1` builds are offered `1.1.0-beta.1` on the beta channel; the
+  `1.1.0-beta.1` build reports up to date.
 - **In-app installer pull:** after explicit confirmation in Settings, the
   Tauri updater downloads the signed installer from the manifest URL, verifies
   its signature before execution and launches it in passive mode; evidence and
@@ -294,8 +298,8 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 
 ## Version and branding
 
-- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.0beta`.
-- Package versions: `1.0.0-beta.1` in `package.json`, `src-tauri/Cargo.toml`
+- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.1beta`.
+- Package versions: `1.1.0-beta.1` in `package.json`, `src-tauri/Cargo.toml`
   and `src-tauri/tauri.conf.json`.
 - Visual identity: dark detective / cyber / Mesopotamian theme — ziggurat,
   eight-pointed star and cuneiform/circuit motifs in bronze/gold (`#CFA55E`
@@ -315,20 +319,22 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.15.2 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (10 files / 45 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (12 files / 61 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while
   required checks fail or are still loading, Enter shortcut ignored,
   Volatility path re-probe and persistence), the update channel API/types,
   optional Sysmon EULA-gated confirmation/cancel/error/disabled-state flows,
-  and Discord presence route/job-phase mapping plus the default enabled setting.
-- Engine: `python -m unittest discover -s engine/tests` (149 tests, including
-  UTF-8 protocol under a CP1252 host locale).
+  validation scope/warnings/policy notices, Log Changes, and Discord presence
+  route/job-phase mapping plus the default enabled setting.
+- Engine: `python -m unittest discover -s engine/tests` (154 tests, including
+  UTF-8 protocol under a CP1252 host locale, Volatility heartbeat/timeout
+  reporting and frozen-build `.py` handling).
 - Release/data-pack helper scripts: `python -m unittest discover -s
-  scripts/tests` (15 tests, including stable/beta updater manifest channels)
+  scripts/tests` (16 tests, including stable/beta updater manifest channels)
   plus workflow YAML validation.
-- Rust: `cargo test --lib` (28 tests, including lossy stream reading, UTF-8
+- Rust: `cargo test --lib` (32 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
   command guard, capability cache/prewarm cancellation, updater channel
   selection, optional Sysmon Microsoft-signature/official-host/conservative-
@@ -356,11 +362,13 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   artefacts, saved the scan to Scan History and finished `SUCCEEDED`.
 - Installer: custom dark NSIS installer/theme built from
   `src-tauri/installer/` (same logo, palette and fonts as the app; bundled OFL
-  font licenses) plus updater `.sig`; the signature's trusted comment binds the
-  installer asset name and version `1.0.0-beta.1`. Interactive, passive (`/P`),
-  silent (`/S`, `/S /NS /R`), `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA`
-  uninstall and Per-Monitor V2 DPI awareness were verified locally, including
-  the installed app's elevated launch.
+  font licenses) plus updater `.sig`; the locally verified 1.0beta build's
+  signature trusted comment bound the installer asset name and version
+  `1.0.0-beta.1`, and the release workflow produces the same signed layout for
+  `1.1.0-beta.1`. Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`),
+  `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA` uninstall and Per-Monitor
+  V2 DPI awareness were verified locally, including the installed app's
+  elevated launch.
 - Update channels: stable and beta GitHub Release manifests are separate;
   Settings offers Auto/Stable/Beta, Auto defaults prerelease builds to beta.
   The production updater keypair is stored outside the repository and the
@@ -374,11 +382,11 @@ optional tool (see
 [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
 
 - Real end-to-end installation of a newer auto-update: the signed beta
-  `latest.json` feed is public and the installed build's automatic/manual update
-  check succeeds (reporting up to date at `1.0.0-beta.1`), but downloading and
-  installing a newer signed version was not exercised locally because the
-  version is held at `1.0.0-beta.1`. A version bump and `v<version>` release
-  workflow run will exercise that path.
+  `latest.json` feed publishes `1.1.0-beta.1` pointing at the immutable
+  `v1.1.0-beta.1` prerelease, and the installed `1.0.0-beta.1` build's
+  automatic/manual update check was verified against the earlier manifest.
+  Downloading and installing the newer signed `1.1.0-beta.1` build through the
+  updater was not exercised locally; the post-release VM checklist covers it.
 - End-to-end Sysmon installation on a host: not executed locally because it
   requires accepting Microsoft's license terms and intentionally changing the
   host. The installed app's Sysmon status and EULA-gated confirmation flow were

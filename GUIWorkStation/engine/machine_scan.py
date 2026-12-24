@@ -19,10 +19,12 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from capabilities import _volatility_binary
 from context import (
@@ -772,9 +774,52 @@ def _run_volatility(
     dump_path: Path,
     plugin: str,
     timeout: int = 300,
+    *,
+    heartbeat: Callable[[float, int], None] | None = None,
+    heartbeat_interval: float = 10.0,
 ) -> list[dict[str, Any]]:
     command = [vol_path, *vol_prefix, "-f", str(dump_path), "-r", "json", plugin]
-    completed = subprocess.run(command, capture_output=True, timeout=timeout, check=False)
+    outcome: dict[str, Any] = {}
+
+    def _invoke() -> None:
+        try:
+            outcome["completed"] = subprocess.run(
+                command, capture_output=True, timeout=timeout, check=False
+            )
+        except Exception as error:  # noqa: BLE001 - re-raised on the calling thread
+            outcome["error"] = error
+
+    worker = threading.Thread(target=_invoke, name="volatility-plugin", daemon=True)
+    started = time.monotonic()
+    worker.start()
+    if heartbeat is None:
+        worker.join()
+    else:
+        interval = max(0.05, float(heartbeat_interval))
+        next_heartbeat = started + interval
+        while worker.is_alive():
+            remaining = next_heartbeat - time.monotonic()
+            worker.join(timeout=min(0.5, max(0.01, remaining)))
+            if not worker.is_alive():
+                break
+            now = time.monotonic()
+            if now >= next_heartbeat:
+                try:
+                    heartbeat(now - started, timeout)
+                except Exception:  # noqa: BLE001 - progress reporting must not abort parsing
+                    pass
+                next_heartbeat = now + interval
+        worker.join()
+
+    if "error" in outcome:
+        error = outcome["error"]
+        if isinstance(error, subprocess.TimeoutExpired):
+            raise RuntimeError(
+                f"timed out after {timeout} seconds waiting for Volatility; the image may be "
+                "large or symbol resolution may be slow. The image was not scored."
+            ) from error
+        raise error
+    completed = outcome["completed"]
     stdout = _decode_output(completed.stdout)
     stderr = _decode_output(completed.stderr)
     if completed.returncode != 0:
@@ -873,6 +918,18 @@ def _partial_memory_features(
     return {name: float(values[name]) for name in MEMORY_PARTIAL_FEATURES}
 
 
+def _format_image_size(size: int | None) -> str:
+    if size is None:
+        return "unknown size"
+    if size >= 1024 ** 3:
+        return f"{size / (1024 ** 3):.2f} GiB"
+    if size >= 1024 ** 2:
+        return f"{size / (1024 ** 2):.2f} MiB"
+    if size >= 1024:
+        return f"{size / 1024:.1f} KiB"
+    return f"{size} bytes"
+
+
 def _acquire_memory(
     ctx: JobContext,
     *,
@@ -882,6 +939,7 @@ def _acquire_memory(
     artifacts: list[dict[str, Any]],
     unavailable: list[dict[str, str]],
     volatility_path: str | None = None,
+    timeout: int = 300,
 ) -> dict[str, Any]:
     def fail(reason: str, *, requested: bool = True) -> dict[str, Any]:
         if requested:
@@ -898,7 +956,10 @@ def _acquire_memory(
             f"Memory image not found: {raw}. The test trusts the path exactly; no dump is created automatically."
         )
 
-    vol_path, vol_prefix = _volatility_binary(volatility_path)
+    try:
+        vol_path, vol_prefix = _volatility_binary(volatility_path)
+    except RuntimeError as error:
+        return fail(str(error))
     if not vol_path:
         if volatility_path:
             return fail(
@@ -911,17 +972,57 @@ def _acquire_memory(
             "and is reported as an unavailable source rather than scored or treated as benign."
         )
 
-    ctx.emit.phase("memory", "Parsing the existing memory image with Volatility windows.pslist", 0.66)
     try:
-        pslist = _run_volatility(vol_path, vol_prefix, dump_path, "windows.pslist")
+        image_size = dump_path.stat().st_size
+    except OSError:
+        image_size = None
+    size_note = _format_image_size(image_size)
+
+    def run_plugin(plugin: str, stage: float) -> list[dict[str, Any]]:
+        ctx.emit.phase(
+            "memory",
+            f"Parsing the existing memory image with Volatility {plugin} ({size_note}, timeout {timeout}s)",
+            stage,
+        )
+        ctx.emit.log(
+            f"Volatility {plugin} starting · image {size_note} · timeout {timeout}s. "
+            "Standalone one-file builds may show a 0% CPU launcher process while a worker child does the work."
+        )
+
+        def heartbeat(elapsed: float, limit: int) -> None:
+            seconds = int(elapsed)
+            ctx.emit.log(
+                f"Volatility {plugin} still running ({seconds}s elapsed; timeout {limit}s)",
+                "info",
+            )
+            ctx.emit.progress(
+                stage,
+                f"Volatility {plugin} running · {seconds}s elapsed (timeout {limit}s)",
+            )
+
+        started_plugin = time.monotonic()
+        rows = _run_volatility(
+            vol_path,
+            vol_prefix,
+            dump_path,
+            plugin,
+            timeout=timeout,
+            heartbeat=heartbeat,
+        )
+        ctx.emit.log(
+            f"Volatility {plugin} finished in {time.monotonic() - started_plugin:.1f}s ({len(rows)} row(s))"
+        )
+        return rows
+
+    try:
+        pslist = run_plugin("windows.pslist", 0.66)
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
         return fail(f"Volatility windows.pslist failed on the provided image: {error}")
     if not pslist:
         return fail("Volatility windows.pslist returned no processes; the image could not be scored.")
 
-    ctx.emit.phase("memory", "Parsing injected regions with Volatility windows.malfind", 0.74)
     try:
-        malfind = _run_volatility(vol_path, vol_prefix, dump_path, "windows.malfind")
+        malfind = run_plugin("windows.malfind", 0.74)
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
         return fail(f"Volatility windows.malfind failed on the provided image: {error}")
 
@@ -1060,6 +1161,11 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
     memory_dump_path = str(memory_dump_path).strip() if memory_dump_path else None
     volatility_path = payload.get("volatility_path")
     volatility_path = str(volatility_path).strip() if volatility_path else None
+    try:
+        memory_timeout = int(payload.get("memory_timeout_seconds") or 300)
+    except (TypeError, ValueError):
+        memory_timeout = 300
+    memory_timeout = max(30, min(3600, memory_timeout))
 
     if not entries and not scan_cmdline and not memory_dump_path:
         raise JobError(
@@ -1116,6 +1222,7 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
         artifacts=artifacts,
         unavailable=unavailable,
         volatility_path=volatility_path,
+        timeout=memory_timeout,
     )
 
     ctx.emit.phase("combine", "Combining available engine assessments", 0.88)

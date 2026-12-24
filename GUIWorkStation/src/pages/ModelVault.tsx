@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/Badge";
 import { ScoreDial } from "@/components/ui/Meter";
 import { JsonViewer } from "@/components/ui/JsonViewer";
+import { ValidationScopeNotice, ValidationWarningsNotice } from "@/components/ui/Notices";
 import {
   formatDateTime,
   formatNumber,
@@ -46,10 +47,12 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import {
+  activeVariantEngines,
   hashStatus,
   isActiveModel,
   modelVaultStats,
   needsAttention,
+  validationKind,
 } from "@/lib/modelVault";
 import type { Model } from "@/types";
 
@@ -82,6 +85,7 @@ export function ModelVault() {
   const engines = useMemo(() => Array.from(new Set(models.map((item) => item.engine))).sort(), [models]);
 
   const stats = useMemo(() => modelVaultStats(models), [models]);
+  const variantEngines = useMemo(() => activeVariantEngines(models), [models]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -176,18 +180,18 @@ export function ModelVault() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Reveal>
           <StatCard
-            label="Active models"
+            label="Active model slots"
             value={formatNumber(activeCount)}
-            hint={`${stats.total} total on record · ${stats.retired} retired historical`}
+            hint={`${activeCount} active slot${activeCount === 1 ? "" : "s"} across ${stats.activeEngines} engine${stats.activeEngines === 1 ? "" : "s"} · ${stats.total} total on record · ${stats.retired} retired historical`}
             icon={<ShieldCheck className="h-4 w-4" />}
             tone="pulse"
           />
         </Reveal>
         <Reveal delay={0.03}>
           <StatCard
-            label="Validated active models"
+            label="Validated active slots"
             value={formatNumber(stats.activeValidated)}
-            hint={`Active: ${stats.activeUnvalidated} unvalidated · ${stats.activeFailed} failed test${stats.activeNotRecorded ? ` · ${stats.activeNotRecorded} not recorded` : ""} · ${stats.retired} retired excluded`}
+            hint={`Active slots: ${stats.activeUnvalidated} unvalidated · ${stats.activeFailed} failed test${stats.activeNotRecorded ? ` · ${stats.activeNotRecorded} not recorded` : ""} · ${stats.retired} retired excluded`}
             icon={<BrainCircuit className="h-4 w-4" />}
             tone="mint"
           />
@@ -215,6 +219,14 @@ export function ModelVault() {
           />
         </Reveal>
       </div>
+
+      {variantEngines.length > 0 && (
+        <p className="rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-2.5 text-[11px] leading-relaxed text-mist-400">
+          Active slots include multiple schema variants for{" "}
+          {variantEngines.map((item) => `${humanize(item.engine)} (${item.count} active slots)`).join(", ")}. Each active
+          slot is listed, hash-checked and validated independently; the slot count is not a count of distinct engines.
+        </p>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(300px,0.72fr)_minmax(0,1.28fr)]">
         {/* Model list */}
@@ -402,10 +414,22 @@ export function ModelVault() {
                     </div>
                   )}
                   {selected.validation_note && (
-                    <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/[0.04] px-3 py-2.5 text-[11px] leading-relaxed text-amber-100">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-                      <span><span className="font-semibold text-amber-200">Validation note:</span> {selected.validation_note}</span>
-                    </div>
+                    <>
+                      {validationKind(selected.validation_status) === "validated" ? (
+                        <ValidationScopeNotice note={selected.validation_note} compact className="mt-4" />
+                      ) : (
+                        <ValidationWarningsNotice
+                          warnings={[selected.validation_note]}
+                          title={
+                            ["failed", "unvalidated"].includes(validationKind(selected.validation_status))
+                              ? "Validation warning"
+                              : "Validation note"
+                          }
+                          compact
+                          className="mt-4"
+                        />
+                      )}
+                    </>
                   )}
                 </Panel>
               </Reveal>

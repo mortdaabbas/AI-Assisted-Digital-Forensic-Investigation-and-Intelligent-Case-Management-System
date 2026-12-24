@@ -8,6 +8,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -430,6 +431,36 @@ class UtilityTests(unittest.TestCase):
             with self.assertRaises(ValueError) as context:
                 _run_volatility("vol.exe", [], Path("d"), "p")
             self.assertIn("did not emit JSON", str(context.exception))
+
+        with mock.patch.object(
+            machine_scan.subprocess,
+            "run",
+            side_effect=machine_scan.subprocess.TimeoutExpired(["vol.exe"], 12),
+        ):
+            with self.assertRaises(RuntimeError) as context:
+                _run_volatility("vol.exe", [], Path("d"), "windows.pslist", timeout=12)
+            self.assertIn("timed out after 12 seconds", str(context.exception))
+
+        beats: list[tuple[float, int]] = []
+
+        def slow_run(command, **kwargs):
+            time.sleep(0.16)
+            return completed(b'{"PID": 4}')
+
+        with mock.patch.object(machine_scan.subprocess, "run", side_effect=slow_run):
+            rows = _run_volatility(
+                "vol.exe",
+                [],
+                Path("d"),
+                "windows.pslist",
+                timeout=5,
+                heartbeat=lambda elapsed, limit: beats.append((elapsed, limit)),
+                heartbeat_interval=0.04,
+            )
+        self.assertEqual(rows, [{"PID": 4}])
+        self.assertGreaterEqual(len(beats), 1)
+        self.assertEqual(beats[0][1], 5)
+        self.assertGreater(beats[0][0], 0.0)
 
     def test_write_artifact_hashes_and_logs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1599,6 +1630,38 @@ class MemoryScanTests(MachineScanFixture):
                 self.assertEqual([item["name"] for item in result["artifacts"]], ["scan_report.json"])
                 self.assertIsNone(result["combined"]["verdict"])
                 self.assert_report_consistent(result)
+
+    def test_memory_python_script_error_and_configurable_timeout_are_reported(self):
+        dump = self.workspace / "dumps" / "timeout.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        with mock.patch.object(
+            machine_scan,
+            "_volatility_binary",
+            side_effect=RuntimeError("Volatility 3 script 'vol.py' requires a real Python interpreter"),
+        ):
+            result, _emitter, _ctx = self.run_scan({"memory_dump_path": str(dump)})
+        memory = result["memory"]
+        self.assertFalse(memory["available"])
+        self.assertIn("requires a real Python interpreter", memory["reason"])
+
+        calls: list[dict] = []
+
+        def timeout_run(command, **kwargs):
+            calls.append(dict(kwargs))
+            raise machine_scan.subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), mock.patch.object(machine_scan.subprocess, "run", side_effect=timeout_run):
+            result, _emitter, _ctx = self.run_scan(
+                {"memory_dump_path": str(dump), "memory_timeout_seconds": 900}
+            )
+        self.assertEqual(calls[0]["timeout"], 900)
+        memory = result["memory"]
+        self.assertFalse(memory["available"])
+        self.assertIn("timed out after 900 seconds", memory["reason"])
+        self.assertEqual(result["unavailable_sources"][0]["source"], "memory")
 
     def test_memory_without_matching_active_model_is_unscored_but_recorded(self):
         dump = self.workspace / "dumps" / "nomodel.raw"

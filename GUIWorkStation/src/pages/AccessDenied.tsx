@@ -63,7 +63,7 @@ export function AccessDenied({ statusError, checking = false, onRecheck }: Acces
             </div>
           </div>
         </div>
-        <span className="chip border-bronze-300/20 bg-bronze-400/[0.07] text-bronze-200">v1.0beta</span>
+        <span className="chip border-bronze-300/20 bg-bronze-400/[0.07] text-bronze-200">v1.1beta</span>
       </header>
 
       <main className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-10">
@@ -144,7 +144,7 @@ export function AccessDenied({ statusError, checking = false, onRecheck }: Acces
             Created by Abdullah Fadil Korjy (lllFreemanlll) &amp; Mortada Abbas Fadil (mortdaabbas)
           </span>
           <span className="font-mono text-[10px]">
-            AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · 1.0beta
+            AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · 1.1beta
           </span>
         </div>
       </footer>

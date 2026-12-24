@@ -30,10 +30,12 @@ import { useJobStore } from "@/store/jobs";
 import { JobConsole } from "@/components/jobs/JobConsole";
 import { SysmonPanel } from "@/components/SysmonPanel";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
-import { Pill, VerdictBadge } from "@/components/ui/Badge";
+import { Pill, ValidationBadge, VerdictBadge } from "@/components/ui/Badge";
 import { ScoreDial } from "@/components/ui/Meter";
 import { JsonViewer } from "@/components/ui/JsonViewer";
+import { PolicyNotice, ValidationScopeNotice, ValidationWarningsNotice } from "@/components/ui/Notices";
 import { buildReportHtml } from "@/lib/report";
+import { validationScopeNote } from "@/lib/modelVault";
 import { formatDateTime, formatNumber, humanize } from "@/lib/format";
 import {
   cmdlineProcessBreakdown,
@@ -80,6 +82,7 @@ export function MachineTest() {
   ]);
   const [scanCmdline, setScanCmdline] = useState(true);
   const [memoryDumpPath, setMemoryDumpPath] = useState("");
+  const [memoryTimeoutSeconds, setMemoryTimeoutSeconds] = useState(300);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
 
@@ -174,6 +177,7 @@ export function MachineTest() {
       channels: CHANNELS.filter((item) => channels.includes(item.id)),
       scan_cmdline: scanCmdline,
       memory_dump_path: memoryDumpPath.trim() || null,
+      memory_timeout_seconds: memoryTimeoutSeconds,
       volatility_path: volatilityPath.trim() || null,
     });
   };
@@ -458,6 +462,26 @@ export function MachineTest() {
                   ? `Volatility is available${caps.volatility_version ? ` (${caps.volatility_version})` : ""}. The existing image will be parsed without modifying it into an evidence subfolder.`
                   : "Volatility (vol) is not available yet. Locate vol.exe in the Volatility 3 field above (or add it to PATH), then refresh. A memory image can still be recorded as a path, but it will be reported as an unavailable source rather than silently skipped or fabricated."}
               </p>
+              <div className="mt-3">
+                <label className="label" htmlFor="memory-timeout">Volatility timeout per plugin</label>
+                <select
+                  id="memory-timeout"
+                  value={memoryTimeoutSeconds}
+                  onChange={(event) => setMemoryTimeoutSeconds(Number(event.target.value))}
+                  className="input"
+                >
+                  {[300, 600, 900, 1800].map((seconds) => (
+                    <option key={seconds} value={seconds}>
+                      {seconds / 60} minutes{seconds === 300 ? " (default)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
+                  <span className="font-mono">windows.pslist</span> and{" "}
+                  <span className="font-mono">windows.malfind</span> each run separately. Raise this for large
+                  images; elapsed heartbeats are logged to the engine console while Volatility runs.
+                </p>
+              </div>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
@@ -612,6 +636,19 @@ export function MachineTest() {
               const cmdline = name === "cmdline" ? cmdlineProcessBreakdown(data) : null;
               const unscoredReasons = cmdline ? cmdlineUnscoredReasons(data, cmdline) : [];
               const flaggedRows = name === "cmdline" ? flaggedProcessRows(data) : [];
+              const modelMeta = (data?.model && typeof data.model === "object" ? data.model : null) as {
+                id?: number | null;
+                version?: string | null;
+                validation_status?: string | null;
+                validation_note?: string | null;
+              } | null;
+              const scopeNote = validationScopeNote(
+                modelMeta?.validation_status,
+                modelMeta?.validation_note,
+              );
+              const engineWarnings = Array.isArray(data?.warnings)
+                ? (data.warnings as unknown[]).map((warning) => String(warning))
+                : [];
               return (
                 <Reveal key={name} delay={0.05 + index * 0.03}>
                   <Panel className="h-full p-4">
@@ -628,6 +665,16 @@ export function MachineTest() {
                       <p className="mt-3 text-xs leading-relaxed text-mist-400">{String(data.reason || "Source was not available for this scan.")}</p>
                     ) : (
                       <div className="mt-3 space-y-3">
+                        {modelMeta && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <ValidationBadge status={modelMeta.validation_status} />
+                            <span className="font-mono text-[10px] text-mist-500">
+                              {modelMeta.id !== null && modelMeta.id !== undefined ? `#${modelMeta.id} · ` : ""}
+                              {modelMeta.version || "active model"}
+                            </span>
+                          </div>
+                        )}
+                        {scopeNote && <ValidationScopeNotice note={scopeNote} compact />}
                         <div className="flex flex-wrap items-center gap-2">
                           {data.verdict ? (
                             <VerdictBadge verdict={String(data.verdict)} />
@@ -652,16 +699,10 @@ export function MachineTest() {
                           </ul>
                         )}
                         {Boolean(data.policy_adjustment) && (
-                          <div className="rounded-lg border border-amber-400/15 bg-amber-400/[0.05] px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-200">{String(data.policy_adjustment)}</div>
+                          <PolicyNotice adjustment={String(data.policy_adjustment)} compact />
                         )}
-                        {Array.isArray(data.warnings) && data.warnings.length > 0 && (
-                          <ul className="space-y-1 rounded-lg border border-amber-400/15 bg-amber-400/[0.035] px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-200">
-                            {(data.warnings as unknown[]).map((warning, i) => (
-                              <li key={i} className="flex items-start gap-1.5">
-                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {String(warning)}
-                              </li>
-                            ))}
-                          </ul>
+                        {engineWarnings.length > 0 && (
+                          <ValidationWarningsNotice warnings={engineWarnings} title="Warnings" compact />
                         )}
                         {cmdline && cmdline.scanned > 0 && (
                           <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
