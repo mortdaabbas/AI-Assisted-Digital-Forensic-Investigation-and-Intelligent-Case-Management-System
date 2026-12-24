@@ -8,6 +8,7 @@
 | AInception SL300 variant 10 | `E:\AI-dataset\SL300_variant_10.zip` | 15,149,275,063 B | Event Log only |
 | Windows-APT 2025 zip | `E:\AI-dataset\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip` | — | Event Log |
 | Atomic Red Team captures | `E:\AI-dataset\atomin red\Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean` | — | Event Log |
+| Atomic-EVTX main | `E:\AI-dataset\atomic-evtx-main.zip` | 258,658,351 B; 1,064 attack captures + 5 benign EVTX | Event Log |
 | Obfuscated-MalMem2022 | `archive/Obfuscated-MalMem2022.parquet` | — | Memory |
 | Memory dumps | `E:\AI-dataset\MemoryDump_Lab2.raw`, `MemoryDump_Lab3.raw` | — | Memory eval |
 
@@ -35,7 +36,7 @@ All five are one machine. The Atomic training trees are the same machine
 
 ## Event Log training CSV
 
-`backend/app/models/eventlog_training_data.csv` — 2,822 rows, 40 columns.
+`backend/app/models/eventlog_training_data.csv` — 3,950 rows, 40 columns.
 
 Key columns:
 
@@ -51,7 +52,16 @@ source
 ```
 
 Row counts by source: AInception v10 1,161 (57 malicious), v7 1,165 (54),
-Windows-APT 488 (340), Atomic 8 (6).
+Windows-APT 488 (340), Atomic-EVTX main 1,128 (1,064), Atomic 8 (6).
+
+Atomic-EVTX is streamed in place from
+`E:\AI-dataset\atomic-evtx-main.zip` by
+`scripts/build_atomic_evtx_main_dataset.py`; nothing is extracted. The 1,064
+malicious rows under `ttp_evtx/` use the parsed EVTX timestamp range as the
+window (pre-test snapshots, baseline unavailable). The 5 benign EVTX files are
+aggregated into 64 four-hour windows with a preceding-window baseline. All rows
+use host key `atomic-evtx-main/Server002` so grouped splits keep the whole VM
+in one fold.
 
 Training hosts:
 
@@ -59,6 +69,7 @@ Training hosts:
 - AInception: `ainception-sl300-v7/` and `v10/` + `hq01..hq20`, `dc`, `ca`,
   `mail`, `apps`
 - Atomic: `Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean`
+- Atomic-EVTX: `atomic-evtx-main/Server002` (one machine group for all 1,128 rows)
 
 MOMO is **not** an Event Log training host label, but the Atomic captures are
 physically MOMO (see the same-machine note).

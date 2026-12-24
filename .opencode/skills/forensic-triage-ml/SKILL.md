@@ -77,10 +77,15 @@ corroborate; an aggregate-only high score is capped at `SUSPICIOUS`.
 |---|---|---|
 | Windows-APT 2025 | 488 (340 malicious) | 4 h host windows, MITRE-tagged |
 | Atomic Red Team | 8 (6 malicious) | `Part1`–`Part6` + `Benign_1_Busy`/`Benign_2_Clean` |
+| Atomic-EVTX main | 1,128 (1,064 malicious) | `ttp_evtx` test snapshots + 64 benign 4 h windows; EVTX streamed from ZIP |
 | AInception SL300 v7 | 1,165 (54 malicious) | winlogbeat `.ecslogs` streamed from ZIP |
 | AInception SL300 v10 | 1,161 (57 malicious) | different benign profile + attack day |
 
-Total Event Log training: **2,822 rows** (457 malicious / 2,365 benign).
+Total Event Log training: **3,950 rows** (1,521 malicious / 2,429 benign).
+Atomic-EVTX comes from `E:\AI-dataset\atomic-evtx-main.zip`; all its rows use
+the single host group `atomic-evtx-main/Server002` so grouped CV keeps the whole
+VM together. Malicious capture windows are the parsed EVTX timestamp range and
+have no pre-window baseline (the test logs start at the attack).
 
 AInception archives live outside the repo:
 `E:\AI-dataset\SL300_variant_7.zip` (9.7 GB) and
@@ -123,6 +128,8 @@ Never fabricate Volatility-2-only features; they are excluded by design.
 ### Rebuild + train Event Log
 
 ```powershell
+python scripts\build_atomic_evtx_main_dataset.py `
+  --zip "E:\AI-dataset\atomic-evtx-main.zip"
 python scripts\build_ainception_eventlog_data.py `
   --zip "E:\AI-dataset\SL300_variant_7.zip" `
   --zip "E:\AI-dataset\SL300_variant_10.zip"
@@ -184,21 +191,25 @@ pre-existing failures are blank Memory columns and untracked
 
 ## Current results (see `references/results.md` for full tables)
 
-Event Log (2,822 rows): grouped CV ROC AUC 0.9386, PR AUC 0.7897, benign p99
-0.8494, FPR@80 1.40%, recall@80 43.3%. LOSO is weak (v10 0.607, v7 0.635,
-Windows-APT 0.761) — the model learns source-specific benign behaviour. Treat
-AInception as diversity, not proof of transfer.
+Event Log (3,950 rows after Atomic-EVTX addition): grouped CV ROC AUC 0.9746,
+PR AUC 0.9544, benign p99 0.9139, FPR@80 1.93%, recall@80 79.68% (the Atomic-EVTX
+rows are one held-out host group; see references/results.md). LOSO remains weak
+(v10 0.620, v7 0.591, Windows-APT 0.743, Atomic-EVTX 0.649, Atomic Red Team
+0.333 on 8 rows) — the model learns source-specific benign behaviour. Treat
+Atomic-EVTX and AInception as diversity, not proof of transfer.
 
-Five captures: Test1 99.24, Test2 98.66, Test3 87.51, Test4 99.00 →
-MALICIOUS/CRITICAL; TestBenign 92.40 SUSPICIOUS/HIGH (an FP).
+Five captures: Test1 98.66, Test2 98.55, Test3 86.55, Test4 99.20 →
+MALICIOUS/CRITICAL; TestBenign 70.87 SUSPICIOUS/HIGH (still an engine-level FP,
+improved from 92.40; case remains BENIGN under the corroboration policy).
 
 ## The TestBenign false positive
 
 Root cause is a **data/coverage problem**, not literal same-window leakage:
-there is no benign MOMO reference in training. TestBenign has high aggregate
-shape but `flag_analysis` finds no strong artefact (one routine service
-install). A 1%-FPR threshold sits at 84.94 and would sacrifice recall, so the
-gate is unchanged and the policy downgrades uncorroborated scores.
+there is no benign MOMO reference in training. TestBenign still has high
+aggregate shape but `flag_analysis` finds no strong artefact (one routine
+service install). The Atomic-EVTX benign windows reduced its score but did not
+eliminate the FP. The gate stays 80/65/55 and the policy downgrades
+uncorroborated scores.
 
 **Important discovered fact:** the Atomic training captures (`Part1`–`Part6`,
 `Benign_1_Busy`, `Benign_2_Clean`) and all five evaluation captures are from the
@@ -216,9 +227,10 @@ estimate. Do not train on TestBenign itself.
 `scripts/smote_utils.py` is a dependency-free SMOTE (standardise minority,
 k-nearest-neighbour interpolation). It is opt-in:
 
-- `scripts/experiment_eventlog_smote.py` (Event Log minority is malicious:
-  recall@80 43.3% → 46.6%, FPR@80 1.40% → 1.56%, APT LOSO 0.761 → 0.695;
-  TestBenign 0.9240 → 0.9203; not deployed)
+- `scripts/experiment_eventlog_smote.py` (historical run on the 2,822-row table
+  before Atomic-EVTX: recall@80 43.3% → 46.6%, FPR@80 1.40% → 1.56%, APT LOSO
+  0.761 → 0.695; TestBenign 0.9240 → 0.9203; not deployed and not re-run on
+  the 3,950-row table)
 
 Never report synthetic-row gains as new evidence.
 

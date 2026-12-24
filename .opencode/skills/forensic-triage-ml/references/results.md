@@ -5,43 +5,52 @@ scripts to reproduce; do not copy numbers into a new claim without re-running.
 
 ## Event Log
 
-Dataset: 2,822 rows, 457 malicious / 2,365 benign.
+Dataset: 3,950 rows, 1,521 malicious / 2,429 benign (after adding 1,128
+Atomic-EVTX rows).
 Model: `xgboost_eventlog_model.json`, `derived-v2`, 26 features.
 
 | Estimate | ROC AUC | PR AUC | Benign p95 | Benign p99 | FPR@80 | Recall@80 |
 |---|---|---|---|---|---|---|
-| Grouped 5-fold CV by host | 0.9386 | 0.7897 | 0.4410 | 0.8494 | 1.40% | 43.3% |
+| Grouped 5-fold CV by host | 0.9746 | 0.9544 | 0.4403 | 0.9139 | 1.93% | 79.68% |
 
 Leave-one-source-out (LOSO):
 
 | Held-out source | ROC AUC | Benign p95 | Malicious median | FPR@80 |
 |---|---|---|---|---|
-| ainception-sl300-v10 | 0.6072 | 0.8280 | 0.1159 | 6.3% |
-| ainception-sl300-v7 | 0.6347 | 0.1405 | 0.0313 | 0.4% |
-| atomic-red-team | 0.5000 | 0.8969 | 0.8760 | 50.0% |
-| windows-apt-2025 | 0.7611 | 0.0004 | 0.0008 | 0.0% |
+| ainception-sl300-v10 | 0.6196 | 0.7939 | 0.1086 | 5.0% |
+| ainception-sl300-v7 | 0.5905 | 0.1439 | 0.0283 | 0.3% |
+| atomic-evtx-main | 0.6489 | 0.9555 | 0.9109 | 59.4% |
+| atomic-red-team | 0.3333 | 0.9755 | 0.9560 | 100.0% |
+| windows-apt-2025 | 0.7426 | 0.0015 | 0.0020 | 0.0% |
 
 Interpretation: grouped CV is not a cross-dataset estimate. The model learns
-source-specific benign behaviour. AInception adds diversity, not proof of
-transfer.
+source-specific benign behaviour. Atomic-EVTX and AInception add diversity, not
+proof of transfer. Atomic-EVTX is one host group, so its OOF fold is also a
+held-out-machine check; LOSO on that source is weak.
+
+Historical metrics before adding Atomic-EVTX (2,822 rows): grouped CV ROC 0.9386,
+PR 0.7897, benign p95 0.4410, p99 0.8494, FPR@80 1.40%, recall@80 43.3%; LOSO
+v10 0.607, v7 0.635, Atomic Red 0.500, Windows-APT 0.761.
 
 ### Five external captures (Event Log)
 
 | Capture | Label | Probability | Risk | Verdict | Strong artefact |
 |---|---|---|---|---|---|
-| Test1 | malicious | 0.9924 | 99.24 | MALICIOUS | Sysmon injection, dense script blocks |
-| Test2 | malicious | 0.9866 | 98.66 | MALICIOUS | Sysmon injection, dense script blocks |
-| Test3 | malicious | 0.8751 | 87.51 | MALICIOUS | (corroborated) |
-| Test4 | malicious | 0.9900 | 99.00 | MALICIOUS | Sysmon injection, dense script blocks |
-| TestBenign | benign | 0.9240 | 92.40 | SUSPICIOUS | none — one routine service install |
+| Test1 | malicious | 0.9866 | 98.66 | MALICIOUS | Sysmon injection, dense script blocks |
+| Test2 | malicious | 0.9855 | 98.55 | MALICIOUS | Sysmon injection, dense script blocks |
+| Test3 | malicious | 0.8655 | 86.55 | MALICIOUS | (corroborated) |
+| Test4 | malicious | 0.9920 | 99.20 | MALICIOUS | Sysmon injection, dense script blocks |
+| TestBenign | benign | 0.7087 | 70.87 | SUSPICIOUS | none — one routine service install |
 
-TestBenign is a false positive at the engine level. The case verdict is BENIGN
-under the corroboration policy because no concrete artefact was found, not
-because the Event Log model was changed.
+TestBenign remains a false positive at the engine level (down from 0.9240 after
+Atomic-EVTX training, still SUSPICIOUS). The case verdict is BENIGN under the
+corroboration policy because no concrete artefact was found, not because the
+gate was changed.
 
 ## Event Log feature-set experiment (`v3`)
 
-`experiment_eventlog_v3.py`, same protocol:
+`experiment_eventlog_v3.py`, historical run on the 2,822-row table before
+Atomic-EVTX (not re-run after the retrain):
 
 | Feature set | Grouped CV ROC | Benign p99 | FPR@80 | TestBenign | v10 LOSO | v7 LOSO | APT LOSO |
 |---|---|---|---|---|---|---|---|

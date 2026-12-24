@@ -17,10 +17,18 @@ stored except small JSON documents).
 | `test_samples_results.json` | — | Event Log / Memory scores for an external capture folder |
 
 The Event Log table stores raw family counts, high-signal event counts and an
-equal-length pre-window baseline. It is built from three sources:
+equal-length pre-window baseline. It is built from four sources:
 
 - Windows-APT 2025 (4-hour host windows, MITRE-tagged labels);
 - the 8 Atomic Red Team captures;
+- **Atomic-EVTX archive** (`atomic-evtx-main.zip`): 1,064 attack test captures
+  under `ttp_evtx` (one row per capture, window from the parsed EVTX timestamps;
+  the capture logs are pre-test snapshots, so baseline is unavailable) and 64
+  benign 4-hour windows from the five `benign_activity_logs` EVTX files;
+  members are streamed from the ZIP in place by
+  `scripts/build_atomic_evtx_main_dataset.py` and counted with the same
+  family/signal mapping as inference. Host key is `atomic-evtx-main/Server002`
+  for the whole archive so grouped splits never mix this VM with train/test;
 - **AInception SL300 variants 7 and 10** (2,326 additional 4-hour windows from
   27 Windows hosts each, 5 benign days plus 1 attack day per variant). The
   SL300 archives ship winlogbeat ECS JSON (`.ecslogs`), not raw `.evtx`, so
@@ -53,11 +61,13 @@ the corroboration policy in `backend/app/engines/policy.py`, which downgrades an
 uncorroborated aggregate score from MALICIOUS/CRITICAL to SUSPICIOUS/HIGH.
 
 Grouped CV mixes sources across folds, so it is not a cross-dataset estimate.
-A leave-one-source-out check is much weaker (ROC AUC about 0.61 for SL300 v10,
-0.63 for v7 and 0.76 for Windows-APT 2025): the model still learns
-source-specific benign behaviour. Treat the AInception rows as additional
+A leave-one-source-out check is much weaker (ROC AUC about 0.62 for SL300 v10,
+0.59 for v7, 0.74 for Windows-APT 2025, 0.65 for Atomic-EVTX and 0.33 for the
+8-row Atomic Red Team set): the model still learns source-specific benign
+behaviour. Treat the Atomic-EVTX and AInception rows as additional
 benign/malicious diversity, not as proof that the model transfers to a new
-environment.
+environment. The 1,128 Atomic-EVTX rows form one host group, so the grouped CV
+fold for that VM is a held-out-machine estimate as well.
 
 `atomic_red_audit.json` records, per capture, the planned technique/tactic set,
 whether each technique exists in the reference, techniques present in the
@@ -82,12 +92,22 @@ block — the event-log counterpart of the memory engine's
 - per-indicator counts/rates and the host's preceding-window values,
 - `family_shifts`: family-composition changes against the host's own baseline.
 
-This is why TestBenign reads SUSPICIOUS/HIGH but is still an FP: its
+TestBenign still reads SUSPICIOUS/HIGH (Event Log risk 70.87 after the
+Atomic-EVTX retrain, down from 92.40) and is still an engine-level FP: its
 `flag_analysis` contains only one routine service install and no strong flag, so
 an analyst can see the model was fooled by aggregate shape rather than evidence.
 The DB importer tags these captures as
 `holdout_same_machine_suspected`: they are external to the repository, but they
 are not an independent benchmark.
+
+## Atomic-EVTX ingestion
+
+`scripts/build_atomic_evtx_main_dataset.py` reads
+`E:\AI-dataset\atomic-evtx-main.zip` directly (nothing is extracted) and writes
+`backend/app/models/eventlog_atomic_evtx_main_data.csv`: 1,064 malicious attack
+captures and 64 benign 4-hour windows (1,128 rows). Suspect/corrupt chunks in
+the long benign EVTX logs are skipped by `PyEvtxParser(skip_errors=True)` rather
+than dropping the whole file. Run it before `process_eventlog_dataset.py`.
 
 ## AInception ingestion
 
@@ -96,6 +116,7 @@ Suricata NetFlow. Only the winlogbeat `.ecslogs` members are read, and they are
 streamed from the ZIP, so no raw dataset copy enters the repo:
 
 ```
+python scripts\build_atomic_evtx_main_dataset.py
 python scripts\build_ainception_eventlog_data.py ^
   --zip "E:\AI-dataset\SL300_variant_7.zip" ^
   --zip "E:\AI-dataset\SL300_variant_10.zip"
@@ -138,7 +159,8 @@ the host's own preceding window removes the volume shortcut in derived-v2. The
 v3 vector drops absolute rates and adds per-family/per-signal share deltas,
 baseline log-ratios, "new signal" flags, entropy and L1 composition distance.
 
-Result (2,822 rows, same protocol):
+Result before the Atomic-EVTX addition (2,822 rows, same protocol; historical
+comparison, not the current deployed model):
 
 | Feature set | Grouped CV ROC | Benign p99 | FPR@80 | TestBenign | v10 LOSO | v7 LOSO | APT LOSO |
 |---|---|---|---|---|---|---|---|
@@ -158,8 +180,10 @@ supported. Raw images and archives are not imported.
 ## Event Log SMOTE experiment
 
 `scripts/experiment_eventlog_smote.py` applies the same helper to the Event Log
-table, where the minority is **malicious** (457 of 2,822), with SMOTE confined
-to the training side of each grouped-CV / leave-one-source-out split:
+table. Result before the Atomic-EVTX addition (the minority was **malicious**:
+457 of 2,822), with SMOTE confined to the training side of each
+grouped-CV / leave-one-source-out split; these numbers are historical and were
+not re-run on the 3,950-row table:
 
 | | Grouped CV ROC | PR AUC | Recall@80 | FPR@80 | TestBenign | v10 LOSO | APT LOSO |
 |---|---|---|---|---|---|---|---|
@@ -212,8 +236,9 @@ Unchanged files are skipped using `sync_state`; use `--force` to re-import.
 PowerShell-Operational, Defender-Operational, Bits-Client, WinRM, WMI-Activity),
 43.5 MB. It is a valid Event Log benign test.
 
-Run with the current eventlog model (2026-12-05 artifact, trained on 2,822 rows
-including the AInception benign data):
+Run with the eventlog model artifact (the original 2026-12-05 measurement used
+2,822 rows including AInception benign data; the 2026-12-24 retrain adds the
+Atomic-EVTX rows):
 
 ```
 python scripts\run_engine_tests.py -e --case LaptopTest ^

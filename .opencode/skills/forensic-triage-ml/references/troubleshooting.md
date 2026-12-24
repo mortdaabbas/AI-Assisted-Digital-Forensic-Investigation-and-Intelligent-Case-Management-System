@@ -9,9 +9,10 @@ python -X utf8 -c "import json; d=json.load(open('data/results/test_samples_resu
 ```
 
 Under the corroboration policy the case should be BENIGN (only Event Log
-SUSPICIOUS, no concrete artefact). The Event Log engine itself still scores
-0.9240 and shows SUSPICIOUS/HIGH; that is a separate data-coverage issue. Fix
-only with benign same-host Event Log windows; do not move the gate.
+SUSPICIOUS, no concrete artefact). After the Atomic-EVTX retrain the Event Log
+engine scores 0.7087 (was 0.9240) and still shows SUSPICIOUS/HIGH; that is a
+separate data-coverage issue. Fix only with benign same-host Event Log windows;
+do not move the gate.
 
 ## "MOMO is not in the Event Log training hosts, so why call it same-machine?"
 

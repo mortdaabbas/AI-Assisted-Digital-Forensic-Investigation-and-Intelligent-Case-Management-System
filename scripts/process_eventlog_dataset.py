@@ -9,7 +9,10 @@ inference pipeline uses (``backend/app/parsers/eventlog_parser.py``):
    dataset's MITRE technique/tactic tags.
 2. Atomic Red Team captures - one row per capture (``eventlog_atomic_data.csv``
    produced by ``build_atomic_red_dataset.py``).
-3. AInception SL300 rows - pre-built by ``build_ainception_eventlog_data.py``
+3. Atomic-EVTX archive rows - pre-built by
+   ``build_atomic_evtx_main_dataset.py`` from the ZIP read in place
+   (``eventlog_atomic_evtx_main_data.csv``).
+4. AInception SL300 rows - pre-built by ``build_ainception_eventlog_data.py``
    from variant 7 and variant 10 ``.ecslogs`` (``eventlog_ainception_data.csv``).
 
 The rows store raw family counts plus ``total_events``; ``train_eventlog_xgb.py``
@@ -42,6 +45,9 @@ from app.parsers.eventlog_parser import (  # noqa: E402
 
 OUTPUT_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_training_data.csv"
 ATOMIC_CSV = PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_atomic_data.csv"
+ATOMIC_EVTX_CSV = (
+    PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_atomic_evtx_main_data.csv"
+)
 AINCEPTION_CSV = (
     PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_ainception_data.csv"
 )
@@ -235,7 +241,7 @@ def _float(row: dict, key: str, default: float = 0.0) -> float:
         return default
 
 
-def load_atomic_rows(path: Path) -> list[dict]:
+def load_atomic_rows(path: Path, source: str = "atomic-red-team") -> list[dict]:
     if not path.exists():
         return []
     rows = []
@@ -263,7 +269,7 @@ def load_atomic_rows(path: Path) -> list[dict]:
                     f"baseline_{signal}": _int(row, f"baseline_{signal}")
                     for signal in SIGNALS
                 },
-                "source": "atomic-red-team",
+                "source": source,
             })
     return rows
 
@@ -312,13 +318,19 @@ def process(
     hours: int,
     atomic_csv: Path,
     ainception_csv: Path | None = None,
+    atomic_evtx_csv: Path | None = None,
 ) -> None:
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     apt_rows, stats = build_apt_rows(input_path, kind, hours)
     atomic_rows = load_atomic_rows(atomic_csv)
+    atomic_evtx_rows = (
+        load_atomic_rows(atomic_evtx_csv, source="atomic-evtx-main")
+        if atomic_evtx_csv
+        else []
+    )
     ainception_rows = load_ainception_rows(ainception_csv) if ainception_csv else []
 
-    all_rows = apt_rows + atomic_rows + ainception_rows
+    all_rows = apt_rows + atomic_rows + atomic_evtx_rows + ainception_rows
     with open(output_csv, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=OUTPUT_FIELDS)
         writer.writeheader()
@@ -333,6 +345,7 @@ def process(
     print(f"Window size        : {hours} h")
     print(f"APT windows        : {len(apt_rows):,}")
     print(f"Atomic captures    : {len(atomic_rows):,}")
+    print(f"Atomic-EVTX rows   : {len(atomic_evtx_rows):,}")
     print(f"AInception rows    : {len(ainception_rows):,}")
     print(f"Total rows         : {len(all_rows):,} (label=1: {malicious:,}, label=0: {benign:,})")
     print(f"Output             : {output_csv}")
@@ -343,6 +356,7 @@ def main() -> None:
     parser.add_argument("--input", help="combined.csv or the dataset ZIP")
     parser.add_argument("--output", default=str(OUTPUT_CSV))
     parser.add_argument("--atomic-csv", default=str(ATOMIC_CSV))
+    parser.add_argument("--atomic-evtx-csv", default=str(ATOMIC_EVTX_CSV))
     parser.add_argument("--ainception-csv", default=str(AINCEPTION_CSV))
     parser.add_argument("--hours", type=int, default=WINDOW_HOURS)
     args = parser.parse_args()
@@ -355,6 +369,7 @@ def main() -> None:
         args.hours,
         Path(args.atomic_csv),
         Path(args.ainception_csv),
+        Path(args.atomic_evtx_csv),
     )
 
 
