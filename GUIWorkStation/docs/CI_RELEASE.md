@@ -12,7 +12,10 @@ from `main`; only pushed version tags `v*` trigger a release.
 > Both workflows are checked by YAML parsing locally. CI runs on GitHub; the
 > `rust` and `release` jobs set `CARGO_TARGET_DIR=D:/forensic-target` so Cargo and
 > `link.exe` paths stay below the Windows 260-character `MAX_PATH` limit
-> (GitHub's nested workspace path otherwise overflows it).
+> (GitHub's nested workspace path otherwise overflows it). The release job also
+> stages a short `D:/fwbuild/GUIWorkStation` copy before NSIS bundling because
+> `makensis` cannot open the frozen sidecar's deeper resource files from the
+> nested workspace path.
 
 ---
 
@@ -106,9 +109,14 @@ Rust build steps to `--locked` is a reasonable hardening follow-up.
 8. `cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib`
    (compiles the patched config so `include_str!("../tauri.conf.json")` in
    `data_pack.rs` embeds the real public key).
-9. `npx tauri build --bundles nsis --ci` (working dir `GUIWorkStation`) with
-   `TAURI_SIGNING_PRIVATE_KEY*` in the environment. Produces the NSIS
-   installer and `.exe.sig` updater artifact.
+9. **Stage short build path for NSIS**: copies the patched `src-tauri/`
+   tree (including frozen sidecar resources), frontend sources/config and
+   `dist/` to `D:/fwbuild/GUIWorkStation`, links `node_modules`, and runs
+   `npx tauri build --bundles nsis --ci` from that short directory with
+   `TAURI_SIGNING_PRIVATE_KEY*` in the environment. This keeps the `makensis`
+   resource file paths below Windows `MAX_PATH` (the nested workspace path
+   otherwise fails while opening `_internal/api-ms-win-core-*.dll`). Produces
+   the NSIS installer and `.exe.sig` updater artifact.
 10. **Collect installer, signature and release notes**: requires exactly one
     `*-setup.exe` in `${CARGO_TARGET_DIR}/release/bundle/nsis/` (for example
     `D:/forensic-target/release/bundle/nsis/`) and a non-empty `.sig`; copies both

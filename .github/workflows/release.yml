@@ -139,8 +139,45 @@ jobs:
       - name: Rust unit tests
         run: cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib
 
+      - name: Stage short build path for NSIS
+        run: |
+          python - <<'PY'
+          import shutil
+          import subprocess
+          from pathlib import Path
+
+          source = Path("GUIWorkStation")
+          dest_root = Path("D:/fwbuild/GUIWorkStation")
+          if dest_root.exists():
+              shutil.rmtree(dest_root)
+          dest_root.mkdir(parents=True)
+          # makensis cannot open the frozen sidecar files under the nested
+          # GitHub workspace path (>260 characters), so bundle from a short path.
+          shutil.copytree(
+              source / "src-tauri",
+              dest_root / "src-tauri",
+              ignore=shutil.ignore_patterns("target"),
+          )
+          for directory in ("src", "public", "dist"):
+              shutil.copytree(source / directory, dest_root / directory)
+          for name in (
+              "index.html",
+              "package.json",
+              "package-lock.json",
+              "tsconfig.json",
+              "tsconfig.node.json",
+              "vite.config.ts",
+          ):
+              shutil.copy2(source / name, dest_root / name)
+          subprocess.run(
+              ["cmd", "/c", "mklink", "/J", str(dest_root / "node_modules"), str(source.resolve() / "node_modules")],
+              check=True,
+          )
+          print(f"Staged short build tree at {dest_root}")
+          PY
+
       - name: Build signed NSIS installer and updater artifact
-        working-directory: GUIWorkStation
+        working-directory: D:/fwbuild/GUIWorkStation
         run: npx tauri build --bundles nsis --ci
 
       - name: Collect installer, signature and release notes
