@@ -65,10 +65,13 @@ Rust build steps to `--locked` is a reasonable hardening follow-up.
 - The workflow derives `RELEASE_CHANNEL` from the version: a semver prerelease
   (`-beta.N`, `-rc.N`, …) maps to `beta`; a plain `x.y.z` version maps to
   `stable`. The same rule is enforced again by `build_latest_json.py`.
-- The repository must be public (or release assets publicly reachable) for
-  unauthenticated Tauri updater clients to fetch either channel's
-  `latest.json`; a private repository makes the documented endpoints return
-  404.
+- Updater clients fetch either channel's `latest.json` without
+  authentication, so the repository/release assets must be publicly reachable.
+  This repository is public. The legacy `1.0beta` release and rolling `beta`
+  prerelease currently publish a signed `latest.json` for `1.0.0-beta.1`
+  pointing at the replaced legacy installer; future versioned releases
+  published through this workflow will publish their own manifests pointing at
+  their immutable versioned tag.
 - Required repository secrets (fail fast if missing/empty/placeholder):
 
 | Secret | Purpose |
@@ -94,10 +97,12 @@ Rust build steps to `--locked` is a reasonable hardening follow-up.
 6. `npm run build`.
 7. `python .github/scripts/patch_tauri_config.py --config
    GUIWorkStation/src-tauri/tauri.conf.json --pubkey "$TAURI_UPDATER_PUBKEY"
-   --engine-resource resources/engine --require-engine-file`
-   — replaces the placeholder pubkey, adds the sidecar folder to
-   `bundle.resources`, fails if the engine executable or `_internal/` is
-   missing or the pubkey is a placeholder. Idempotent helper.
+   --engine-resource resources/engine --require-engine-file
+   --models-resource resources/models --require-models-files`
+   — replaces the placeholder pubkey, adds the sidecar and bundled model
+   folders to `bundle.resources`, fails if the engine executable or `_internal/`
+   is missing, the models folder has no JSON files, or the pubkey is a
+   placeholder. Idempotent helper.
 8. `cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib`
    (compiles the patched config so `include_str!("../tauri.conf.json")` in
    `data_pack.rs` embeds the real public key).

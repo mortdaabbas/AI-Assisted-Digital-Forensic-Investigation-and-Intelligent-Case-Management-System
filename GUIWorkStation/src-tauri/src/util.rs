@@ -110,6 +110,72 @@ pub fn canonical_or_self(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
+/// Directories that may contain the model artifacts bundled with the app.
+/// Tauri's resource directory can be the executable directory or its
+/// `resources/` subdirectory depending on platform and install mode, so both
+/// layouts are probed alongside the development resource tree.
+pub fn model_resource_dirs(resource_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(resource) = resource_dir {
+        candidates.push(resource.join("models"));
+        candidates.push(resource.join("resources").join("models"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("models"));
+            candidates.push(parent.join("resources").join("models"));
+        }
+    }
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    candidates.push(manifest.join("resources").join("models"));
+    let mut directories: Vec<PathBuf> = Vec::new();
+    for candidate in candidates {
+        if !candidate.is_dir() {
+            continue;
+        }
+        let key = candidate.to_string_lossy().to_ascii_lowercase();
+        if directories
+            .iter()
+            .any(|existing| existing.to_string_lossy().to_ascii_lowercase() == key)
+        {
+            continue;
+        }
+        directories.push(candidate);
+    }
+    directories
+}
+
+/// Resolve a model artifact or manifest path against the workspace roots
+/// first, then against the flat bundled model resource directory by relative
+/// path or file name. Mirrors `JobContext.resolve_path` in the engine.
+pub fn resolve_model_file(root: &Path, resource_dirs: &[PathBuf], raw: &str) -> PathBuf {
+    let candidate = Path::new(raw);
+    if candidate.is_absolute() {
+        return candidate.to_path_buf();
+    }
+    let direct = root.join(candidate);
+    if direct.is_file() {
+        return direct;
+    }
+    if let Some(name) = candidate.file_name() {
+        let synced = root.join("models").join(name);
+        if synced.is_file() {
+            return synced;
+        }
+        for directory in resource_dirs {
+            let by_relative = directory.join(candidate);
+            if by_relative.is_file() {
+                return by_relative;
+            }
+            let by_name = directory.join(name);
+            if by_name.is_file() {
+                return by_name;
+            }
+        }
+    }
+    direct
+}
+
 /// Resolve a dataset or result path the same way the sidecar context does.
 pub fn resolve_existing(
     workspace: &Path,
@@ -224,6 +290,70 @@ pub fn git_commit(root: &Path) -> Option<String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    fn temp_root(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "forensic-workstation-util-{label}-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    #[test]
+    fn model_resource_dirs_finds_installed_resources_layout() {
+        let root = temp_root("resource-dirs");
+        let models = root.join("resources").join("models");
+        fs::create_dir_all(&models).expect("create models dir");
+        fs::write(models.join("xgboost_eventlog_model.json"), b"{}").expect("write model");
+        let dirs = model_resource_dirs(Some(&root));
+        assert!(dirs.contains(&root.join("resources").join("models")));
+        let nested = model_resource_dirs(Some(&root.join("resources")));
+        assert!(nested.contains(&models));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn resolve_model_file_prefers_workspace_then_bundled_models() {
+        let root = temp_root("resolve-model");
+        let workspace = root.join("appdata-workspace");
+        let bundled = root.join("resources").join("models");
+        fs::create_dir_all(&workspace).expect("create workspace");
+        fs::create_dir_all(&bundled).expect("create bundled models");
+        let bundled_model = bundled.join("xgboost_eventlog_model.json");
+        fs::write(&bundled_model, b"{}").expect("write bundled model");
+        let dirs = vec![bundled.clone()];
+        assert_eq!(
+            resolve_model_file(
+                &workspace,
+                &dirs,
+                "backend/app/models/xgboost_eventlog_model.json"
+            ),
+            bundled_model
+        );
+        assert_eq!(
+            resolve_model_file(&workspace, &dirs, "xgboost_eventlog_model.json"),
+            bundled_model
+        );
+        let synced_root = root.join("synced-workspace");
+        let synced = synced_root.join("backend").join("app").join("models");
+        fs::create_dir_all(&synced).expect("create synced models");
+        let synced_model = synced.join("xgboost_eventlog_model.json");
+        fs::write(&synced_model, b"{}").expect("write synced model");
+        assert_eq!(
+            resolve_model_file(
+                &synced_root,
+                &dirs,
+                "backend/app/models/xgboost_eventlog_model.json"
+            ),
+            synced_model
+        );
+        assert_eq!(
+            resolve_model_file(&workspace, &dirs, "backend/app/models/missing.json"),
+            workspace.join("backend").join("app").join("models").join("missing.json")
+        );
+        let _ = fs::remove_dir_all(root);
+    }
 
     #[test]
     fn sha256_reader_works_on_a_small_thread_stack() {

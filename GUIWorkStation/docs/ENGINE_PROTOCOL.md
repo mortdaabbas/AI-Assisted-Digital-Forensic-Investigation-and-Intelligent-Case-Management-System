@@ -34,6 +34,7 @@ job state/results, appends audit entries and re-emits events to the UI.
   "workspace": "<workspace project root>",
   "project_root": "<workspace project root>",
   "db_path": "<app_data>/workstation.db",
+  "model_roots": ["<installed app resources>/models"],
   "code_commit": "<git sha or null>"
 }
 ```
@@ -41,6 +42,15 @@ job state/results, appends audit entries and re-emits events to the UI.
 The host allow-lists `kind` (`jobs.rs::ALLOWED_KINDS`); `payload` must be a
 JSON object. The engine also accepts `"action": "capabilities"` or
 `kind == "capabilities"` as a probe, and `--capabilities` as a CLI flag.
+
+`model_roots` lists read-only bundled model directories resolved by the host
+from the Tauri resource directory (`resources/models`, committed flat JSON
+artifacts copied from `backend/app/models/`). `JobContext.resolve_path` and
+`memory_stats_path` check the workspace/project roots first and then these
+bundled roots, so an installed app running against an empty AppData workspace
+still finds the active registry artifacts. When a model row carries a
+`sha256`, `JobContext.load_model` verifies the resolved file's SHA-256 before
+scoring and fails closed with an explicit integrity error on mismatch.
 
 ### Event objects
 
@@ -226,7 +236,12 @@ they are never counted as benign evidence. The result includes the scan
 summary, per-engine blocks, combined verdict/score, report payload, evidence
 directory and artifact list. The scan is stored **unlabelled** (`save_scan`).
 
-Nothing is remediated, deleted, stopped, disabled, quarantined or uploaded.
+Nothing is remediated, deleted, stopped, disabled, quarantined or uploaded by
+Machine Test. Optional Microsoft Sysmon installation is outside this engine
+protocol: only the Rust `install_sysmon` command can install it, and only after
+the analyst accepts the EULA and confirms in the Machine Test UI. The engine
+never invokes that command, and a missing Sysmon channel stays in
+`unavailable_sources` when Sysmon is declined or absent.
 
 ---
 

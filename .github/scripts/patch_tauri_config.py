@@ -3,7 +3,8 @@
 
 - Replaces the placeholder updater public key with the real Tauri updater
   public key (also used to verify Sync Data Pack manifests).
-- Optionally adds the frozen Python engine sidecar folder to the bundled resources.
+- Optionally adds the frozen Python engine sidecar folder and the bundled
+  model artifact folder to the bundled resources.
 """
 from __future__ import annotations
 
@@ -33,11 +34,26 @@ def validate_updater_pubkey(value: str) -> str:
     return text
 
 
+def _append_resource(config: dict, relative: str) -> None:
+    bundle = config.setdefault("bundle", {})
+    resources = bundle.get("resources")
+    if resources is None:
+        resources = []
+        bundle["resources"] = resources
+    if not isinstance(resources, list):
+        raise ConfigPatchError("bundle.resources must be a list in tauri.conf.json")
+    normalized = relative.replace("\\", "/")
+    if normalized not in resources:
+        resources.append(normalized)
+
+
 def patch_config(
     config_path: Path,
     pubkey: str,
     engine_resource: str | None = None,
     require_engine_file: bool = False,
+    models_resource: str | None = None,
+    require_models_files: bool = False,
 ) -> dict:
     if not config_path.is_file():
         raise ConfigPatchError(f"Tauri config not found: {config_path}")
@@ -46,9 +62,9 @@ def patch_config(
     plugins = config.setdefault("plugins", {})
     updater = plugins.setdefault("updater", {})
     updater["pubkey"] = key
+    config_dir = config_path.parent
 
     if engine_resource:
-        config_dir = config_path.parent
         engine_path = (config_dir / engine_resource).resolve()
         if require_engine_file:
             if not engine_path.exists():
@@ -65,16 +81,20 @@ def patch_config(
                     raise ConfigPatchError(
                         f"Frozen one-folder sidecar is missing _internal/ under {engine_path}"
                     )
-        bundle = config.setdefault("bundle", {})
-        resources = bundle.get("resources")
-        if resources is None:
-            resources = []
-            bundle["resources"] = resources
-        if not isinstance(resources, list):
-            raise ConfigPatchError("bundle.resources must be a list in tauri.conf.json")
-        normalized = engine_resource.replace("\\", "/")
-        if normalized not in resources:
-            resources.append(normalized)
+        _append_resource(config, engine_resource)
+
+    if models_resource:
+        models_path = (config_dir / models_resource).resolve()
+        if require_models_files:
+            if not models_path.is_dir():
+                raise ConfigPatchError(f"Bundled model resource directory not found: {models_path}")
+            model_files = sorted(
+                child for child in models_path.iterdir()
+                if child.is_file() and child.suffix.lower() == ".json"
+            )
+            if not model_files:
+                raise ConfigPatchError(f"No bundled model JSON files found inside {models_path}")
+        _append_resource(config, models_resource)
 
     config_path.write_text(
         json.dumps(config, indent=2, ensure_ascii=False) + "\n",
@@ -91,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pubkey-file", type=Path)
     parser.add_argument("--engine-resource")
     parser.add_argument("--require-engine-file", action="store_true")
+    parser.add_argument("--models-resource")
+    parser.add_argument("--require-models-files", action="store_true")
     args = parser.parse_args(argv)
     try:
         pubkey = args.pubkey
@@ -101,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
             pubkey=pubkey,
             engine_resource=args.engine_resource,
             require_engine_file=args.require_engine_file,
+            models_resource=args.models_resource,
+            require_models_files=args.require_models_files,
         )
         print(f"Patched {args.config}")
         return 0

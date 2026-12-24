@@ -557,6 +557,24 @@ class JobContextTests(unittest.TestCase):
         missing_absolute = self.root / "absolute" / "missing.json"
         self.assertEqual(ctx.resolve_path(str(missing_absolute)), missing_absolute)
 
+    def test_resolve_path_searches_bundled_model_roots_for_empty_workspace(self):
+        appdata = self.root / "appdata"
+        appdata.mkdir()
+        bundled = self.root / "installed" / "resources" / "models"
+        bundled.mkdir(parents=True)
+        model = bundled / "bundled_only_eventlog_model.json"
+        model.write_text("{}", encoding="utf-8")
+        ctx = make_ctx(
+            appdata,
+            project_root=appdata,
+            extra={"model_roots": [str(bundled)]},
+        )
+        self.assertEqual(
+            ctx.resolve_path("backend/app/models/bundled_only_eventlog_model.json"),
+            model,
+        )
+        self.assertEqual(ctx.resolve_path("bundled_only_eventlog_model.json"), model)
+
     def test_connect_requires_existing_database_and_is_query_only(self):
         ctx = make_ctx(self.workspace, db_path=self.workspace / "missing.db")
         with self.assertRaises(JobError) as error:
@@ -590,7 +608,13 @@ class JobContextTests(unittest.TestCase):
             self.workspace / "models" / "cached_model.json", feature_names
         )
         ctx = make_ctx(self.workspace)
-        model = {"id": 7, "engine": "cmdline", "path": str(model_path)}
+        digest = sha256_file(model_path)
+        model = {
+            "id": 7,
+            "engine": "cmdline",
+            "path": str(model_path),
+            "sha256": digest.upper(),
+        }
         booster, features, resolved = ctx.load_model(model)
         self.assertEqual(features, feature_names)
         self.assertEqual(resolved.resolve(), model_path.resolve())
@@ -599,6 +623,16 @@ class JobContextTests(unittest.TestCase):
         self.assertEqual(features_again, feature_names)
         self.assertEqual(resolved_again, resolved)
         self.assertEqual(len(ctx._model_cache), 1)
+
+        with self.assertRaises(JobError) as error:
+            ctx.load_model({
+                "id": 10,
+                "engine": "cmdline",
+                "path": str(model_path),
+                "sha256": "0" * 64,
+            })
+        self.assertIn("integrity check failed", str(error.exception))
+        self.assertIn("cmdline model #10", str(error.exception))
 
         with self.assertRaises(JobError) as error:
             ctx.load_model({"id": 8, "engine": "cmdline", "path": "missing-model.json"})
@@ -611,6 +645,33 @@ class JobContextTests(unittest.TestCase):
         with self.assertRaises(JobError) as error:
             ctx.load_model({"id": 9, "engine": "cmdline", "path": str(corrupt)})
         self.assertIn("Could not load model artifact corrupt_model.json", str(error.exception))
+
+    def test_load_model_scores_from_bundled_resources_in_appdata_workspace(self):
+        appdata = self.root / "appdata-empty"
+        appdata.mkdir()
+        bundled = self.root / "installed" / "resources" / "models"
+        bundled.mkdir(parents=True)
+        feature_names = ["alpha", "beta", "gamma"]
+        model_path = train_synthetic_model(
+            self.workspace / "models" / "eventlog_bundle.json", feature_names
+        )
+        bundled_model = bundled / "bundled_only_eventlog_model.json"
+        bundled_model.write_bytes(model_path.read_bytes())
+        ctx = make_ctx(
+            appdata,
+            project_root=appdata,
+            extra={"model_roots": [str(bundled)]},
+        )
+        model = {
+            "id": 10,
+            "engine": "eventlog",
+            "path": "backend/app/models/bundled_only_eventlog_model.json",
+            "sha256": sha256_file(bundled_model),
+        }
+        booster, features, resolved = ctx.load_model(model)
+        self.assertEqual(features, feature_names)
+        self.assertEqual(resolved, bundled_model)
+        self.assertIsNotNone(booster)
 
     def test_validation_warnings_and_model_metadata(self):
         ctx = make_ctx(self.workspace)

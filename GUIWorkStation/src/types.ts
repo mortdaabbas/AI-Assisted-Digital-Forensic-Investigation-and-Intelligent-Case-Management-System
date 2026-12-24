@@ -416,6 +416,42 @@ export interface MachineCapabilities {
   };
 }
 
+export interface SysmonStatus {
+  supported: boolean;
+  installed: boolean;
+  channel_available: boolean;
+  service_installed: boolean;
+  service_running: boolean;
+  service_name?: string | null;
+  service_state?: string | null;
+  driver_installed: boolean;
+  driver_running: boolean;
+  driver_name?: string | null;
+  driver_state?: string | null;
+  binary_path?: string | null;
+  config_sha256: string;
+  download_url: string;
+  eula_url: string;
+  note: string;
+}
+
+export interface SysmonInstallResult {
+  message: string;
+  status: SysmonStatus;
+  signature: Record<string, unknown>;
+  zip_sha256: string;
+  exe_sha256: string;
+  config_path: string;
+  config_sha256: string;
+  install_dir: string;
+  installer_output: string;
+  download_url: string;
+  final_download_url: string;
+  eula_url: string;
+  audited: boolean;
+  audit_error?: string | null;
+}
+
 export interface TestCaptureResult {
   capture: string;
   case_id?: number | null;

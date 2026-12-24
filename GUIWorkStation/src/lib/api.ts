@@ -9,6 +9,8 @@ import type {
   RuntimeStatus,
   StageResult,
   SyncStatus,
+  SysmonInstallResult,
+  SysmonStatus,
   TableData,
   UpdateChannelPreference,
 } from "@/types";
@@ -254,6 +256,35 @@ export const api = {
         "Browser preview is a static snapshot. Live machine inspection and the Python engine sidecar run in the desktop app.",
       ],
     };
+  },
+
+  async sysmonStatus(): Promise<SysmonStatus> {
+    if (isTauriRuntime()) return call<SysmonStatus>("get_sysmon_status");
+    return {
+      supported: false,
+      installed: false,
+      channel_available: false,
+      service_installed: false,
+      service_running: false,
+      service_name: null,
+      service_state: null,
+      driver_installed: false,
+      driver_running: false,
+      driver_name: null,
+      driver_state: null,
+      binary_path: null,
+      config_sha256: "",
+      download_url: "https://download.sysinternals.com/files/Sysmon.zip",
+      eula_url: "https://learn.microsoft.com/sysinternals/license-terms",
+      note: "Browser preview cannot inspect or change this host. Optional Sysmon installation runs only in the Windows desktop app.",
+    };
+  },
+
+  async installSysmon(acceptEula: boolean): Promise<SysmonInstallResult> {
+    if (!isTauriRuntime()) {
+      throw new Error("Optional Sysmon installation is only available in the Windows desktop app.");
+    }
+    return call<SysmonInstallResult>("install_sysmon", { acceptEula });
   },
 
   async labelScan(scanId: string, label: number, note: string, analyst: string): Promise<void> {

@@ -15,7 +15,9 @@ use serde_json::{json, Map, Value};
 
 use crate::db;
 use crate::state::AppState;
-use crate::util::{now_iso, read_json_file, sha256_file};
+use crate::util::{
+    model_resource_dirs, now_iso, read_json_file, resolve_model_file, sha256_file,
+};
 
 const EXCLUDED_TABLES: [&str; 7] = [
     "sqlite_sequence",
@@ -481,6 +483,7 @@ pub fn audit_provenance(conn: &Connection, root: &Path) -> Vec<Value> {
 fn build_models(
     conn: &Connection,
     root: &Path,
+    resource_dirs: &[std::path::PathBuf],
     registry_map: &BTreeMap<i64, Value>,
 ) -> Result<Vec<Value>, String> {
     let rows = query_maps(conn, "SELECT * FROM models ORDER BY id")?;
@@ -514,7 +517,7 @@ fn build_models(
         let manifest: Option<Value> = if manifest_path.is_empty() {
             None
         } else {
-            let candidate = root.join(&manifest_path);
+            let candidate = resolve_model_file(root, resource_dirs, &manifest_path);
             if candidate.is_file() {
                 read_json_file(&candidate)
             } else {
@@ -563,7 +566,7 @@ fn build_models(
             .and_then(|value| value.as_str())
             .unwrap_or("")
             .to_string();
-        let artifact = root.join(&artifact_rel);
+        let artifact = resolve_model_file(root, resource_dirs, &artifact_rel);
         let exists = artifact.is_file();
         item.insert("artifact_exists".to_string(), Value::Bool(exists));
         item.insert(
@@ -1145,7 +1148,8 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
         })
         .collect();
 
-    let models = build_models(&conn, &root, &registry_map)?;
+    let resource_dirs = model_resource_dirs(state.resource_dir.as_deref());
+    let models = build_models(&conn, &root, &resource_dirs, &registry_map)?;
     let datasets = build_datasets(&conn)?;
     let documents = build_documents(&conn, &root)?;
     let alerts = build_alerts(&conn)?;
@@ -1245,4 +1249,78 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
         "jobs": jobs,
         "audit_log": audit_log,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::sha256_bytes;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn temp_root(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "forensic-workstation-bootstrap-{label}-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    #[test]
+    fn build_models_resolves_bundled_resources_for_appdata_workspace() {
+        let root = temp_root("models");
+        let workspace = root.join("appdata-workspace");
+        let bundled = root.join("resources").join("models");
+        fs::create_dir_all(&workspace).expect("create workspace");
+        fs::create_dir_all(&bundled).expect("create bundled models");
+        let model_bytes = b"{\"model\":\"stub\"}";
+        fs::write(bundled.join("xgboost_eventlog_model.json"), model_bytes).expect("write model");
+        fs::write(
+            bundled.join("xgboost_eventlog_model.manifest.json"),
+            br#"{"metrics":{"accuracy":0.9},"params":{"max_depth":4}}"#,
+        )
+        .expect("write manifest");
+        let conn = Connection::open_in_memory().expect("open memory db");
+        conn.execute_batch(
+            "CREATE TABLE models (
+                id INTEGER PRIMARY KEY,
+                engine TEXT,
+                version TEXT,
+                path TEXT,
+                manifest_path TEXT,
+                sha256 TEXT,
+                params_json TEXT,
+                metrics_json TEXT,
+                split_json TEXT,
+                retired_at TEXT
+            );",
+        )
+        .expect("create models table");
+        conn.execute(
+            "INSERT INTO models(id, engine, version, path, manifest_path, sha256, params_json, metrics_json) \
+             VALUES (10, 'eventlog', 'v10', 'backend/app/models/xgboost_eventlog_model.json', \
+             'backend/app/models/xgboost_eventlog_model.manifest.json', ?1, '{}', '{}')",
+            params![sha256_bytes(model_bytes)],
+        )
+        .expect("insert model");
+        let mut registry = BTreeMap::new();
+        registry.insert(
+            10,
+            json!({"engine": "eventlog", "role": "default", "activated_at": "2026-12-24"}),
+        );
+        let models = build_models(&conn, &workspace, &[bundled], &registry).expect("build models");
+        assert_eq!(models.len(), 1);
+        let model = &models[0];
+        assert_eq!(model["artifact_exists"], json!(true));
+        assert_eq!(
+            model["artifact_sha256_actual"],
+            json!(sha256_bytes(model_bytes))
+        );
+        assert_eq!(model["manifest"]["metrics"]["accuracy"], json!(0.9));
+        assert_eq!(model["metrics"]["accuracy"], json!(0.9));
+        assert_eq!(model["params"]["max_depth"], json!(4));
+        assert_eq!(model["active"], json!(true));
+        let _ = fs::remove_dir_all(root);
+    }
 }

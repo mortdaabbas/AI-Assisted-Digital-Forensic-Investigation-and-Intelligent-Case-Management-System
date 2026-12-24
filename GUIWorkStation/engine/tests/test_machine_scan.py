@@ -1327,6 +1327,70 @@ class CmdlineScanTests(MachineScanFixture):
         self.assertEqual(result["artifacts"][0]["name"], "cmdline_cim.json")
         self.assert_report_consistent(result)
 
+    def test_cmdline_scoring_uses_bundled_model_roots_for_appdata_workspace(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw).resolve()
+            workspace = root / "appdata"
+            workspace.mkdir()
+            bundled = root / "resources" / "models"
+            bundled.mkdir(parents=True)
+            model_name = "bundled_only_cmdline_model.json"
+            bundled_model = bundled / model_name
+            bundled_model.write_bytes(self.cmdline_model_path.read_bytes())
+            digest = sha256_file(bundled_model)
+            db_path = create_db(
+                workspace / "workstation.db",
+                models=[
+                    {
+                        "id": 1,
+                        "engine": "cmdline",
+                        "version": "cmdline-bundled-v1",
+                        "path": f"backend/app/models/{model_name}",
+                        "sha256": digest,
+                        "validation_status": "validated_oof",
+                    }
+                ],
+                registry=[{"model_id": 1, "engine": "cmdline", "role": "default"}],
+            )
+            processes = [
+                {
+                    "ProcessId": 100,
+                    "ParentProcessId": 4,
+                    "Name": "powershell.exe",
+                    "CommandLine": ENCODED_COMMAND,
+                }
+            ]
+            emitter = CaptureEmitter("bundled-models")
+            ctx = make_ctx(
+                workspace,
+                kind="machine_scan",
+                payload={"scan_cmdline": True},
+                db_path=db_path,
+                emitter=emitter,
+                job_id="bundled-models",
+                extra={"model_roots": [str(bundled)]},
+            )
+            with mock.patch.object(machine_scan.shutil, "which", return_value="powershell.exe"), mock.patch.object(
+                machine_scan.subprocess,
+                "run",
+                return_value=SimpleNamespace(
+                    returncode=0,
+                    stdout=json.dumps(processes).encode(),
+                    stderr=b"",
+                ),
+            ):
+                result = run_machine_scan(ctx)
+        cmdline = result["cmdline"]
+        self.assertTrue(cmdline["available"])
+        self.assertEqual(cmdline["model"]["version"], "cmdline-bundled-v1")
+        self.assertEqual(cmdline["warnings"], [])
+        self.assertEqual(cmdline["processes_scanned"], 1)
+        self.assertIn(
+            cmdline["processes"][0]["verdict"],
+            ("MALICIOUS", "SUSPICIOUS", "BENIGN"),
+        )
+        self.assertEqual(result["model_meta"], {"cmdline": "cmdline-bundled-v1"})
+
 
 class MemoryScanTests(MachineScanFixture):
     def test_mocked_volatility_pslist_malfind_and_scoring(self):

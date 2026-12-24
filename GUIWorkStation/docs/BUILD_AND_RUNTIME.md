@@ -24,13 +24,14 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (9 files / 39 tests)
+npm run test         # Vitest (10 files / 45 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
 `npm run dev` alone runs in a normal browser. It serves the clean static seed
 snapshot and explicitly disables desktop-only actions (sync, workspace switch,
-engine jobs, labelling, staging, updates, data-pack checks and installs).
+engine jobs, labelling, staging, updates, data-pack checks and installs, and
+optional Sysmon installation).
 
 ### Startup pre-flight requirements
 
@@ -83,12 +84,14 @@ desktop EXE.
 To run the real desktop app in development:
 
 ```powershell
-# 1. Patch the updater public key (+ sidecar folder resource if you built it)
+# 1. Patch the updater public key (+ sidecar and model resources if built)
 python ..\.github\scripts\patch_tauri_config.py ^
   --config src-tauri\tauri.conf.json ^
   --pubkey-file <path-to-tauri-pubkey> ^
   --engine-resource resources/engine ^
-  --require-engine-file
+  --require-engine-file ^
+  --models-resource resources/models ^
+  --require-models-files
 
 # 2. Run Tauri from an elevated (Administrator) terminal (requires Rust ≥ 1.94 + MSVC)
 npx tauri dev
@@ -157,6 +160,25 @@ and adds the `resources/engine` folder to `bundle.resources` via
 `patch_tauri_config.py`, which validates that the executable and `_internal/`
 exist before building.
 
+### Bundled model artifacts
+
+`src-tauri/resources/models/` is a committed flat copy of the JSON artifacts
+needed by active registry rows (the XGBoost model JSONs, the eventlog manifest
+and the memory/eventlog feature-stat JSONs) from `backend/app/models/`.
+`scripts/tests/test_release_scripts.py` checks that each active model in
+`src-tauri/resources/seed.db` has a bundled copy matching the registry SHA-256
+and the source file, and that the manifest/stats files do not drift.
+
+`patch_tauri_config.py --models-resource resources/models
+--require-models-files` adds the folder to `bundle.resources` and fails the
+build if the directory has no model JSON files. At runtime the host resolves
+the bundled model directory from the Tauri resource directory / executable
+layout, passes it to the engine as `model_roots`, and `bootstrap.rs` uses the
+same roots for Model Vault artifact existence checks. Model validation status
+(`validated_oof`, `unvalidated`, `failed_test`) still comes from the registry;
+bundling artifacts makes scoring available but does not upgrade validation
+claims or hide warnings.
+
 ---
 
 ## Desktop build and release
@@ -171,7 +193,7 @@ npm ci
 npm run typecheck; npm run test; npm run build
 python -m unittest discover -s engine\tests -v
 python scripts\build_sidecar.py
-python ..\.github\scripts\patch_tauri_config.py --config src-tauri\tauri.conf.json --pubkey "$env:TAURI_UPDATER_PUBKEY" --engine-resource resources/engine --require-engine-file
+python ..\.github\scripts\patch_tauri_config.py --config src-tauri\tauri.conf.json --pubkey "$env:TAURI_UPDATER_PUBKEY" --engine-resource resources/engine --require-engine-file --models-resource resources/models --require-models-files
 # Optional development override: $env:FORENSIC_DISCORD_APPLICATION_ID = "<application ID>"
 $env:TAURI_SIGNING_PRIVATE_KEY = "<base64 or path from tauri signer generate>"
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<key password>"
@@ -306,10 +328,11 @@ engine status lines, counts and messages emitted by the engine.
 | Welcome pre-flight blocks entry | One or more required checks failed (Administrator privileges, bundled Python engine sidecar, XGBoost, python-evtx, host safety guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
 | Welcome pre-flight shows optional tooling unavailable | `wevtutil`, PowerShell/CIM or Volatility 3 were not detected. These are optional and do not block entry; for memory scoring, use Browse in the pre-flight panel or Settings to select a local `vol.exe`/`vol.py`, or set `FORENSIC_VOLATILITY_BIN`. |
 | Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected at the selected path. Install it, choose its `vol.exe`/`vol.py` path in the Welcome pre-flight gate, Settings, or Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
-| Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights even though the app itself requires an Administrator token (for example a channel protected by additional ACLs or a missing service). The source is listed in `unavailable_sources`; nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable. |
+| Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights even though the app itself requires an Administrator token (for example a channel protected by additional ACLs or a missing service). The source is listed in `unavailable_sources`; nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable; the separate optional `Install Sysmon` action in Machine Test is never triggered automatically. |
+| Optional Sysmon installation fails | The dialog shows the exact failure (network/redirect/host check, archive bounds, Microsoft Authenticode signature check, installer exit or post-install service/driver/channel verification) and appends `sysmon_install_failed` to the audit log. No retry is silent, nothing is executed when signature verification fails, and an existing Sysmon installation is never overwritten. Declining keeps scans non-modifying and reports the channel as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
-| Update check fails with a network/endpoint error | GitHub is unreachable, the repository is private, or no release exists on the selected channel. The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.0.0-beta.1`. |
+| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (public signed manifests for `1.0.0-beta.1` are currently published on the legacy `1.0beta` release and rolling `beta` prerelease). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.0.0-beta.1`. |
 | `npm run dev` buttons are disabled | Browser preview is a static snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
 
 ---
@@ -318,8 +341,8 @@ engine status lines, counts and messages emitted by the engine.
 
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
-Vitest 9 files / 39 tests, `npm run build`), engine suite (149 tests),
-release-script suite (15 tests), Rust `cargo test --lib` (24 tests), frozen
+Vitest 10 files / 45 tests, `npm run build`), engine suite (149 tests),
+release-script suite (15 tests), Rust `cargo test --lib` (28 tests), frozen
 one-folder sidecar build and `--capabilities` probe, release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting
@@ -335,10 +358,18 @@ locally:
 - Live memory-dump scoring against a real memory image: Volatility 3 Framework
   2.28.2 was detected and validated by the capability probe at a local
   executable path, but no full memory image was available to score.
-- Real GitHub Release publishing and end-to-end updater installation: no
-  release tag has been pushed and the repository is private, so the
-  unauthenticated release endpoints return 404 until it is made public (or
-  distribution moves to a publicly readable endpoint).
+- Real end-to-end installation of a newer auto-update: the signed beta
+  `latest.json` feed is public and the installed build's automatic/manual update
+  check succeeds (reporting up to date at `1.0.0-beta.1`), but downloading and
+  installing a newer signed version was not exercised locally because the
+  version is held at `1.0.0-beta.1`. A version bump and `v<version>` release
+  workflow run will exercise that path.
+- End-to-end Sysmon installation on a host: intentionally not executed during
+  local verification because it requires accepting Microsoft's license terms
+  and changing the host. Rust/Vitest tests, schema validation of the bundled
+  config, Authenticode validation against the official downloaded Sysmon
+  15.31.0.0 executable and the installed app's pre-install status/dialog were
+  verified; actual installation remains an explicit analyst action.
 - Authenticode code signing of the EXE/installer (no certificate provisioned);
   Windows SmartScreen may report an unknown publisher even though the Tauri
   updater signature verifies the installer bytes.

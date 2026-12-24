@@ -126,13 +126,15 @@ jobs:
         working-directory: GUIWorkStation
         run: npm run build
 
-      - name: Patch updater public key and engine resource
+      - name: Patch updater public key and bundled resources
         run: |
           python .github/scripts/patch_tauri_config.py \
             --config GUIWorkStation/src-tauri/tauri.conf.json \
             --pubkey "$TAURI_UPDATER_PUBKEY" \
             --engine-resource resources/engine \
-            --require-engine-file
+            --require-engine-file \
+            --models-resource resources/models \
+            --require-models-files
 
       - name: Rust unit tests
         run: cargo test --manifest-path GUIWorkStation/src-tauri/Cargo.toml --lib

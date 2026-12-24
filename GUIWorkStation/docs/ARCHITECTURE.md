@@ -84,6 +84,7 @@ Rust, which validates and persists state.
 | `sync.rs` | Locked atomic local sync pipeline: non-modifying `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
 | `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
 | `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN`), job-start lock reservation. |
+| `sysmon.rs` | Optional one-click Microsoft Sysmon installation (`get_sysmon_status`, `install_sysmon`): read-only service/driver/channel probe, explicit EULA flag check, in-process install serialization, HTTPS download from the official Microsoft URL with redirect-host/size bounds, bounded extraction of only root `Sysmon64.exe`, PowerShell Authenticode verification requiring a valid Microsoft signer before execution, install with the compiled-in conservative `resources/sysmon-config.xml`, post-install service/driver/channel verification, and hash-chained audit entries. Never called by a scan or when Sysmon is already installed. |
 | `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
 | `workstation.rs` | Commands: bootstrap, table rows, save scan, label scan, save candidate, stage labelled scans, write report, verify audit chain. |
 | `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). |
@@ -99,6 +100,9 @@ Rust, which validates and persists state.
   blocks until the lock is available; updater audit/status steps take the
   lock only briefly and the network I/O is performed outside it.
 - **`stage_lock`** serializes dataset staging runs.
+- **Sysmon install guard** (`INSTALL_IN_PROGRESS` atomic in `sysmon.rs`)
+  rejects concurrent optional Sysmon installation attempts; scans never touch
+  the installer.
 - Rust sidecar supervision owns process lifetime: `terminate_all` runs on
   app exit; cancellation kills the child and records a `job_cancelled` audit
   entry. A `done` event is forwarded only after the process exits

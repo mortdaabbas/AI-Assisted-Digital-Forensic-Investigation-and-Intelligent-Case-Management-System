@@ -13,6 +13,7 @@ mod runtime;
 mod staging;
 mod state;
 mod sync;
+mod sysmon;
 mod updater;
 mod util;
 mod workstation;
@@ -68,6 +69,8 @@ pub fn run() {
             updater::check_for_updates,
             updater::install_update,
             jobs::machine_capabilities,
+            sysmon::get_sysmon_status,
+            sysmon::install_sysmon,
             workstation::verify_audit_chain,
             workstation::write_report,
             data_pack::check_data_pack,

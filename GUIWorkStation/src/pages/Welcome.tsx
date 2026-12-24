@@ -35,7 +35,7 @@ const PILLARS = [
   {
     icon: Radar,
     title: "Live Machine Test",
-    body: "Export event channels, score a memory image when Volatility is present and review command lines without changing the host.",
+    body: "Export event channels, score a memory image when Volatility is present and review command lines without changing the host during the scan.",
     tone: "bronze",
   },
 ];

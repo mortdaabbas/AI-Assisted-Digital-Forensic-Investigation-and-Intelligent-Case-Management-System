@@ -28,6 +28,7 @@ import { useBootstrap } from "@/lib/queries";
 import { useAppStore } from "@/store/app";
 import { useJobStore } from "@/store/jobs";
 import { JobConsole } from "@/components/jobs/JobConsole";
+import { SysmonPanel } from "@/components/SysmonPanel";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
 import { Pill, VerdictBadge } from "@/components/ui/Badge";
 import { ScoreDial } from "@/components/ui/Meter";
@@ -228,7 +229,7 @@ export function MachineTest() {
       <SectionHeader
         eyebrow="Engine room · Live capture"
         title="Machine Test"
-        description="Acquire evidence from this Windows host without changing it. Event channels are exported with wevtutil, command lines are read through CIM, and an existing memory image is scored only when Volatility is installed. Nothing is remediated, deleted or uploaded."
+        description="Acquire evidence from this Windows host without changing it during a scan. Event channels are exported with wevtutil, command lines are read through CIM, and an existing memory image is scored only when Volatility is installed. Optional Microsoft Sysmon installation is a separate, explicitly confirmed action below; scans never install or reconfigure it. Nothing is remediated, deleted or uploaded."
         actions={
           <>
             <Pill tone="mint" icon={<Lock className="h-3 w-3" />}>Live capture</Pill>
@@ -365,6 +366,17 @@ export function MachineTest() {
         </Panel>
       </Reveal>
 
+      {/* Optional Sysmon installation — separate from non-modifying scans */}
+      <Reveal delay={0.02}>
+        <SysmonPanel
+          preview={preview}
+          scanRunning={running}
+          onInstalled={() => {
+            void capabilities.refetch();
+          }}
+        />
+      </Reveal>
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         {/* Config */}
         <Reveal delay={0.04}>
@@ -452,7 +464,7 @@ export function MachineTest() {
                 <span className="text-[11px] text-amber-300">Engine sidecar is unavailable — check Settings / logs.</span>
               )}
               <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] text-mist-500">
-                <ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> no writes to host · no uploads
+                <ShieldCheck className="h-3.5 w-3.5 text-mint-400" /> scan: no host changes · no uploads
               </span>
             </div>
           </Panel>
@@ -469,7 +481,7 @@ export function MachineTest() {
               {[
                 { icon: HardDriveDownload, title: "Raw evidence preserved locally", body: "Exported .evtx files, CIM JSON and derived payloads are written into a per-scan evidence folder with SHA-256 hashes." },
                 { icon: Eye, title: "Unavailable sources are reported", body: "If Volatility, a channel, or a dump is missing, the report lists the source as unavailable with the reason — it is never counted as benign evidence." },
-                { icon: Lock, title: "No remediation", body: "The workstation never deletes logs, kills processes, changes services, clears history or alters the host." },
+                { icon: Lock, title: "Scans do not modify the host", body: "A normal Machine Test scan never deletes logs, kills processes, changes services, clears history or alters host configuration. Optional Sysmon installation runs only from the separate Install Sysmon action after explicit analyst confirmation." },
                 { icon: SquareTerminal, title: "No silent upload", body: "Machine evidence stays on this computer. Sharing a report is always an explicit analyst action." },
               ].map((item) => {
                 const Icon = item.icon;
@@ -560,6 +572,12 @@ export function MachineTest() {
                     <div key={index} className="rounded-xl border border-amber-400/15 bg-ink-950/35 px-3 py-2.5">
                       <div className="font-mono text-[11px] font-semibold text-amber-200">{humanize(String(item.source || "source"))}</div>
                       <div className="mt-0.5 text-[11px] leading-relaxed text-mist-300">{String(item.reason || "Unavailable on this host.")}</div>
+                      {String(item.source || "").toLowerCase().includes("sysmon") && (
+                        <div className="mt-1 text-[10px] leading-relaxed text-amber-200/80">
+                          Optional Install Sysmon is available in the Microsoft Sysmon section above. Normal scans never
+                          install it automatically.
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

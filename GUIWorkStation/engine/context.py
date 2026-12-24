@@ -145,8 +145,10 @@ class JobContext:
                 self.db_path = self.workspace / self.db_path
         else:
             self.db_path = self._default_db_path()
+        self.model_roots = self._collect_roots(job.get("model_roots"))
         self._roots = self._search_roots()
         self._model_cache: dict[str, tuple[float, xgb.XGBClassifier, list[str]]] = {}
+        self._model_hashes: dict[str, tuple[float, str]] = {}
 
     def _default_db_path(self) -> Path:
         candidates = [
@@ -158,6 +160,25 @@ class JobContext:
             if candidate.is_file():
                 return candidate
         return self.workspace / "data" / "cases.db"
+
+    @staticmethod
+    def _collect_roots(values: Any) -> list[Path]:
+        if not isinstance(values, list):
+            return []
+        unique: list[Path] = []
+        seen: set[str] = set()
+        for value in values:
+            if not value:
+                continue
+            try:
+                resolved = Path(str(value)).expanduser().resolve()
+            except OSError:
+                continue
+            key = str(resolved).lower()
+            if key not in seen and resolved.is_dir():
+                seen.add(key)
+                unique.append(resolved)
+        return unique
 
     def _search_roots(self) -> list[Path]:
         roots: list[Path] = []
@@ -173,6 +194,7 @@ class JobContext:
                 Path(__file__).resolve().parent.parent.parent,
             ]
         )
+        roots.extend(self.model_roots)
         unique: list[Path] = []
         seen: set[str] = set()
         for root in roots:
@@ -209,6 +231,15 @@ class JobContext:
         ):
             if extra.exists():
                 return extra
+        # Bundled read-only model resources shipped with the installed app.
+        for root in self.model_roots:
+            if not candidate.is_absolute():
+                direct = root / candidate
+                if direct.is_file():
+                    return direct
+            bundled = root / name
+            if bundled.is_file():
+                return bundled
         if candidate.is_absolute():
             return candidate
         return (self.workspace / candidate) if self.workspace.exists() else candidate
@@ -286,7 +317,26 @@ class JobContext:
         mtime = path.stat().st_mtime
         cached = self._model_cache.get(key)
         if cached and cached[0] == mtime:
+            expected_sha = str(model.get("sha256") or "").strip().lower()
+            if expected_sha:
+                hash_entry = self._model_hashes.get(key)
+                actual_sha = hash_entry[1] if hash_entry and hash_entry[0] == mtime else sha256_file(path).lower()
+                self._model_hashes[key] = (mtime, actual_sha)
+                if actual_sha != expected_sha:
+                    raise JobError(
+                        f"Active model artifact integrity check failed for {model.get('engine')} model "
+                        f"#{model.get('id')}: expected SHA-256 {expected_sha}, got {actual_sha} ({path.name})"
+                    )
             return cached[1], cached[2], path
+        expected_sha = str(model.get("sha256") or "").strip().lower()
+        if expected_sha:
+            actual_sha = sha256_file(path).lower()
+            self._model_hashes[key] = (mtime, actual_sha)
+            if actual_sha != expected_sha:
+                raise JobError(
+                    f"Active model artifact integrity check failed for {model.get('engine')} model "
+                    f"#{model.get('id')}: expected SHA-256 {expected_sha}, got {actual_sha} ({path.name})"
+                )
         try:
             booster = xgb.XGBClassifier()
             booster.load_model(str(path))
@@ -300,12 +350,14 @@ class JobContext:
         filename = MEMORY_STATS_FILES.get(model_path.name.lower())
         if not filename:
             return None
-        for candidate in (
+        candidates = [
             model_path.parent / filename,
             self.project_root / "backend" / "app" / "models" / filename,
             self.workspace / "models" / filename,
             self.workspace / "backend" / "app" / "models" / filename,
-        ):
+        ]
+        candidates.extend(root / filename for root in self.model_roots)
+        for candidate in candidates:
             if candidate.is_file():
                 return candidate
         return None

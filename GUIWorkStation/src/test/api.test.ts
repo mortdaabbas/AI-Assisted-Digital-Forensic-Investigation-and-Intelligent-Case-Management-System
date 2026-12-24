@@ -78,6 +78,45 @@ describe("api preview adapter", () => {
   });
 });
 
+describe("api sysmon optional installation", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__TAURI_INTERNALS__;
+  });
+
+  it("reports Sysmon unavailable in preview and refuses installation", async () => {
+    const status = await api.sysmonStatus();
+    expect(status.supported).toBe(false);
+    expect(status.installed).toBe(false);
+    expect(status.channel_available).toBe(false);
+    expect(status.note).toMatch(/Browser preview/i);
+    await expect(api.installSysmon(true)).rejects.toThrow("Windows desktop app");
+  });
+
+  it("uses explicit EULA-gated sysmon commands in the desktop runtime", async () => {
+    const invoke = vi.fn(async (command: string, _args?: unknown) => {
+      if (command === "get_sysmon_status") {
+        return { supported: true, installed: false, channel_available: false };
+      }
+      if (command === "install_sysmon") {
+        return { message: "installed", status: { installed: true } };
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+    window.__TAURI_INTERNALS__ = {
+      invoke,
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    const status = await api.sysmonStatus();
+    expect(status.installed).toBe(false);
+    expect(invoke.mock.calls[0]?.[0]).toBe("get_sysmon_status");
+
+    await api.installSysmon(true);
+    expect(invoke.mock.calls[1]?.[0]).toBe("install_sysmon");
+    expect(invoke.mock.calls[1]?.[1]).toEqual({ acceptEula: true });
+  });
+});
+
 describe("api tauri error normalization", () => {
   afterEach(() => {
     vi.restoreAllMocks();

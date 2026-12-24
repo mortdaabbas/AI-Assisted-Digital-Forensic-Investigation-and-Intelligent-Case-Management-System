@@ -18,7 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db;
 use crate::state::{AppState, BackgroundProbe, CapabilityCache, CapabilityClaim, RunningJob};
-use crate::util::{find_in_path, git_commit, hidden_command, now_iso};
+use crate::util::{find_in_path, git_commit, hidden_command, model_resource_dirs, now_iso};
 
 const ALLOWED_KINDS: [&str; 4] = ["train", "test_single", "test_batch", "machine_scan"];
 
@@ -549,6 +549,10 @@ pub fn start_job(
     )?;
     let job_id = format!("job-{}", uuid::Uuid::new_v4().simple());
     let code_commit = git_commit(&project_root).unwrap_or_default();
+    let model_roots: Vec<String> = model_resource_dirs(state.resource_dir.as_deref())
+        .into_iter()
+        .map(|path| path.to_string_lossy().to_string())
+        .collect();
     let request = json!({
         "job_id": job_id,
         "kind": kind,
@@ -556,6 +560,7 @@ pub fn start_job(
         "workspace": project_root.to_string_lossy(),
         "project_root": project_root.to_string_lossy(),
         "db_path": state.db_path.to_string_lossy(),
+        "model_roots": model_roots,
         "code_commit": if code_commit.is_empty() { Value::Null } else { Value::String(code_commit) },
     });
     let request_line = serde_json::to_string(&request)

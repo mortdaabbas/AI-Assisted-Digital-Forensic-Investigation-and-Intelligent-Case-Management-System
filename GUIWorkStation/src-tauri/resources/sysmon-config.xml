@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Conservative Sysmon configuration bundled with Forensic Workstation.
+  It is installed only after the analyst explicitly accepts the Microsoft
+  Sysinternals license terms and confirms the host change in Machine Test.
+  Normal Machine Test scans never install or reconfigure Sysmon.
+
+  Kept: process creation, executable timestomping, high-signal network
+  connections, non-Microsoft driver loads, remote thread creation, high-signal
+  process access masks, persistence-related file and registry writes, WMI
+  persistence events and DNS queries from common script/LOLBin clients.
+  Disabled: full image-load telemetry, process termination, raw disk access,
+  alternate-stream hashes, named pipes, copy-on-delete file deletion archives
+  and clipboard content capture. Reverse DNS lookup is disabled and only
+  SHA-256 image hashes are computed.
+-->
+<Sysmon schemaversion="4.91">
+  <HashAlgorithms>sha256</HashAlgorithms>
+  <CheckRevocation>true</CheckRevocation>
+  <DnsLookup>false</DnsLookup>
+  <EventFiltering>
+    <RuleGroup name="process-create-all" groupRelation="or">
+      <ProcessCreate onmatch="exclude" />
+    </RuleGroup>
+
+    <RuleGroup name="timestomping-executables" groupRelation="or">
+      <FileCreateTime onmatch="include">
+        <TargetFilename condition="end with">.exe</TargetFilename>
+      </FileCreateTime>
+    </RuleGroup>
+
+    <RuleGroup name="network-high-signal" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="begin with">C:\Users\</Image>
+        <Image condition="begin with">C:\Windows\Temp\</Image>
+        <Image condition="begin with">C:\ProgramData\</Image>
+        <Image condition="image">powershell.exe</Image>
+        <Image condition="image">pwsh.exe</Image>
+        <Image condition="image">cmd.exe</Image>
+        <Image condition="image">cscript.exe</Image>
+        <Image condition="image">wscript.exe</Image>
+        <Image condition="image">mshta.exe</Image>
+        <Image condition="image">rundll32.exe</Image>
+        <Image condition="image">regsvr32.exe</Image>
+        <Image condition="image">certutil.exe</Image>
+        <Image condition="image">bitsadmin.exe</Image>
+        <Image condition="image">curl.exe</Image>
+        <Image condition="image">wmic.exe</Image>
+        <DestinationPort condition="is">22</DestinationPort>
+        <DestinationPort condition="is">23</DestinationPort>
+        <DestinationPort condition="is">25</DestinationPort>
+        <DestinationPort condition="is">445</DestinationPort>
+        <DestinationPort condition="is">1433</DestinationPort>
+        <DestinationPort condition="is">3389</DestinationPort>
+        <DestinationPort condition="is">4444</DestinationPort>
+        <DestinationPort condition="is">5800</DestinationPort>
+        <DestinationPort condition="is">5900</DestinationPort>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <RuleGroup name="process-terminate-off" groupRelation="or">
+      <ProcessTerminate onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="drivers-non-microsoft" groupRelation="or">
+      <DriverLoad onmatch="exclude">
+        <Signature condition="contains">microsoft</Signature>
+        <Signature condition="contains">windows</Signature>
+      </DriverLoad>
+    </RuleGroup>
+
+    <RuleGroup name="image-load-off" groupRelation="or">
+      <ImageLoad onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="remote-thread-system-noise" groupRelation="or">
+      <CreateRemoteThread onmatch="exclude">
+        <SourceImage condition="is">C:\Windows\System32\wbem\WmiPrvSE.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\svchost.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\wininit.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\csrss.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\services.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\winlogon.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\audiodg.exe</SourceImage>
+      </CreateRemoteThread>
+    </RuleGroup>
+
+    <RuleGroup name="raw-access-off" groupRelation="or">
+      <RawAccessRead onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="credential-dumping-access" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <GrantedAccess condition="is">0x1010</GrantedAccess>
+        <GrantedAccess condition="is">0x1410</GrantedAccess>
+        <GrantedAccess condition="is">0x1418</GrantedAccess>
+        <GrantedAccess condition="is">0x143A</GrantedAccess>
+        <GrantedAccess condition="is">0x1F0FFF</GrantedAccess>
+        <GrantedAccess condition="is">0x1F1FFF</GrantedAccess>
+        <GrantedAccess condition="is">0x1F2FFF</GrantedAccess>
+        <GrantedAccess condition="is">0x1F3FFF</GrantedAccess>
+        <GrantedAccess condition="is">0x1FFFFF</GrantedAccess>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <RuleGroup name="file-create-persistence" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+        <TargetFilename condition="contains">\Windows\System32\Tasks\</TargetFilename>
+        <TargetFilename condition="contains">\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with">.cmd</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with">.vbe</TargetFilename>
+        <TargetFilename condition="end with">.js</TargetFilename>
+        <TargetFilename condition="end with">.jse</TargetFilename>
+        <TargetFilename condition="end with">.hta</TargetFilename>
+        <TargetFilename condition="end with">.scr</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <RuleGroup name="registry-persistence" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\Software\Microsoft\Windows\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\Software\Microsoft\Windows\CurrentVersion\RunOnce</TargetObject>
+        <TargetObject condition="contains">\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell</TargetObject>
+        <TargetObject condition="contains">\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Userinit</TargetObject>
+        <TargetObject condition="contains">\Software\Microsoft\Windows\CurrentVersion\Image File Execution Options\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <RuleGroup name="stream-hash-off" groupRelation="or">
+      <FileCreateStreamHash onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="pipes-off" groupRelation="or">
+      <PipeEvent onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="wmi-all" groupRelation="or">
+      <WmiEvent onmatch="exclude" />
+    </RuleGroup>
+
+    <RuleGroup name="dns-suspicious-clients" groupRelation="or">
+      <DnsQuery onmatch="include">
+        <Image condition="image">powershell.exe</Image>
+        <Image condition="image">pwsh.exe</Image>
+        <Image condition="image">cmd.exe</Image>
+        <Image condition="image">cscript.exe</Image>
+        <Image condition="image">wscript.exe</Image>
+        <Image condition="image">mshta.exe</Image>
+        <Image condition="image">rundll32.exe</Image>
+        <Image condition="image">regsvr32.exe</Image>
+        <Image condition="image">certutil.exe</Image>
+        <Image condition="image">bitsadmin.exe</Image>
+        <Image condition="image">curl.exe</Image>
+        <Image condition="image">nslookup.exe</Image>
+        <Image condition="image">wmic.exe</Image>
+      </DnsQuery>
+    </RuleGroup>
+
+    <RuleGroup name="file-delete-off" groupRelation="or">
+      <FileDelete onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="clipboard-off" groupRelation="or">
+      <ClipboardChange onmatch="include" />
+    </RuleGroup>
+
+    <RuleGroup name="process-tampering-all" groupRelation="or">
+      <ProcessTampering onmatch="exclude" />
+    </RuleGroup>
+
+    <RuleGroup name="file-delete-detected-off" groupRelation="or">
+      <FileDeleteDetected onmatch="include" />
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

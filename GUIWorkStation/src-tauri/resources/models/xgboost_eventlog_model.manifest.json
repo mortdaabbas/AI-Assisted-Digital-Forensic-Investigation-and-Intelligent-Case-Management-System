@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "engine": "eventlog",
+  "provenance_source": "training_run",
+  "generated_at_utc": "2026-12-05T09:38:26Z",
+  "code_commit": "69e9db00b60ee3cec3d825a7540082ed5a6dd9b5",
+  "model": {
+    "path": "backend/app/models/xgboost_eventlog_model.json",
+    "sha256": "fb6becc131e531739e97d34c6c71a1e5d50a93b05702dbeb429cc44b73f04795",
+    "trained_at_utc": "2026-12-05T09:38:26Z"
+  },
+  "dataset": {
+    "name": "eventlog_training_data",
+    "path": "backend/app/models/eventlog_training_data.csv",
+    "sha256": "2295cdaeeffe13ff1274f2fdfc70e5206fad59d8f9dd1e4b466914b30f61905f",
+    "rows": 2822,
+    "label_counts": {
+      "1": 457,
+      "0": 2365
+    }
+  },
+  "features": {
+    "schema_version": "eventlog-derived-v2",
+    "names": [
+      "auth_share",
+      "process_share",
+      "account_share",
+      "persistence_share",
+      "scripting_share",
+      "lateral_share",
+      "antiforensics_share",
+      "log_events_per_minute",
+      "injection_share",
+      "process_access_share",
+      "script_block_share",
+      "service_install_share",
+      "task_register_share",
+      "defender_share",
+      "defender_config_share",
+      "wmi_share",
+      "log_clear_share",
+      "log_signal_per_minute",
+      "baseline_available",
+      "log_baseline_events_per_minute",
+      "rate_log_ratio",
+      "auth_delta",
+      "process_delta",
+      "scripting_delta",
+      "antiforensics_delta",
+      "signal_rate_log_ratio"
+    ],
+    "mode": "derived-v2"
+  },
+  "split": {
+    "strategy": "stratified_group_kfold",
+    "train_rows": 2258,
+    "test_rows": 564,
+    "folds": 5,
+    "fit_scope": "all_rows_refit",
+    "case_aware": true,
+    "notes": "Folds are grouped by host so windows from one machine never appear in both train and test. The saved model is refit on all rows after the out-of-fold estimate."
+  },
+  "params": {
+    "n_estimators": 300,
+    "max_depth": 3,
+    "learning_rate": 0.05,
+    "subsample": 0.9,
+    "colsample_bytree": 0.9,
+    "min_child_weight": 1.0,
+    "scale_pos_weight": 1.0,
+    "random_state": 42,
+    "eval_metric": "logloss",
+    "tree_method": "hist",
+    "n_jobs": -1
+  },
+  "metrics": {
+    "test_rows": 2822,
+    "accuracy": 0.9071580439404677,
+    "macro_f1": 0.8115590235865984,
+    "weighted_f1": 0.9023067503702714,
+    "precision_malicious": 0.7746478873239436,
+    "recall_malicious": 0.6017505470459519,
+    "f1_malicious": 0.6773399014778325,
+    "precision_benign": 0.9262261856505878,
+    "recall_benign": 0.9661733615221987,
+    "f1_benign": 0.9457781456953642,
+    "confusion_matrix": {
+      "tn": 2285,
+      "fp": 80,
+      "fn": 182,
+      "tp": 275
+    },
+    "roc_auc": 0.9385948436581991,
+    "pr_auc": 0.7896520459118194
+  },
+  "seed": 42,
+  "notes": "Metrics are grouped out-of-fold by host; the saved model is refit on all rows. Verdict thresholds are calibrated from the benign out-of-fold distribution and never lowered below 80/65."
+}

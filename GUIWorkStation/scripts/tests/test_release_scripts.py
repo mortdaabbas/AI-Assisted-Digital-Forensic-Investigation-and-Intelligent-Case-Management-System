@@ -8,6 +8,7 @@ The tests only use the Python standard library and temporary directories.
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib.util
 import json
 import sqlite3
@@ -241,7 +242,7 @@ class LatestJsonTests(unittest.TestCase):
 
 
 class ConfigPatchTests(unittest.TestCase):
-    def test_patches_pubkey_and_engine_resource_once(self) -> None:
+    def test_patches_pubkey_and_bundled_resources_once(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             base = Path(raw)
             config_path = base / "tauri.conf.json"
@@ -253,29 +254,29 @@ class ConfigPatchTests(unittest.TestCase):
             (engine_dir / "_internal").mkdir(parents=True)
             (engine_dir / "forensic-engine.exe").write_bytes(b"fake exe")
             (engine_dir / "_internal" / "base_library.zip").write_bytes(b"runtime")
+            models_dir = base / "resources" / "models"
+            models_dir.mkdir(parents=True)
+            (models_dir / "xgboost_eventlog_model.json").write_text("{}", encoding="utf-8")
             pubkey = base64.b64encode(
                 b"untrusted comment: minisign public key: TEST\nRWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n"
             ).decode("ascii")
-            patch_config.patch_config(
-                config_path,
-                pubkey,
-                engine_resource="resources/engine",
-                require_engine_file=True,
-            )
-            patch_config.patch_config(
-                config_path,
-                pubkey,
-                engine_resource="resources/engine",
-                require_engine_file=True,
-            )
+            for _ in range(2):
+                patch_config.patch_config(
+                    config_path,
+                    pubkey,
+                    engine_resource="resources/engine",
+                    require_engine_file=True,
+                    models_resource="resources/models",
+                    require_models_files=True,
+                )
             patched = json.loads(config_path.read_text(encoding="utf-8"))
             self.assertEqual(patched["plugins"]["updater"]["pubkey"], pubkey)
             self.assertEqual(
                 patched["bundle"]["resources"],
-                ["resources/seed.db", "resources/engine"],
+                ["resources/seed.db", "resources/engine", "resources/models"],
             )
 
-    def test_rejects_placeholder_and_missing_engine(self) -> None:
+    def test_rejects_placeholder_and_missing_resources(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             base = Path(raw)
             config_path = base / "tauri.conf.json"
@@ -300,6 +301,65 @@ class ConfigPatchTests(unittest.TestCase):
                     pubkey,
                     engine_resource="resources/engine",
                     require_engine_file=True,
+                )
+            with self.assertRaises(patch_config.ConfigPatchError):
+                patch_config.patch_config(
+                    config_path,
+                    pubkey,
+                    models_resource="resources/models",
+                    require_models_files=True,
+                )
+            empty_models = base / "resources" / "models"
+            empty_models.mkdir(parents=True)
+            with self.assertRaises(patch_config.ConfigPatchError):
+                patch_config.patch_config(
+                    config_path,
+                    pubkey,
+                    models_resource="resources/models",
+                    require_models_files=True,
+                )
+
+
+class BundledModelResourcesTests(unittest.TestCase):
+    def test_active_model_resources_match_registry_and_source(self) -> None:
+        resources = ROOT / "GUIWorkStation" / "src-tauri" / "resources" / "models"
+        source = ROOT / "backend" / "app" / "models"
+        seed_db = ROOT / "GUIWorkStation" / "src-tauri" / "resources" / "seed.db"
+        connection = sqlite3.connect(f"file:{seed_db}?mode=ro", uri=True)
+        try:
+            rows = connection.execute(
+                "SELECT m.id, m.path, m.manifest_path, m.sha256 FROM model_registry r "
+                "JOIN models m ON m.id = r.model_id WHERE m.retired_at IS NULL ORDER BY m.id"
+            ).fetchall()
+        finally:
+            connection.close()
+        self.assertTrue(rows)
+        self.assertEqual((resources / "memory_feature_stats.json").read_bytes(),
+                         (source / "memory_feature_stats.json").read_bytes())
+        self.assertEqual((resources / "memory_feature_stats_full.json").read_bytes(),
+                         (source / "memory_feature_stats_full.json").read_bytes())
+        for model_id, raw_path, manifest_path, expected_sha in rows:
+            name = Path(raw_path).name
+            bundled = resources / name
+            self.assertTrue(bundled.is_file(), f"active model #{model_id} missing bundled {name}")
+            self.assertEqual(
+                hashlib.sha256(bundled.read_bytes()).hexdigest().lower(),
+                str(expected_sha).lower(),
+                f"active model #{model_id} bundled hash does not match seed registry",
+            )
+            self.assertEqual(
+                bundled.read_bytes(),
+                (source / name).read_bytes(),
+                f"bundled {name} drifts from backend/app/models",
+            )
+            if manifest_path:
+                manifest_name = Path(manifest_path).name
+                bundled_manifest = resources / manifest_name
+                self.assertTrue(bundled_manifest.is_file(), f"missing bundled {manifest_name}")
+                self.assertEqual(
+                    bundled_manifest.read_bytes(),
+                    (source / manifest_name).read_bytes(),
+                    f"bundled {manifest_name} drifts from backend/app/models",
                 )
 
 

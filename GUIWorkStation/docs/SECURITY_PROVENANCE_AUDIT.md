@@ -10,7 +10,8 @@ the application does and does not do.
 
 | Boundary | Trust / control |
 | --- | --- |
-| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened without modification; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by Machine Test. The desktop EXE requires an elevated Administrator token at startup; a non-elevated launch shows Access Denied and privileged commands enforce the same guard in Rust. |
+| Analyst's workspace & evidence | Owned by the analyst. Source databases are opened without modification; sync snapshots via `VACUUM INTO`. Nothing on the host is modified by a Machine Test scan. The desktop EXE requires an elevated Administrator token at startup; a non-elevated launch shows Access Denied and privileged commands enforce the same guard in Rust. Optional Microsoft Sysmon installation is a separate, explicitly confirmed host change handled by `sysmon.rs`. |
+| Optional Sysmon install | Only runs on Windows from the explicit Machine Test `Install Sysmon` action after EULA acceptance and confirmation. Downloads the official Microsoft Sysmon archive over HTTPS, checks the final redirect stays on a Microsoft host, bounds archive/entry sizes, extracts only root `Sysmon64.exe`, requires a valid Microsoft Authenticode signature before execution, refuses when Sysmon is already present, installs with the bundled conservative config and records start/success/failure in the audit chain. |
 | Integrated workstation database | App-owned SQLite file at `<app_data>/workstation.db`. All mutations go through Rust commands; the renderer has no direct filesystem/DB access. |
 | Python engine sidecar | Executes ML/parser/acquisition code with the Administrator privileges of the elevated workstation process. Treat `forensic-engine.exe` / `engine/` as application code; it is not a sandbox. It receives one request per process and never writes the integrated database. |
 | Renderer (webview) | Runs the bundled React build under a strict CSP (`tauri.conf.json` `app.security.csp`). Commands are allow-listed in `src-tauri/src/lib.rs`; capabilities grant `dialog`, `opener`, `process`, `updater` and `core:default` only to the `main` window. |
@@ -27,13 +28,31 @@ locally running Discord desktop client, as described below.
 
 ## Evidence integrity
 
-### Machine Test (non-modifying acquisition)
+### Machine Test (non-modifying scans; optional separate Sysmon installation)
 
-- **Non-modifying sources only:** `wevtutil` exports event channels; PowerShell/
-  CIM queries command lines; Volatility 3 only reads an already-existing
-  memory dump. The app never stops/terminates processes, deletes or modifies
-  logs/registry/files, changes firewall/AV settings, quarantines, or captures
-  memory itself.
+- **Non-modifying sources only during scans:** `wevtutil` exports event channels;
+  PowerShell/CIM queries command lines; Volatility 3 only reads an
+  already-existing memory dump. Machine Test scans never stop/terminate
+  processes, delete or modify logs/registry/files, change services, firewall/AV
+  settings or host configuration, quarantine, or capture memory itself.
+- **Optional Sysmon installation is separate, explicit and audited:** when
+  Sysmon is missing, Machine Test offers an `Install Sysmon` control that opens
+  a confirmation dialog. Nothing happens until the analyst accepts the Microsoft
+  Sysinternals license terms and confirms. The Rust host downloads
+  `https://download.sysinternals.com/files/Sysmon.zip` over HTTPS (redirects
+  limited and restricted to Microsoft hosts), bounds archive/entry sizes,
+  extracts only a root `Sysmon64.exe`, verifies via PowerShell
+  `Get-AuthenticodeSignature` that the status is `Valid` with a Microsoft
+  Windows Publisher/Microsoft Corporation subject, Microsoft Corporation issuer
+  and a signer thumbprint before executing it, installs it with
+  `-accepteula -i <bundled sysmon-config.xml>`, verifies the service, driver
+  and `Microsoft-Windows-Sysmon/Operational` channel, and appends
+  `sysmon_install_started`, `sysmon_installed` or `sysmon_install_failed`
+  entries (with URLs, SHA-256 hashes, signature details, installer output and
+  status). Existing Sysmon installations are never overwritten, installation
+  is serialized in-process, and scans never trigger it. Declining leaves the
+  channel reported honestly as unavailable. Installer work files are kept under
+  `<app_data>/sysmon/installs/<install_id>/`; there is no automatic uninstall.
 - **Fresh per-scan directory:** every scan writes into
   `<workspace>/evidence/machine_scans/<scan_id>/` created with
   `mkdir(exist_ok=False)`; each artifact is recorded in `ws_scan_artifacts`
@@ -164,6 +183,7 @@ Table `ws_audit_log` (see `src-tauri/src/db.rs`):
 | `update_check_failed` | Updater check failed (error text, current version). |
 | `update_available` / `update_checked` | Updater check found an update / confirmed up to date (versions, URL, notes ≤ 1000 chars). |
 | `update_install_started` / `update_installed` / `update_install_failed` | Signed installer flow outcomes (`verified_signature: true` on success). |
+| `sysmon_install_started` / `sysmon_installed` / `sysmon_install_failed` | Explicitly confirmed optional Sysmon installation: start records EULA acceptance, prior status, source URL and bundled config hash; success records verified Microsoft Authenticode details, zip/exe/config SHA-256, installer output and post-install service/driver/channel status; failure records the error. |
 
 Audit failures are best-effort in the sense that they never silently mask the
 primary operation error; integrity verification is always available to the
@@ -223,8 +243,9 @@ Full signing workflow: [UPDATER_AND_SIGNING.md](UPDATER_AND_SIGNING.md).
 - Browser preview (`npm run dev` without Tauri) serves only a static
   metadata-only snapshot (`public/dev-data.json`). Every privileged action
   (sync, workspace switch, engine jobs, labelling, staging, candidate
-  registration, updates, data-pack check/install, report writes to disk, DB
-  writes) is disabled with an honest message instead of being simulated.
+  registration, updates, data-pack check/install, optional Sysmon installation,
+  report writes to disk, DB writes) is disabled with an honest message instead
+  of being simulated.
 - External links are opened through `tauri-plugin-opener`; reports can be
   saved with the native dialog or downloaded in preview.
 - Error boundary wraps the shell; job events are scoped by `job_id`.
@@ -232,4 +253,7 @@ Full signing workflow: [UPDATER_AND_SIGNING.md](UPDATER_AND_SIGNING.md).
   `denseTables`, `consoleFollow`) are all wired to real behaviour. The
   previous dead `autoSync` toggle was removed; sync is manual by design.
 - Update check on desktop runs automatically once per mount of TopBar plus a
-  manual Check button; nothing installs automatically.
+  manual Check button against the fixed public GitHub Releases channel
+  endpoints; nothing is downloaded or installed until the analyst confirms
+  **Install update** in Settings, and the installer signature is verified
+  before execution.
