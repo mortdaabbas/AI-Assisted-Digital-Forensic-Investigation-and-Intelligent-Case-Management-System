@@ -590,6 +590,38 @@ class ScoringImportTests(TempDbTestCase):
             self.conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1
         )
 
+    def test_new_active_model_does_not_reassign_historic_scoring_run(self) -> None:
+        db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        run = self.conn.execute(
+            "SELECT model_id, model_link FROM runs "
+            "WHERE external_id = 'eventlog:Part1'"
+        ).fetchone()
+        self.assertEqual(run["model_id"], self.eventlog_model)
+        self.assertEqual(run["model_link"], "scoring_model_used")
+
+        new_model = store.record_model(
+            self.conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            feature_schema_version="eventlog_v2",
+            dataset_id=self.dataset_id,
+        )
+        db_backfill.refresh_model_registry(self.conn)
+        self.assertNotEqual(new_model, self.eventlog_model)
+
+        counts = db_backfill.ingest_scoring(self.conn, self.scoring_path)
+        self.assertEqual(
+            counts,
+            {"scoring_runs": 0, "scoring_updated": 0, "scoring_features": 0},
+        )
+        run = self.conn.execute(
+            "SELECT model_id, model_link FROM runs "
+            "WHERE external_id = 'eventlog:Part1'"
+        ).fetchone()
+        self.assertEqual(run["model_id"], self.eventlog_model)
+        self.assertEqual(run["model_link"], "scoring_model_used")
+
     def test_missing_or_invalid_scoring_file_is_a_noop(self) -> None:
         counts = db_backfill.ingest_scoring(
             self.conn, self.tmpdir / "missing.json"
@@ -836,6 +868,45 @@ class TestSamplesImportTests(TempDbTestCase):
             ).fetchone()[0],
             2,
         )
+
+    def test_model_audit_hash_pins_the_scoring_model(self) -> None:
+        conn = self.init()
+        old_model = store.record_model(
+            conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            sha256="a" * 64,
+            feature_schema_version="eventlog-raw-v1",
+        )
+        store.record_model(
+            conn,
+            "eventlog",
+            version="xgboost_eventlog_model",
+            path="backend/app/models/xgboost_eventlog_model.json",
+            sha256="b" * 64,
+            feature_schema_version="eventlog-raw-v1",
+        )
+        db_backfill.refresh_model_registry(conn)
+        path = self._write_samples()
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["model_audit"] = {
+            "artifacts": {
+                "xgboost_eventlog_model.json": {
+                    "present": True,
+                    "sha256": "a" * 64,
+                }
+            }
+        }
+        path.write_text(json.dumps(payload), encoding="utf-8")
+
+        db_backfill.ingest_test_samples(conn, path)
+        run = conn.execute(
+            "SELECT model_id, model_link FROM runs "
+            "WHERE external_id = 'test_samples:eventlog:Test1'"
+        ).fetchone()
+        self.assertEqual(run["model_id"], old_model)
+        self.assertEqual(run["model_link"], "test_sample_model_used")
 
 
 class EvaluationProvenanceTests(TempDbTestCase):

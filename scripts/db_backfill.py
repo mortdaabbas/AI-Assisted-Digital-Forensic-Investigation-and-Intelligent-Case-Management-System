@@ -121,8 +121,14 @@ DATASET_REGISTRY: list[dict] = [
         "kind": "csv",
         "origin": (
             "windows-apt-2025/Windows-APT 2025 A Dataset for APT-Inspired "
-            "Attack/combined.csv + atomic-red-team + AInception SL300 "
-            "variants 7 and 10 (SL300_variant_7.zip, SL300_variant_10.zip)"
+            "Attack/combined.csv + atomic-red-team + Atomic-EVTX archive "
+            "(atomic-evtx-main.zip) + AInception SL300 variants 7 and 10 "
+            "(SL300_variant_7.zip, SL300_variant_10.zip)"
+        ),
+        "origin_display": (
+            "Windows-APT 2025 combined.csv + atomic-red-team + Atomic-EVTX "
+            "archive (atomic-evtx-main.zip) + AInception SL300 variants 7 "
+            "and 10 (SL300_variant_7.zip, SL300_variant_10.zip)"
         ),
     },
     {
@@ -160,6 +166,8 @@ def origin_path(entry: dict) -> Path | None:
 
 def display_path(entry: dict) -> str:
     """Path shown in the UI: the original dataset location when known."""
+    if entry.get("origin_display"):
+        return str(entry["origin_display"])
     origin = origin_path(entry)
     if origin is not None:
         return str(origin).replace("\\", "/")
@@ -248,6 +256,71 @@ def find_model(
         (engine,),
     ).fetchone()
     return (row, "inferred_latest") if row else (None, None)
+
+
+def _model_matches_hint(row, hint: str | None) -> bool:
+    """Whether a model row's artifact path is described by an export hint.
+
+    Event Log exports historically record only the generic artifact filename
+    (``xgboost_eventlog_model.json``), which every retrained version shares.
+    Such a hint identifies the artifact family, not a specific version.
+    """
+    if not hint:
+        return True
+    hint_norm = str(hint).strip().replace("\\", "/")
+    path_norm = str(row["path"] or "").strip().replace("\\", "/")
+    if not hint_norm or not path_norm:
+        return False
+    return (
+        path_norm == hint_norm
+        or path_norm.endswith("/" + hint_norm)
+        or path_norm.rsplit("/", 1)[-1] == hint_norm
+    )
+
+
+def find_model_by_sha256(
+    conn, engine: str, digest: str | None
+) -> object | None:
+    """Resolve a model row from an exported artifact SHA-256, when recorded."""
+    if not isinstance(digest, str) or not digest.strip():
+        return None
+    return conn.execute(
+        "SELECT * FROM models WHERE engine = ? AND lower(sha256) = lower(?) "
+        "ORDER BY (retired_at IS NULL) DESC, id DESC LIMIT 1",
+        (engine, digest.strip()),
+    ).fetchone()
+
+
+def _audit_model(conn, engine: str, payload: dict) -> object | None:
+    """Resolve the exact model hash named by ``model_audit`` in a report."""
+    audit = payload.get("model_audit")
+    if not isinstance(audit, dict):
+        return None
+    artifacts = audit.get("artifacts")
+    if not isinstance(artifacts, dict):
+        return None
+    artifact_name = None
+    if engine == "eventlog":
+        artifact_name = "xgboost_eventlog_model.json"
+    elif engine == "memory":
+        memory = audit.get("memory")
+        if isinstance(memory, dict):
+            selection = memory.get("model_selection")
+            if isinstance(selection, str) and selection:
+                artifact_name = selection
+        if not artifact_name:
+            for candidate in (
+                "xgboost_memory_full_model.json",
+                "xgboost_memory_model.json",
+            ):
+                if candidate in artifacts:
+                    artifact_name = candidate
+                    break
+    if not artifact_name:
+        return None
+    info = artifacts.get(artifact_name)
+    digest = info.get("sha256") if isinstance(info, dict) else None
+    return find_model_by_sha256(conn, engine, digest)
 
 
 def find_run_model(conn, engine: str, items) -> tuple[object | None, str | None]:
@@ -1101,9 +1174,39 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
                 metadata=case_meta,
             )
 
+            external_id = f"{engine}:{capture}"
+            existing = conn.execute(
+                "SELECT id, feature_id, model_id, dataset_id, source_document_id, "
+                "external_id, thresholds_json, feature_version, model_link, "
+                "probability, ground_truth_label, risk, verdict, config_json, "
+                "evaluation_kind, score_source, holdout_kind, holdout_probability, "
+                "holdout_risk, holdout_verdict "
+                "FROM runs WHERE engine = ? AND external_id = ?",
+                (engine, external_id),
+            ).fetchone()
+
             hint = entry.get("model_used")
             hint = hint if isinstance(hint, str) and hint else None
-            model, link = find_model(conn, engine, hint)
+            model = _audit_model(conn, engine, entry)
+            link = "model_used" if model is not None else None
+            if (
+                model is None
+                and existing is not None
+                and existing["model_id"] is not None
+            ):
+                # Exports without a content-hash pin do not prove which
+                # registry row produced old scores. Keep the recorded link
+                # instead of silently reassigning history when a newer model
+                # becomes active at the same artifact path.
+                recorded = conn.execute(
+                    "SELECT * FROM models WHERE id = ?",
+                    (int(existing["model_id"]),),
+                ).fetchone()
+                if recorded is not None and _model_matches_hint(recorded, hint):
+                    model = recorded
+                    link = existing["model_link"]
+            if model is None:
+                model, link = find_model(conn, engine, hint)
             model_id = int(model["id"]) if model is not None else None
             dataset_id = model["dataset_id"] if model is not None else None
             model_schema = (
@@ -1114,7 +1217,6 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
             probability = _capture_probability(entry)
             risk = _capture_risk(entry, probability)
             verdict = str(entry.get("verdict") or "").upper() or None
-            external_id = f"{engine}:{capture}"
             config = {
                 "capture": capture,
                 "source": rel,
@@ -1122,16 +1224,6 @@ def ingest_scoring(conn, path: str | Path | None = None) -> dict[str, int]:
             }
             if entry.get("total_events") is not None:
                 config["total_events"] = entry.get("total_events")
-
-            existing = conn.execute(
-                "SELECT id, feature_id, model_id, dataset_id, source_document_id, "
-                "external_id, thresholds_json, feature_version, model_link, "
-                "probability, ground_truth_label, risk, verdict, config_json, "
-                "evaluation_kind, score_source, holdout_kind, holdout_probability, "
-                "holdout_risk, holdout_verdict "
-                "FROM runs WHERE engine = ? AND external_id = ?",
-                (engine, external_id),
-            ).fetchone()
 
             feature_payload, feature_schema, feature_status = (
                 _eventlog_feature_payload(entry, capture, rel, model_schema)
@@ -1357,7 +1449,11 @@ def ingest_test_samples(conn, path: str | Path | None = None) -> dict[str, int]:
                 continue
 
             hint = _model_artifact_name(result.get("model_used"))
-            model, link = find_model(conn, engine, hint)
+            model = _audit_model(conn, engine, payload)
+            if model is not None:
+                link = "model_used"
+            else:
+                model, link = find_model(conn, engine, hint)
             model_id = int(model["id"]) if model is not None else None
             dataset_id = model["dataset_id"] if model is not None else None
             model_schema = (

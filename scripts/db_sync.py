@@ -447,17 +447,27 @@ def _import_dataset(
         summary.update(labels)
     rel_path = _relative(path)
     existing = store.get_dataset_by_name(conn, dataset_name)
+    try:
+        previous = json.loads((existing or {}).get("label_counts_json") or "{}")
+    except (TypeError, ValueError):
+        previous = {}
+    registry_entry = next(
+        (
+            entry
+            for entry in db_backfill.DATASET_REGISTRY
+            if entry.get("name") == dataset_name
+        ),
+        None,
+    )
+    if registry_entry and registry_entry.get("origin"):
+        summary["origin"] = db_backfill.display_path(registry_entry)
+    elif previous.get("origin") and "origin" not in summary:
+        summary["origin"] = previous["origin"]
+    summary["local_path"] = rel_path
     if existing and existing.get("path") != rel_path:
         # A registry placeholder (for example archive/Obfuscated-MalMem2022.parquet)
         # is superseded by the exported results file, so keep one row per dataset.
         dataset_id = int(existing["id"])
-        try:
-            previous = json.loads(existing.get("label_counts_json") or "{}")
-        except (TypeError, ValueError):
-            previous = {}
-        if previous.get("origin") and "origin" not in summary:
-            summary["origin"] = previous["origin"]
-        summary["local_path"] = rel_path
         conn.execute(
             "UPDATE datasets SET path = ?, rows = ?, label_counts_json = ? WHERE id = ?",
             (
