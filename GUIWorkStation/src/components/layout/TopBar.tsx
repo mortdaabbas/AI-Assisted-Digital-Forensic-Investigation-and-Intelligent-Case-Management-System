@@ -1,11 +1,23 @@
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
-import { Menu, RefreshCw, Search, CloudDownload, CircleAlert, CheckCircle2, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  Menu,
+  RefreshCw,
+  Search,
+  CloudDownload,
+  CircleAlert,
+  CheckCircle2,
+  Sparkles,
+  ChevronDown,
+  History,
+  X,
+} from "lucide-react";
 import { useBootstrap, useCheckUpdates, useSyncNow } from "@/lib/queries";
 import { api } from "@/lib/api";
 import { useAppStore } from "@/store/app";
 import { cn } from "@/lib/cn";
 import { relativeTime } from "@/lib/format";
+import { currentChangelog, parseReleaseNotes } from "@/lib/changelog";
 import { StatusDot } from "@/components/ui/Badge";
 
 const TITLES: Array<{ test: (path: string) => boolean; title: string; eyebrow: string }> = [
@@ -39,6 +51,23 @@ export function TopBar() {
   const updateInfo = checkUpdates.data;
   const autoChecked = useRef(false);
   const manualCheck = useRef(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const changelogRef = useRef<HTMLDivElement>(null);
+  const versionLabel = data?.app.display_version || "1.0beta";
+  const versionFull = data?.app.version || "1.0.0-beta.1";
+  const bundledRelease = currentChangelog(versionFull, versionLabel);
+  const serverNotes = updateInfo?.update_available
+    ? parseReleaseNotes(updateInfo.release_notes)
+    : [];
+  const showingNewerUpdate = serverNotes.length > 0;
+  const latestRelease = showingNewerUpdate
+    ? {
+        version: updateInfo?.latest_app_version || "New update",
+        label: updateInfo?.latest_app_version || "Update",
+        date: "",
+        changes: serverNotes,
+      }
+    : bundledRelease;
 
   useEffect(() => {
     // Check GitHub Releases automatically in the desktop app; installation always
@@ -49,6 +78,28 @@ export function TopBar() {
     manualCheck.current = false;
     checkUpdates.mutate(updateChannel);
   }, [checkUpdates, updateChannel]);
+
+  useEffect(() => {
+    setChangelogOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!changelogOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (changelogRef.current && !changelogRef.current.contains(event.target as Node)) {
+        setChangelogOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setChangelogOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [changelogOpen]);
 
   return (
     <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/72 backdrop-blur-xl">
@@ -104,9 +155,84 @@ export function TopBar() {
           {checkUpdates.isPending ? "Checking…" : updateInfo?.update_available ? `Update ${updateInfo.latest_app_version}` : "Updates"}
         </button>
 
-        <div className="hidden items-center gap-2 rounded-xl border border-white/7 bg-white/[0.03] px-3 py-2 sm:flex">
-          <span className="font-mono text-[10px] text-mist-500">v</span>
-          <span className="font-mono text-[11px] font-semibold text-mist-200">{data?.app.display_version || "1.0beta"}</span>
+        <div ref={changelogRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setChangelogOpen((open) => !open)}
+            aria-expanded={changelogOpen}
+            aria-haspopup="dialog"
+            aria-controls="topbar-changelog-popover"
+            data-testid="changelog-toggle"
+            title="Latest update and Log Changes"
+            className={cn(
+              "flex h-9 items-center gap-2 rounded-xl border px-2.5 transition",
+              changelogOpen
+                ? "border-bronze-300/40 bg-bronze-400/10 text-bronze-100"
+                : "border-white/7 bg-white/[0.03] text-mist-300 hover:border-bronze-300/35 hover:text-bronze-100",
+            )}
+          >
+            <span className="font-mono text-[10px] text-mist-500">v</span>
+            <span className="font-mono text-[11px] font-semibold text-mist-200">{versionLabel}</span>
+            <span className="h-3.5 w-px bg-white/10" />
+            <History className="h-3.5 w-3.5 text-bronze-300" />
+            <span className="hidden text-[11px] font-semibold sm:inline">Log Changes</span>
+            {showingNewerUpdate && <span className="h-1.5 w-1.5 rounded-full bg-bronze-300" aria-hidden="true" />}
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", changelogOpen && "rotate-180")} />
+          </button>
+          {changelogOpen && (
+            <div
+              id="topbar-changelog-popover"
+              role="dialog"
+              aria-label="Latest update Log Changes"
+              data-testid="changelog-dropdown"
+              className="absolute right-0 top-full z-50 mt-2 w-[min(430px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-bronze-300/20 bg-ink-900/98 shadow-2xl backdrop-blur-xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-white/8 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="eyebrow text-[9.5px] text-bronze-300/90">Latest Update</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="display text-[13px] font-semibold text-mist-50">Log Changes</span>
+                    <span className="rounded-md border border-bronze-300/20 bg-bronze-400/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-bronze-200">
+                      {showingNewerUpdate ? latestRelease.version : versionLabel}
+                    </span>
+                    {latestRelease.date && (
+                      <span className="font-mono text-[9.5px] text-mist-500">{latestRelease.date}</span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChangelogOpen(false)}
+                  aria-label="Close Log Changes"
+                  className="icon-btn !h-7 !w-7 shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="max-h-[min(60vh,360px)] overflow-y-auto px-4 py-3">
+                <ul className="space-y-2.5">
+                  {latestRelease.changes.map((change, index) => (
+                    <li key={index} className="flex gap-2.5 text-[11px] leading-relaxed text-mist-300">
+                      <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-bronze-300" aria-hidden="true" />
+                      <span>{change}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-white/6 bg-white/[0.02] px-4 py-2 text-[10px] text-mist-500">
+                <span className="truncate font-mono">
+                  {showingNewerUpdate ? `New update: ${latestRelease.version}` : `Signed build ${versionFull}`}
+                </span>
+                <Link
+                  to="/settings"
+                  onClick={() => setChangelogOpen(false)}
+                  className="shrink-0 font-semibold text-bronze-200 transition hover:text-bronze-100"
+                >
+                  Update settings
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

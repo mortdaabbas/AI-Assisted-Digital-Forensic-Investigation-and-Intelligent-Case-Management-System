@@ -504,6 +504,7 @@ fn commit_synced_database(
         changed,
         update_available: base.update_available,
         latest_app_version: base.latest_app_version.clone(),
+        release_notes: base.release_notes.clone(),
     })
 }
 

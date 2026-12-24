@@ -108,6 +108,29 @@ describe("SysmonPanel optional installation flow", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("renders the confirmation dialog in a body portal so panel stacking contexts cannot clip it", async () => {
+    window.__TAURI_INTERNALS__ = {
+      invoke: vi.fn(async () => MISSING_STATUS),
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    const { container } = renderPanel();
+    expect(await screen.findByText("Sysmon not installed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Install Sysmon$/i }));
+
+    const dialog = await screen.findByRole("dialog");
+    const overlay = screen.getByTestId("sysmon-dialog-overlay");
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.closest('[data-testid="sysmon-panel"]')).toBeNull();
+    expect(overlay.parentElement).toBe(document.body);
+    expect(overlay).toHaveClass("fixed", "inset-0", "z-[100]");
+    expect(dialog).toHaveClass("max-h-[90vh]");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(document.body.style.overflow).toBe("");
+  });
+
   it("keeps the host unchanged and reports honest status when the analyst cancels", async () => {
     const invoke = vi.fn(async (command: string) => {
       if (command === "get_sysmon_status") return MISSING_STATUS;

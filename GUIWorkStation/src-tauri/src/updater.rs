@@ -96,6 +96,7 @@ fn apply_update_status(
     app: &AppHandle,
     update_available: bool,
     latest_version: Option<String>,
+    release_notes: Option<String>,
     message: String,
     audit_kind: &str,
     audit_subject: &str,
@@ -109,6 +110,7 @@ fn apply_update_status(
     let mut status = state.sync_status();
     status.update_available = Some(update_available);
     status.latest_app_version = latest_version;
+    status.release_notes = release_notes;
     status.message = message;
     state.set_sync_status(status.clone());
     if let Ok(conn) = db::open_db(&state.db_path) {
@@ -179,7 +181,7 @@ pub async fn check_for_updates(app: AppHandle, channel: String) -> Result<SyncSt
                 .clone()
                 .unwrap_or_default()
                 .chars()
-                .take(1000)
+                .take(4000)
                 .collect();
             let published_at = update.date.map(|date| date.to_string());
             let message = format!(
@@ -203,6 +205,7 @@ pub async fn check_for_updates(app: AppHandle, channel: String) -> Result<SyncSt
                 &app,
                 true,
                 Some(version.clone()),
+                Some(notes.clone()),
                 message,
                 "update_available",
                 &version,
@@ -226,6 +229,7 @@ pub async fn check_for_updates(app: AppHandle, channel: String) -> Result<SyncSt
             apply_update_status(
                 &app,
                 false,
+                None,
                 None,
                 message,
                 "update_checked",

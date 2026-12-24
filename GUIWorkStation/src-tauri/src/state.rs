@@ -25,6 +25,8 @@ pub struct SyncStatus {
     pub update_available: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest_app_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub release_notes: Option<String>,
 }
 
 pub struct RunningJob {
@@ -318,6 +320,7 @@ impl AppState {
             changed: 0,
             update_available: None,
             latest_app_version: None,
+            release_notes: None,
         };
         drop(conn);
 
@@ -361,6 +364,7 @@ impl AppState {
                 changed: 0,
                 update_available: None,
                 latest_app_version: None,
+                release_notes: None,
             })
     }
 

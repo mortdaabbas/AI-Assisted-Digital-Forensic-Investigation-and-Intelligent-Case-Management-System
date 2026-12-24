@@ -314,6 +314,7 @@ export interface SyncStatus {
   changed: number;
   update_available?: boolean;
   latest_app_version?: string | null;
+  release_notes?: string | null;
 }
 
 export interface ScanSession {

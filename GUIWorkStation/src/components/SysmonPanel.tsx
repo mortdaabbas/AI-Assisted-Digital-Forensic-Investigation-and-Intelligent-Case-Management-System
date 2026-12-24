@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -48,6 +49,15 @@ export function SysmonPanel({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [dialogOpen, installing]);
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [dialogOpen]);
 
   const openDialog = () => {
     setAccepted(false);
@@ -239,118 +249,123 @@ export function SysmonPanel({
         </div>
       ) : null}
 
-      {dialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/80 p-4 backdrop-blur-sm">
+      {dialogOpen &&
+        createPortal(
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sysmon-dialog-title"
-            className="panel max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-ink-950/80 p-4 backdrop-blur-sm"
+            data-testid="sysmon-dialog-overlay"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="eyebrow">Explicit confirmation required</div>
-                <h3 id="sysmon-dialog-title" className="display mt-1 text-lg font-semibold text-mist-50">
-                  Install Microsoft Sysmon on this host?
-                </h3>
-              </div>
-              <button
-                type="button"
-                className="btn btn-ghost !p-1.5"
-                onClick={closeDialog}
-                disabled={installing}
-                aria-label="Close Sysmon installation dialog"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3 text-xs leading-relaxed text-mist-300">
-              <p>
-                This is a separate, analyst-confirmed host change and is never triggered by running a Machine Test
-                scan. Sysmon stays resident across reboots and writes events to{" "}
-                <span className="font-mono text-mist-100">Microsoft-Windows-Sysmon/Operational</span>.
-              </p>
-              <ul className="space-y-2">
-                {[
-                  "Download the official Microsoft Sysinternals Sysmon archive over HTTPS from download.sysinternals.com.",
-                  "Extract only Sysmon64.exe and verify its Microsoft Authenticode signature before executing it.",
-                  "Install Sysmon with the bundled conservative configuration (process creation, high-signal network and DNS, non-Microsoft drivers, remote thread creation, process access and persistence events; high-volume image-load, pipe, raw-disk, clipboard and deletion telemetry disabled).",
-                  "Verify the service, driver and event channel, then record URLs, SHA-256 hashes, signature details and the outcome in the hash-chained audit log.",
-                ].map((step, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-pulse-400/15 font-mono text-[9px] text-pulse-200">
-                      {index + 1}
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3 font-mono text-[10px] leading-relaxed text-mist-400">
-                <div className="break-all">download: {status?.download_url || "https://download.sysinternals.com/files/Sysmon.zip"}</div>
-                <div className="mt-1 break-all">config sha256: {status?.config_sha256 || "unavailable"}</div>
-              </div>
-              <p className="text-[11px] text-mist-400">
-                Existing Sysmon installations are never overwritten. Cancel to leave this host unchanged; scans will
-                report the channel as unavailable.
-              </p>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.02] p-3.5">
-              <label className="flex cursor-pointer items-start gap-2.5 text-[11.5px] leading-relaxed text-mist-200">
-                <input
-                  type="checkbox"
-                  checked={accepted}
-                  onChange={(event) => setAccepted(event.target.checked)}
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sysmon-dialog-title"
+              className="panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden p-5 sm:p-6"
+            >
+              <div className="flex shrink-0 items-start justify-between gap-4">
+                <div>
+                  <div className="eyebrow">Explicit confirmation required</div>
+                  <h3 id="sysmon-dialog-title" className="display mt-1 text-lg font-semibold text-mist-50">
+                    Install Microsoft Sysmon on this host?
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost !p-1.5"
+                  onClick={closeDialog}
                   disabled={installing}
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-pulse-400"
-                />
-                <span>
-                  I have read and accept the Microsoft Sysinternals license terms and confirm installing Sysmon on this
-                  host.
-                </span>
-              </label>
-              <button
-                type="button"
-                className="btn btn-ghost mt-2 !py-1 !text-[10.5px]"
-                onClick={() => void api.openExternal(eulaUrl)}
-                disabled={installing}
-              >
-                <ExternalLink className="h-3 w-3" /> Open Microsoft Sysinternals license terms
-              </button>
-            </div>
-
-            {installError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl border border-coral-400/20 bg-coral-500/8 px-3 py-2.5 text-[11px] leading-relaxed text-coral-200"
-              >
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{installError}</span>
+                  aria-label="Close Sysmon installation dialog"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            )}
 
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-white/5 pt-4">
-              <button type="button" className="btn !py-1.5 !text-[11px]" onClick={closeDialog} disabled={installing}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary !py-1.5 !text-[11px]"
-                onClick={() => void confirmInstall()}
-                disabled={!accepted || installing}
-              >
-                {installing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ShieldCheck className="h-3.5 w-3.5" />
+              <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 text-xs leading-relaxed text-mist-300">
+                <p>
+                  This is a separate, analyst-confirmed host change and is never triggered by running a Machine Test
+                  scan. Sysmon stays resident across reboots and writes events to{" "}
+                  <span className="font-mono text-mist-100">Microsoft-Windows-Sysmon/Operational</span>.
+                </p>
+                <ul className="space-y-2">
+                  {[
+                    "Download the official Microsoft Sysinternals Sysmon archive over HTTPS from download.sysinternals.com.",
+                    "Extract only Sysmon64.exe and verify its Microsoft Authenticode signature before executing it.",
+                    "Install Sysmon with the bundled conservative configuration (process creation, high-signal network and DNS, non-Microsoft drivers, remote thread creation, process access and persistence events; high-volume image-load, pipe, raw-disk, clipboard and deletion telemetry disabled).",
+                    "Verify the service, driver and event channel, then record URLs, SHA-256 hashes, signature details and the outcome in the hash-chained audit log.",
+                  ].map((step, index) => (
+                    <li key={index} className="flex items-start gap-2">
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-pulse-400/15 font-mono text-[9px] text-pulse-200">
+                        {index + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3 font-mono text-[10px] leading-relaxed text-mist-400">
+                  <div className="break-all">download: {status?.download_url || "https://download.sysinternals.com/files/Sysmon.zip"}</div>
+                  <div className="mt-1 break-all">config sha256: {status?.config_sha256 || "unavailable"}</div>
+                </div>
+                <p className="text-[11px] text-mist-400">
+                  Existing Sysmon installations are never overwritten. Cancel to leave this host unchanged; scans will
+                  report the channel as unavailable.
+                </p>
+
+                <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.02] p-3.5">
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[11.5px] leading-relaxed text-mist-200">
+                    <input
+                      type="checkbox"
+                      checked={accepted}
+                      onChange={(event) => setAccepted(event.target.checked)}
+                      disabled={installing}
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-pulse-400"
+                    />
+                    <span>
+                      I have read and accept the Microsoft Sysinternals license terms and confirm installing Sysmon on this
+                      host.
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost mt-2 !py-1 !text-[10.5px]"
+                    onClick={() => void api.openExternal(eulaUrl)}
+                    disabled={installing}
+                  >
+                    <ExternalLink className="h-3 w-3" /> Open Microsoft Sysinternals license terms
+                  </button>
+                </div>
+
+                {installError && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-start gap-2 rounded-xl border border-coral-400/20 bg-coral-500/8 px-3 py-2.5 text-[11px] leading-relaxed text-coral-200"
+                  >
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{installError}</span>
+                  </div>
                 )}
-                {installing ? "Installing Sysmon…" : "Confirm and install Sysmon"}
-              </button>
+              </div>
+
+              <div className="mt-5 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/5 pt-4">
+                <button type="button" className="btn !py-1.5 !text-[11px]" onClick={closeDialog} disabled={installing}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary !py-1.5 !text-[11px]"
+                  onClick={() => void confirmInstall()}
+                  disabled={!accepted || installing}
+                >
+                  {installing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  )}
+                  {installing ? "Installing Sysmon…" : "Confirm and install Sysmon"}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </Panel>
   );
 }
