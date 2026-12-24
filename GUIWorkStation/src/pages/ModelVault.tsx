@@ -45,32 +45,18 @@ import {
   truncateMiddle,
 } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import {
+  hashStatus,
+  isActiveModel,
+  modelVaultStats,
+  needsAttention,
+} from "@/lib/modelVault";
 import type { Model } from "@/types";
 
 type VaultFilter = "all" | "active" | "retired" | "attention";
 
 function metricValue(value: unknown): string {
   return typeof value === "number" ? formatPercent(value) : "—";
-}
-
-function hashStatus(model: Model): { ok: boolean | null; label: string; detail: string } {
-  if (!model.artifact_exists) {
-    return { ok: false, label: "Artifact missing", detail: "The model file recorded in the database does not exist on disk." };
-  }
-  if (!model.sha256) {
-    return { ok: null, label: "No recorded hash", detail: "The database has no registered SHA-256 for this model artifact, so integrity cannot be verified." };
-  }
-  if (!model.artifact_sha256_actual) {
-    return { ok: null, label: "Could not hash file", detail: "The artifact exists but no computed SHA-256 was available from the host." };
-  }
-  if (model.artifact_sha256_actual.toLowerCase() === model.sha256.toLowerCase()) {
-    return { ok: true, label: "Hash verified", detail: "Computed SHA-256 matches the registered model hash." };
-  }
-  return {
-    ok: false,
-    label: "Hash mismatch",
-    detail: "The file on disk does not match the registered SHA-256. Do not trust this artifact until investigated.",
-  };
 }
 
 export function ModelVault() {
@@ -88,23 +74,21 @@ export function ModelVault() {
   const selectedId = useMemo(() => {
     const requested = Number(searchParams.get("model"));
     if (Number.isFinite(requested) && models.some((item) => item.id === requested)) return requested;
-    const firstActive = models.find((item) => item.active);
+    const firstActive = models.find((item) => isActiveModel(item));
     return firstActive?.id ?? models[0]?.id ?? null;
   }, [models, searchParams]);
 
   const selected = models.find((item) => item.id === selectedId) || null;
   const engines = useMemo(() => Array.from(new Set(models.map((item) => item.engine))).sort(), [models]);
 
+  const stats = useMemo(() => modelVaultStats(models), [models]);
+
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return models.filter((model) => {
-      if (filter === "active" && !(model.active && !model.retired_at)) return false;
-      if (filter === "retired" && !(model.retired_at || !model.active)) return false;
-      if (filter === "attention") {
-        const status = hashStatus(model);
-        const invalid = model.validation_status === "failed_test" || model.validation_status === "unvalidated" || model.validation_status === null;
-        if (status.ok !== false && !invalid) return false;
-      }
+      if (filter === "active" && !isActiveModel(model)) return false;
+      if (filter === "retired" && isActiveModel(model)) return false;
+      if (filter === "attention" && !needsAttention(model, models)) return false;
       if (engineFilter !== "all" && model.engine !== engineFilter) return false;
       if (needle) {
         const haystack = [
@@ -172,10 +156,8 @@ export function ModelVault() {
     );
   }
 
-  const activeCount = models.filter((item) => item.active && !item.retired_at).length;
-  const failedCount = models.filter((item) => item.validation_status === "failed_test").length;
-  const hashFailures = models.filter((item) => hashStatus(item).ok === false).length;
-  const activeModel = selected?.active ? selected : null;
+  const activeCount = stats.active;
+  const activeModel = selected && isActiveModel(selected) ? selected : null;
 
   return (
     <div className="space-y-5">
@@ -196,27 +178,31 @@ export function ModelVault() {
           <StatCard
             label="Active models"
             value={formatNumber(activeCount)}
-            hint={`${models.length} total model artifacts on record`}
+            hint={`${stats.total} total on record · ${stats.retired} retired historical`}
             icon={<ShieldCheck className="h-4 w-4" />}
             tone="pulse"
           />
         </Reveal>
         <Reveal delay={0.03}>
           <StatCard
-            label="Validated models"
-            value={formatNumber(models.filter((item) => item.validation_status === "validated_oof" || item.validation_status === "holdout_independent").length)}
-            hint={`${models.filter((item) => item.validation_status === null || item.validation_status === "unvalidated").length} unvalidated · ${failedCount} failed test`}
+            label="Validated active models"
+            value={formatNumber(stats.activeValidated)}
+            hint={`Active: ${stats.activeUnvalidated} unvalidated · ${stats.activeFailed} failed test${stats.activeNotRecorded ? ` · ${stats.activeNotRecorded} not recorded` : ""} · ${stats.retired} retired excluded`}
             icon={<BrainCircuit className="h-4 w-4" />}
             tone="mint"
           />
         </Reveal>
         <Reveal delay={0.06}>
           <StatCard
-            label="Hash / artifact issues"
-            value={formatNumber(hashFailures)}
-            hint={hashFailures > 0 ? "Investigate failed artifact verification before scoring" : "All present artifacts match registered hashes"}
-            icon={hashFailures > 0 ? <AlertTriangle className="h-4 w-4" /> : <Fingerprint className="h-4 w-4" />}
-            tone={hashFailures > 0 ? "coral" : "bronze"}
+            label="Active hash / artifact issues"
+            value={formatNumber(stats.hashIssues)}
+            hint={
+              stats.hashIssues > 0
+                ? "Investigate failed active artifact verification before scoring"
+                : `All ${stats.active} active artifacts match registered hashes${stats.supersededRetired > 0 ? ` · ${stats.supersededRetired} retired artifact${stats.supersededRetired === 1 ? "" : "s"} superseded by an active model` : ""}`
+            }
+            icon={stats.hashIssues > 0 ? <AlertTriangle className="h-4 w-4" /> : <Fingerprint className="h-4 w-4" />}
+            tone={stats.hashIssues > 0 ? "coral" : "bronze"}
           />
         </Reveal>
         <Reveal delay={0.09}>
@@ -268,7 +254,7 @@ export function ModelVault() {
                         : "border-white/6 bg-white/[0.02] text-mist-400 hover:text-mist-100",
                     )}
                   >
-                    {value === "all" ? "All" : value === "active" ? "Active" : value === "retired" ? "Retired" : "Attention"}
+                    {value === "all" ? "All" : value === "active" ? "Active" : value === "retired" ? "Retired" : `Attention${stats.attention ? ` (${stats.attention})` : ""}`}
                   </button>
                 ))}
               </div>
@@ -290,7 +276,8 @@ export function ModelVault() {
 
             <div className="scroll-slim flex-1 divide-y divide-white/[0.045] overflow-y-auto">
               {filtered.map((model) => {
-                const status = hashStatus(model);
+                const status = hashStatus(model, models);
+                const active = isActiveModel(model);
                 const isSelected = selected?.id === model.id;
                 return (
                   <button
@@ -309,7 +296,7 @@ export function ModelVault() {
                           #{model.id} · {model.version || "unversioned"}
                         </span>
                       </div>
-                      {model.active && !model.retired_at ? (
+                      {active ? (
                         <Pill tone="mint" dot>active</Pill>
                       ) : (
                         <Pill tone="slate">retired</Pill>
@@ -317,13 +304,20 @@ export function ModelVault() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <ValidationBadge status={model.validation_status} />
-                      {status.ok === false ? (
-                        <Pill tone="coral" icon={<XCircle className="h-3 w-3" />}>{status.label}</Pill>
-                      ) : status.ok === true ? (
-                        <Pill tone="mint" icon={<CheckCircle2 className="h-3 w-3" />}>{status.label}</Pill>
-                      ) : (
-                        <Pill tone="slate" icon={<ShieldQuestion className="h-3 w-3" />}>{status.label}</Pill>
-                      )}
+                      <Pill
+                        tone={status.tone}
+                        icon={
+                          status.state === "verified" ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : status.tone === "coral" ? (
+                            <XCircle className="h-3 w-3" />
+                          ) : (
+                            <ShieldQuestion className="h-3 w-3" />
+                          )
+                        }
+                      >
+                        {status.label}
+                      </Pill>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9.5px] text-mist-500">
                       <span>{model.dataset_name || "no dataset"}</span>
@@ -355,6 +349,7 @@ export function ModelVault() {
               <Reveal delay={0.05}>
                 <ModelHeader
                   model={selected}
+                  models={models}
                   active={Boolean(activeModel)}
                   copied={copied}
                   onCopy={copyHash}
@@ -556,19 +551,22 @@ export function ModelVault() {
 
 function ModelHeader({
   model,
+  models,
   active,
   copied,
   onCopy,
   onExport,
 }: {
   model: Model;
+  models: Model[];
   active: boolean;
   copied: boolean;
   onCopy: (value: string | null) => void;
   onExport: () => void;
 }) {
-  const status = hashStatus(model);
+  const status = hashStatus(model, models);
   const actual = model.artifact_sha256_actual;
+  const historical = !isActiveModel(model);
   return (
     <Panel className="relative overflow-hidden p-5 sm:p-6">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(207,165,94,0.12),rgba(78,210,228,0.05)_45%,transparent_60%)]" />
@@ -577,9 +575,9 @@ function ModelHeader({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <EngineBadge engine={model.engine} />
-              {active ? <Pill tone="mint" dot>ACTIVE IN REGISTRY</Pill> : <Pill tone="slate">not active</Pill>}
+              {active ? <Pill tone="mint" dot>ACTIVE IN REGISTRY</Pill> : <Pill tone="slate">retired · not active</Pill>}
               <ValidationBadge status={model.validation_status} />
-              <Pill tone={status.ok === false ? "coral" : status.ok === true ? "mint" : "slate"}>
+              <Pill tone={status.tone}>
                 {status.label}
               </Pill>
             </div>
@@ -592,9 +590,9 @@ function ModelHeader({
               <span>{model.path || "no artifact path"}</span>
             </div>
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/6 bg-ink-950/45 px-3 py-2.5 text-[11px] leading-relaxed text-mist-300">
-              {status.ok === true ? (
+              {status.state === "verified" ? (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-400" />
-              ) : status.ok === false ? (
+              ) : status.tone === "coral" ? (
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-coral-400" />
               ) : (
                 <ShieldQuestion className="mt-0.5 h-4 w-4 shrink-0 text-mist-400" />
@@ -614,7 +612,9 @@ function ModelHeader({
         <div className="mt-4 grid gap-3 border-t border-white/6 pt-4 lg:grid-cols-2">
           <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">Registered SHA-256</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
+                {historical ? "Registered SHA-256 (historical record)" : "Registered SHA-256"}
+              </span>
               <button type="button" className="btn btn-ghost !px-2 !py-1 !text-[10px]" onClick={() => onCopy(model.sha256)}>
                 {copied ? <CheckCircle2 className="h-3 w-3 text-mint-400" /> : <Copy className="h-3 w-3" />} {copied ? "Copied" : "Copy"}
               </button>
@@ -624,8 +624,14 @@ function ModelHeader({
           <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">Computed SHA-256 on disk</span>
-              <Pill tone={status.ok === true ? "mint" : status.ok === false ? "coral" : "slate"}>
-                {status.ok === true ? "matches" : status.ok === false ? "differs / missing" : "unavailable"}
+              <Pill tone={status.tone}>
+                {status.state === "verified"
+                  ? "matches"
+                  : status.state === "superseded"
+                    ? "path reused by active model"
+                    : status.tone === "coral"
+                      ? "differs / missing"
+                      : "unavailable"}
               </Pill>
             </div>
             <div className="mt-1 break-all font-mono text-[10.5px] leading-relaxed text-mist-200">

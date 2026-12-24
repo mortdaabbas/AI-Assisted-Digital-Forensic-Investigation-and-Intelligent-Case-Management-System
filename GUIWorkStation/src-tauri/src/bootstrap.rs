@@ -179,10 +179,6 @@ fn truthy(value: Option<&Value>) -> bool {
     }
 }
 
-fn json_truthy(value: Option<&Value>) -> bool {
-    truthy(value)
-}
-
 fn table_counts(conn: &Connection) -> Result<BTreeMap<String, i64>, String> {
     let mut counts: BTreeMap<String, i64> = BTreeMap::new();
     let names = query_maps(
@@ -774,15 +770,83 @@ fn build_cases(
     Ok(cases)
 }
 
+fn graph_timestamp(value: Option<&Value>) -> Option<String> {
+    let raw = value?.as_str()?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let normalized = raw.replace('T', " ");
+    let trimmed = normalized.trim_end_matches('Z').trim();
+    let truncated: String = trimmed.chars().take(19).collect();
+    if truncated.is_empty() {
+        None
+    } else {
+        Some(truncated)
+    }
+}
+
+fn graph_run_model_provenance(
+    run: &Value,
+    model: Option<&Value>,
+    model_id: i64,
+) -> (String, Option<String>) {
+    let Some(model) = model else {
+        return (
+            "missing_model".to_string(),
+            Some(format!(
+                "Run records model #{model_id}, but that model is not present in the model registry; no model link was drawn."
+            )),
+        );
+    };
+    let run_ts = graph_timestamp(run.get("created_at"));
+    let created = graph_timestamp(model.get("created_at"));
+    let retired = graph_timestamp(model.get("retired_at"));
+    if let (Some(run_ts), Some(created)) = (run_ts.as_deref(), created.as_deref()) {
+        if run_ts < created {
+            return (
+                "historical_unverified".to_string(),
+                Some(format!(
+                    "Historical timing mismatch: this run is dated {run_ts}, before linked model #{model_id} was registered ({created}). The database records this model link, but it does not prove that this registry row scored the run at capture time."
+                )),
+            );
+        }
+    }
+    if let (Some(run_ts), Some(retired)) = (run_ts.as_deref(), retired.as_deref()) {
+        if run_ts > retired {
+            return (
+                "historical_unverified".to_string(),
+                Some(format!(
+                    "Historical timing mismatch: this run is dated {run_ts}, after linked model #{model_id} was retired ({retired}). The recorded link is shown as historical attribution, not confirmed live scoring."
+                )),
+            );
+        }
+    }
+    ("recorded".to_string(), None)
+}
+
 fn build_graph(cases: &[Value], models: &[Value], datasets: &[Value], runs: &[Value]) -> Value {
     let mut nodes: Vec<Value> = Vec::new();
     let mut links: Vec<Value> = Vec::new();
+    let model_by_id: BTreeMap<i64, &Value> = models
+        .iter()
+        .filter_map(|model| {
+            model
+                .get("id")
+                .and_then(|value| value.as_i64())
+                .map(|id| (id, model))
+        })
+        .collect();
+    let dataset_ids: std::collections::BTreeSet<i64> = datasets
+        .iter()
+        .filter_map(|dataset| dataset.get("id").and_then(|value| value.as_i64()))
+        .collect();
 
     for case in cases {
         let id = case.get("id").and_then(|value| value.as_i64()).unwrap_or(0);
         nodes.push(json!({
             "id": format!("case:{id}"),
             "kind": "case",
+            "case_id": id,
             "label": case.get("name").cloned().unwrap_or(Value::Null),
             "verdict": case.get("verdict").cloned().unwrap_or(Value::Null),
             "label_value": case.get("label").cloned().unwrap_or(Value::Null),
@@ -790,10 +854,8 @@ fn build_graph(cases: &[Value], models: &[Value], datasets: &[Value], runs: &[Va
         }));
     }
     for model in models {
-        if model.get("active").and_then(|value| value.as_bool()) != Some(true) {
-            continue;
-        }
         let id = model.get("id").and_then(|value| value.as_i64()).unwrap_or(0);
+        let active = model.get("active").and_then(|value| value.as_bool()) == Some(true);
         let label = model
             .get("version")
             .and_then(|value| value.as_str())
@@ -802,9 +864,17 @@ fn build_graph(cases: &[Value], models: &[Value], datasets: &[Value], runs: &[Va
         nodes.push(json!({
             "id": format!("model:{id}"),
             "kind": "model",
+            "model_id": id,
             "label": label,
             "engine": model.get("engine").cloned().unwrap_or(Value::Null),
             "validation": model.get("validation_status").cloned().unwrap_or(Value::Null),
+            "active": active,
+            "retired": !active,
+            "created_at": model.get("created_at").cloned().unwrap_or(Value::Null),
+            "trained_at": model.get("trained_at").cloned().unwrap_or(Value::Null),
+            "retired_at": model.get("retired_at").cloned().unwrap_or(Value::Null),
+            "sha256": model.get("sha256").cloned().unwrap_or(Value::Null),
+            "dataset_id": model.get("dataset_id").cloned().unwrap_or(Value::Null),
         }));
     }
     for dataset in datasets {
@@ -812,6 +882,7 @@ fn build_graph(cases: &[Value], models: &[Value], datasets: &[Value], runs: &[Va
         nodes.push(json!({
             "id": format!("dataset:{id}"),
             "kind": "dataset",
+            "dataset_id": id,
             "label": dataset.get("name").cloned().unwrap_or(Value::Null),
             "status": dataset.get("status").cloned().unwrap_or(Value::Null),
             "rows": dataset.get("rows").cloned().unwrap_or(Value::Null),
@@ -826,53 +897,92 @@ fn build_graph(cases: &[Value], models: &[Value], datasets: &[Value], runs: &[Va
             .get("engine")
             .and_then(|value| value.as_str())
             .unwrap_or("");
+        let model_id = run.get("model_id").and_then(|value| value.as_i64());
+        let dataset_id = run.get("dataset_id").and_then(|value| value.as_i64());
+        let (model_attribution, provenance_warning) = match model_id {
+            Some(model_id) => graph_run_model_provenance(
+                run,
+                model_by_id.get(&model_id).copied(),
+                model_id,
+            ),
+            None => ("none".to_string(), None),
+        };
+        let empty_config = json!({});
+        let config = run.get("config").unwrap_or(&empty_config);
+        let raw_verdict = config.get("raw_verdict").cloned().unwrap_or(Value::Null);
+        let policy_adjustment = config
+            .get("policy_adjustment")
+            .and_then(|value| value.as_str())
+            .filter(|text| !text.trim().is_empty())
+            .map(|text| Value::String(text.to_string()))
+            .unwrap_or(Value::Null);
         nodes.push(json!({
             "id": format!("run:{run_id}"),
             "kind": "run",
+            "run_id": run_id,
+            "case_id": case_id,
             "engine": run.get("engine").cloned().unwrap_or(Value::Null),
             "verdict": run.get("verdict").cloned().unwrap_or(Value::Null),
             "risk": run.get("risk").cloned().unwrap_or(Value::Null),
+            "probability": run.get("probability").cloned().unwrap_or(Value::Null),
             "label": format!("{engine} #{run_id}"),
+            "created_at": run.get("created_at").cloned().unwrap_or(Value::Null),
+            "evaluation_kind": run.get("evaluation_kind").cloned().unwrap_or(Value::Null),
+            "model_id": model_id.map(Value::from).unwrap_or(Value::Null),
+            "model_attribution": model_attribution,
+            "provenance_warning": provenance_warning.clone().map(Value::String).unwrap_or(Value::Null),
+            "dataset_id": dataset_id.map(Value::from).unwrap_or(Value::Null),
+            "raw_verdict": raw_verdict,
+            "policy_adjustment": policy_adjustment,
         }));
         links.push(json!({
             "source": format!("case:{case_id}"),
             "target": format!("run:{run_id}"),
             "kind": "has_run",
         }));
-        if json_truthy(run.get("model_id")) {
-            let model_id = run.get("model_id").and_then(|value| value.as_i64()).unwrap_or(0);
-            links.push(json!({
-                "source": format!("run:{run_id}"),
-                "target": format!("model:{model_id}"),
-                "kind": "scored_by",
-            }));
+        if let Some(model_id) = model_id {
+            if model_by_id.contains_key(&model_id) {
+                let (kind, provenance) = if model_attribution == "historical_unverified" {
+                    ("recorded_model_link", "historical_unverified")
+                } else {
+                    ("scored_by", "recorded")
+                };
+                links.push(json!({
+                    "source": format!("run:{run_id}"),
+                    "target": format!("model:{model_id}"),
+                    "kind": kind,
+                    "provenance": provenance,
+                }));
+            }
         }
-        if json_truthy(run.get("dataset_id")) {
-            let dataset_id = run
-                .get("dataset_id")
-                .and_then(|value| value.as_i64())
-                .unwrap_or(0);
-            links.push(json!({
-                "source": format!("run:{run_id}"),
-                "target": format!("dataset:{dataset_id}"),
-                "kind": "trained_on",
-            }));
+        if let Some(dataset_id) = dataset_id {
+            if dataset_ids.contains(&dataset_id) {
+                links.push(json!({
+                    "source": format!("run:{run_id}"),
+                    "target": format!("dataset:{dataset_id}"),
+                    "kind": "uses_dataset",
+                    "note": "training dataset of the run's scoring model; not a claim that the run trained a model",
+                }));
+            }
         }
     }
     for model in models {
+        let Some(model_id) = model.get("id").and_then(|value| value.as_i64()) else {
+            continue;
+        };
         let active = model.get("active").and_then(|value| value.as_bool()) == Some(true);
-        if !active || !json_truthy(model.get("dataset_id")) {
+        let Some(dataset_id) = model.get("dataset_id").and_then(|value| value.as_i64()) else {
+            continue;
+        };
+        if !dataset_ids.contains(&dataset_id) {
             continue;
         }
-        let model_id = model.get("id").and_then(|value| value.as_i64()).unwrap_or(0);
-        let dataset_id = model
-            .get("dataset_id")
-            .and_then(|value| value.as_i64())
-            .unwrap_or(0);
         links.push(json!({
             "source": format!("model:{model_id}"),
             "target": format!("dataset:{dataset_id}"),
             "kind": "trained_on",
+            "active": active,
+            "retired": !active,
         }));
     }
     json!({ "nodes": nodes, "links": links })
@@ -1322,5 +1432,186 @@ mod tests {
         assert_eq!(model["params"]["max_depth"], json!(4));
         assert_eq!(model["active"], json!(true));
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn build_graph_marks_historical_attribution_and_explains_policy_context() {
+        let cases = vec![json!({
+            "id": 68,
+            "name": "Part1",
+            "verdict": "MALICIOUS",
+            "label": 1,
+            "split_role": "train",
+        })];
+        let models = vec![
+            json!({
+                "id": 9,
+                "engine": "eventlog",
+                "version": "xgboost_eventlog_model",
+                "created_at": "2026-11-26 13:25:50",
+                "retired_at": "2026-12-18 12:22:34",
+                "trained_at": "2026-11-26T16:16:37",
+                "sha256": "61561b0d",
+                "validation_status": "validated_oof",
+                "dataset_id": 1,
+                "active": false,
+            }),
+            json!({
+                "id": 10,
+                "engine": "eventlog",
+                "version": "xgboost_eventlog_model",
+                "created_at": "2026-12-18 12:22:34",
+                "retired_at": null,
+                "trained_at": "2026-12-18T15:20:06",
+                "sha256": "fb6becc1",
+                "validation_status": "validated_oof",
+                "dataset_id": 1,
+                "active": true,
+            }),
+        ];
+        let datasets = vec![json!({
+            "id": 1,
+            "name": "eventlog_training_data",
+            "rows": 2822,
+            "status": "present",
+        })];
+        let runs = vec![
+            json!({
+                "id": 4,
+                "case_id": 68,
+                "engine": "eventlog",
+                "model_id": 10,
+                "dataset_id": 1,
+                "created_at": "2026-11-22 12:07:15",
+                "verdict": "MALICIOUS",
+                "risk": 86.23,
+                "probability": 0.8623,
+                "config": {"raw_verdict": "MALICIOUS"},
+            }),
+            json!({
+                "id": 30,
+                "case_id": 68,
+                "engine": "eventlog",
+                "model_id": 10,
+                "dataset_id": 1,
+                "created_at": "2026-11-26 13:25:50",
+                "verdict": "SUSPICIOUS",
+                "risk": 92.4,
+                "probability": 0.924,
+                "config": {
+                    "raw_verdict": "MALICIOUS",
+                    "policy_adjustment": "downgraded from MALICIOUS/CRITICAL: no concrete artefact",
+                },
+            }),
+            json!({
+                "id": 50,
+                "case_id": 68,
+                "engine": "eventlog",
+                "model_id": 10,
+                "dataset_id": 1,
+                "created_at": "2026-12-19 09:00:00",
+                "verdict": "BENIGN",
+                "risk": 10.0,
+                "probability": 0.10,
+                "config": {},
+            }),
+            json!({
+                "id": 77,
+                "case_id": 68,
+                "engine": "eventlog",
+                "model_id": 999,
+                "dataset_id": null,
+                "created_at": "2026-12-19 09:05:00",
+                "verdict": "BENIGN",
+                "risk": 5.0,
+                "probability": 0.05,
+                "config": {},
+            }),
+        ];
+
+        let graph = build_graph(&cases, &models, &datasets, &runs);
+        let node_ids: std::collections::BTreeSet<String> = graph["nodes"]
+            .as_array()
+            .expect("nodes")
+            .iter()
+            .filter_map(|node| node.get("id").and_then(|value| value.as_str()).map(str::to_string))
+            .collect();
+        for link in graph["links"].as_array().expect("links") {
+            assert!(node_ids.contains(link["source"].as_str().unwrap()), "dangling source: {link}");
+            assert!(node_ids.contains(link["target"].as_str().unwrap()), "dangling target: {link}");
+        }
+
+        let model_nodes: Vec<&Value> = graph["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|node| node["kind"] == "model")
+            .collect();
+        assert_eq!(model_nodes.len(), 2);
+        let retired = model_nodes
+            .iter()
+            .find(|node| node["model_id"] == 9)
+            .expect("retired model node");
+        assert_eq!(retired["retired"], json!(true));
+        assert_eq!(retired["active"], json!(false));
+        let active = model_nodes
+            .iter()
+            .find(|node| node["model_id"] == 10)
+            .expect("active model node");
+        assert_eq!(active["retired"], json!(false));
+
+        let historical_link = graph["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|link| link["source"] == "run:4" && link["target"] == "model:10")
+            .expect("historical model link");
+        assert_eq!(historical_link["kind"], json!("recorded_model_link"));
+        assert_eq!(historical_link["provenance"], json!("historical_unverified"));
+
+        let recorded_link = graph["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|link| link["source"] == "run:50" && link["target"] == "model:10")
+            .expect("recorded model link");
+        assert_eq!(recorded_link["kind"], json!("scored_by"));
+
+        assert!(graph["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|link| link["kind"] != "trained_on" || link["source"].as_str().unwrap().starts_with("model:")));
+        let uses_dataset = graph["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|link| link["source"] == "run:50" && link["target"] == "dataset:1")
+            .expect("run uses dataset link");
+        assert_eq!(uses_dataset["kind"], json!("uses_dataset"));
+
+        let run30 = graph["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["id"] == "run:30")
+            .expect("run 30");
+        assert_eq!(run30["policy_adjustment"], json!("downgraded from MALICIOUS/CRITICAL: no concrete artefact"));
+        assert_eq!(run30["raw_verdict"], json!("MALICIOUS"));
+        assert_eq!(run30["model_attribution"], json!("historical_unverified"));
+        assert!(run30["provenance_warning"].as_str().unwrap().contains("before linked model #10"));
+
+        let run77 = graph["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["id"] == "run:77")
+            .expect("run 77");
+        assert_eq!(run77["model_attribution"], json!("missing_model"));
+        assert!(graph["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|link| link["source"] != "run:77" || link["kind"] == "has_run"));
     }
 }

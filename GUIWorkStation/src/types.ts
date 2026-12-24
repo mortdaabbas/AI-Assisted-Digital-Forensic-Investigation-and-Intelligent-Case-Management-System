@@ -265,20 +265,40 @@ export interface GraphNode {
   id: string;
   kind: "case" | "run" | "model" | "dataset" | string;
   label: string;
+  case_id?: number | null;
+  run_id?: number | null;
+  model_id?: number | null;
+  dataset_id?: number | null;
   engine?: string | null;
   verdict?: Verdict;
   risk?: number | null;
+  probability?: number | null;
   validation?: string | null;
   status?: string | null;
   rows?: number | null;
   label_value?: number | null;
   split_role?: string | null;
+  active?: boolean;
+  retired?: boolean;
+  created_at?: string | null;
+  trained_at?: string | null;
+  retired_at?: string | null;
+  sha256?: string | null;
+  evaluation_kind?: string | null;
+  model_attribution?: string | null;
+  provenance_warning?: string | null;
+  raw_verdict?: Verdict;
+  policy_adjustment?: string | null;
 }
 
 export interface GraphLink {
   source: string;
   target: string;
   kind: string;
+  provenance?: string | null;
+  note?: string | null;
+  active?: boolean;
+  retired?: boolean;
 }
 
 export interface TableColumn {

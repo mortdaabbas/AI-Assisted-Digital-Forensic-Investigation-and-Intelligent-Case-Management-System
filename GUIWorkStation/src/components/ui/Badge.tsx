@@ -82,7 +82,15 @@ export function EngineBadge({ engine }: { engine: string | null | undefined }) {
 }
 
 export function ValidationBadge({ status }: { status: string | null | undefined }) {
-  const value = (status || "unvalidated").toLowerCase();
+  const raw = (status || "").trim();
+  if (!raw) {
+    return (
+      <Pill tone="slate" icon={<CircleDashed className="h-3 w-3" />}>
+        Validation not recorded
+      </Pill>
+    );
+  }
+  const value = raw.toLowerCase();
   if (value === "validated_oof") {
     return (
       <Pill tone="pulse" icon={<FlaskConical className="h-3 w-3" />}>
@@ -104,9 +112,16 @@ export function ValidationBadge({ status }: { status: string | null | undefined 
       </Pill>
     );
   }
+  if (value === "unvalidated") {
+    return (
+      <Pill tone="slate" icon={<ShieldQuestion className="h-3 w-3" />}>
+        Unvalidated
+      </Pill>
+    );
+  }
   return (
     <Pill tone="slate" icon={<ShieldQuestion className="h-3 w-3" />}>
-      Unvalidated
+      {humanize(raw)}
     </Pill>
   );
 }

@@ -36,6 +36,12 @@ import { RiskMeter, ScoreDial } from "@/components/ui/Meter";
 import { JsonViewer } from "@/components/ui/JsonViewer";
 import { buildReportHtml } from "@/lib/report";
 import {
+  captureUnscoredDetail,
+  isCaptureScored,
+  summarizeCaptures,
+  unscoredCaptureNotice,
+} from "@/lib/testOutput";
+import {
   formatDateTime,
   formatNumber,
   formatPercent,
@@ -195,7 +201,7 @@ export function TestBench() {
       ["Engine", humanize(result.engine)],
       ["Mode", humanize(result.mode)],
       ["Model", result.model?.version || result.model?.path || "no active model"],
-      ["Model validation", result.model?.validation_status || "unvalidated"],
+      ["Model validation", result.model?.validation_status || "not recorded"],
       ["Captures", result.captures?.length ?? 0],
     ];
     if (result.summary) {
@@ -240,6 +246,8 @@ export function TestBench() {
   const captures = result?.captures || [];
   const resultWarnings = result?.warnings || [];
   const hasConsidered = captures.filter((capture) => capture.verdict).length;
+  const captureSummary = summarizeCaptures(captures);
+  const unscoredNotice = unscoredCaptureNotice(captures);
 
   return (
     <div className="space-y-5">
@@ -620,7 +628,7 @@ export function TestBench() {
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] text-mist-500">
                     <span>model {result.model?.version || result.model?.path || "—"}</span>
                     {result.model?.id !== null && result.model?.id !== undefined && <span>id #{result.model.id}</span>}
-                    <span>validation {result.model?.validation_status || "unvalidated"}</span>
+                    <span>validation {result.model?.validation_status || "not recorded"}</span>
                     {hasConsidered > 0 && <span>{hasConsidered} verdict(s) recorded</span>}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -658,6 +666,32 @@ export function TestBench() {
                   </div>
                 </div>
               )}
+
+              {unscoredNotice && (
+                <div className="relative mt-4 flex items-start gap-2.5 rounded-xl border border-amber-400/20 bg-amber-400/[0.045] p-3.5">
+                  <CircleSlash className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-semibold text-amber-200">
+                      Not scored: {captureSummary.unscored} capture{captureSummary.unscored === 1 ? "" : "s"} without a verdict
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-mist-300">{unscoredNotice}</p>
+                    {captureSummary.unscoredNames.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {captureSummary.unscoredNames.slice(0, 8).map((name, index) => (
+                          <span key={`${name}-${index}`} className="chip max-w-full border-amber-400/20 bg-amber-400/[0.055] text-[9.5px] text-amber-200">
+                            {name}
+                          </span>
+                        ))}
+                        {captureSummary.unscoredNames.length > 8 && (
+                          <span className="chip border-white/6 text-[9.5px] text-mist-400">
+                            +{captureSummary.unscoredNames.length - 8} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </Panel>
           </Reveal>
 
@@ -666,8 +700,8 @@ export function TestBench() {
               <Reveal delay={0.03}>
                 <StatCard
                   label="Captures scored"
-                  value={formatNumber(summary.captures ?? captures.length)}
-                  hint={`${formatNumber(summary.labelled ?? 0)} have an analyst/ground-truth label`}
+                  value={formatNumber(captures.length > 0 ? captureSummary.scored : (summary.captures ?? 0))}
+                  hint={`${formatNumber(captureSummary.unscored)} not scored · ${formatNumber(summary.labelled ?? captureSummary.labelled)} have a ground-truth label`}
                   icon={<FlaskConical className="h-4 w-4" />}
                   tone="pulse"
                 />
@@ -685,7 +719,7 @@ export function TestBench() {
                 <StatCard
                   label="Malicious verdicts"
                   value={formatNumber(summary.verdict_counts?.MALICIOUS || 0)}
-                  hint={`Suspicious ${formatNumber(summary.verdict_counts?.SUSPICIOUS || 0)} · Benign ${formatNumber(summary.verdict_counts?.BENIGN || 0)}`}
+                  hint={`Suspicious ${formatNumber(summary.verdict_counts?.SUSPICIOUS || 0)} · Benign ${formatNumber(summary.verdict_counts?.BENIGN || 0)} · Unscored ${formatNumber(captureSummary.unscored)}`}
                   icon={<ShieldQuestion className="h-4 w-4" />}
                   tone="coral"
                 />
@@ -745,8 +779,10 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
   const evidence = capture.evidence || null;
   const reasons = capture.reasons;
   const warningList = capture.warnings || [];
+  const scored = isCaptureScored(capture);
+  const hasVerdict = Boolean(capture.verdict);
   const probabilityPct =
-    typeof capture.probability === "number" ? `${(capture.probability * 100).toFixed(2)}%` : "—";
+    typeof capture.probability === "number" ? `${(capture.probability * 100).toFixed(2)}%` : "not scored";
   const hasLabel = capture.label === 0 || capture.label === 1;
   const correct =
     hasLabel && capture.verdict
@@ -760,7 +796,12 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[10px] text-mist-500">#{index + 1}</span>
             <h3 className="break-words text-[13.5px] font-semibold text-mist-50">{capture.capture}</h3>
-            <VerdictBadge verdict={capture.verdict} />
+            {hasVerdict ? (
+              <VerdictBadge verdict={capture.verdict} />
+            ) : (
+              <Pill tone="amber" icon={<CircleSlash className="h-3 w-3" />}>Not scored</Pill>
+            )}
+            {!scored && <Pill tone="slate">null risk</Pill>}
             {capture.threat_level && <Pill tone="slate">{capture.threat_level}</Pill>}
             {capture.case_id !== null && capture.case_id !== undefined && (
               <Link
@@ -792,7 +833,7 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <KeyValue label="Probability (malicious)" mono>{probabilityPct}</KeyValue>
             <KeyValue label="Risk score" mono>
-              {typeof capture.risk === "number" ? capture.risk.toFixed(2) : "—"}
+              {typeof capture.risk === "number" ? capture.risk.toFixed(2) : "not scored"}
             </KeyValue>
             <KeyValue label="Source" mono>{capture.source || "—"}</KeyValue>
           </div>
@@ -806,6 +847,21 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
           <ScoreDial value={typeof capture.risk === "number" ? capture.risk : null} label="risk" size={82} />
         </div>
       </div>
+
+      {!scored && (
+        <div className="mx-4 mb-3 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] px-3 py-2.5 text-[11px] leading-relaxed text-amber-100 sm:mx-5">
+          <CircleSlash className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+          <div>
+            <div className="font-semibold text-amber-200">
+              {hasVerdict ? "Risk score not recorded" : "Capture not scored — verdict and risk are null"}
+            </div>
+            <div className="mt-0.5">{captureUnscoredDetail(capture)}</div>
+            <div className="mt-1 text-amber-200/80">
+              This capture is not classified as benign; missing evidence or scoring input was left explicitly unscored.
+            </div>
+          </div>
+        </div>
+      )}
 
       {capture.policy_adjustment && (
         <div className="mx-4 mb-3 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200 sm:mx-5">

@@ -35,6 +35,11 @@ import { ScoreDial } from "@/components/ui/Meter";
 import { JsonViewer } from "@/components/ui/JsonViewer";
 import { buildReportHtml } from "@/lib/report";
 import { formatDateTime, formatNumber, humanize } from "@/lib/format";
+import {
+  cmdlineProcessBreakdown,
+  cmdlineUnscoredReasons,
+  flaggedProcessRows,
+} from "@/lib/scanOutput";
 import { cn } from "@/lib/cn";
 import type { MachineScanResult } from "@/types";
 
@@ -535,11 +540,27 @@ export function MachineTest() {
                 <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <Pill tone="pulse" icon={<FileJson className="h-3 w-3" />}>machine scan</Pill>
-                    {verdict ? <VerdictBadge verdict={verdict} size="lg" /> : <Pill tone="slate">no verdict</Pill>}
+                    {verdict ? (
+                      <VerdictBadge verdict={verdict} size="lg" />
+                    ) : (
+                      <Pill tone="amber" icon={<CircleSlash className="h-3.5 w-3.5" />}>
+                        not scored
+                      </Pill>
+                    )}
                     {threatLevel && <Pill tone="slate">threat {threatLevel}</Pill>}
                     <span className="font-mono text-[10px] text-mist-500">{result.scan_id}</span>
                   </div>
                   <div className="text-sm leading-relaxed text-mist-200">{summary || "No combined summary was produced."}</div>
+                  {!verdict && (
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2.5 text-[11px] leading-relaxed text-amber-100">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <span>
+                        <span className="font-semibold text-amber-200">Combined scan not scored:</span> no source produced
+                        a verdict or risk score. Null verdict/risk values mean the capture lacked scoreable evidence or a
+                        scoring model; this is not a benign finding. See the per-source detail below for the exact reason.
+                      </span>
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10.5px] text-mist-500">
                     <span>window {result.window_minutes ?? "—"} min</span>
                     <span>artefacts {artifacts.length}</span>
@@ -588,6 +609,9 @@ export function MachineTest() {
           <div className="grid gap-4 xl:grid-cols-3">
             {engineSections.map(({ name, data }, index) => {
               const available = data ? data.available !== false : false;
+              const cmdline = name === "cmdline" ? cmdlineProcessBreakdown(data) : null;
+              const unscoredReasons = cmdline ? cmdlineUnscoredReasons(data, cmdline) : [];
+              const flaggedRows = name === "cmdline" ? flaggedProcessRows(data) : [];
               return (
                 <Reveal key={name} delay={0.05 + index * 0.03}>
                   <Panel className="h-full p-4">
@@ -605,10 +629,20 @@ export function MachineTest() {
                     ) : (
                       <div className="mt-3 space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          {data.verdict ? <VerdictBadge verdict={String(data.verdict)} /> : null}
+                          {data.verdict ? (
+                            <VerdictBadge verdict={String(data.verdict)} />
+                          ) : (
+                            <Pill tone="amber" icon={<CircleSlash className="h-3 w-3" />}>not scored</Pill>
+                          )}
                           {data.threat_level ? <Pill tone="slate">{String(data.threat_level)}</Pill> : null}
                           {typeof data.risk_score === "number" && <span className="font-mono text-[11px] text-mist-300">risk {data.risk_score.toFixed(2)}</span>}
                         </div>
+                        {!data.verdict && (
+                          <p className="text-[10.5px] leading-relaxed text-amber-200/90">
+                            This source produced no verdict or risk score. Null values are intentional when there is no
+                            scoreable input and are not a benign finding.
+                          </p>
+                        )}
                         {Boolean(data.summary) && <p className="text-[11.5px] leading-relaxed text-mist-300">{String(data.summary)}</p>}
                         {Array.isArray(data.corroboration_reasons) && data.corroboration_reasons.length > 0 && (
                           <ul className="space-y-1 text-[11px] text-mist-300">
@@ -620,8 +654,75 @@ export function MachineTest() {
                         {Boolean(data.policy_adjustment) && (
                           <div className="rounded-lg border border-amber-400/15 bg-amber-400/[0.05] px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-200">{String(data.policy_adjustment)}</div>
                         )}
-                        {typeof data.processes_scanned === "number" && (
-                          <div className="font-mono text-[10.5px] text-mist-500">{formatNumber(data.processes_scanned)} processes scanned · {formatNumber(Number(data.flagged_count || 0))} flagged</div>
+                        {Array.isArray(data.warnings) && data.warnings.length > 0 && (
+                          <ul className="space-y-1 rounded-lg border border-amber-400/15 bg-amber-400/[0.035] px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-200">
+                            {(data.warnings as unknown[]).map((warning, i) => (
+                              <li key={i} className="flex items-start gap-1.5">
+                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {String(warning)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {cmdline && cmdline.scanned > 0 && (
+                          <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                            <div className="font-mono text-[10.5px] text-mist-300">
+                              {formatNumber(cmdline.scanned)} scanned · {formatNumber(cmdline.scored)} scored ·{" "}
+                              {formatNumber(cmdline.notScored)} not scored
+                              {unscoredReasons.length > 0
+                                ? ` (${unscoredReasons.map((item) => `${formatNumber(item.count)} ${item.reason}`).join(" · ")})`
+                                : ""}{" "}
+                              · {formatNumber(cmdline.flagged)} flagged
+                            </div>
+                            {(cmdline.withoutCommandLine > 0 || cmdline.otherUnscored > 0) && (
+                              <p className="mt-1.5 text-[10px] leading-relaxed text-mist-400">
+                                Process rows without a command line (typically system/kernel processes) are listed for
+                                completeness but intentionally left unscored — their null verdict/risk is not a benign
+                                assessment.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {name === "cmdline" && flaggedRows.length > 0 && (
+                          <details className="rounded-xl border border-amber-400/15 bg-amber-400/[0.035] px-3 py-2">
+                            <summary className="cursor-pointer text-[11px] font-semibold text-amber-200">
+                              Flagged process details ({formatNumber(cmdline?.flagged ?? flaggedRows.length)})
+                            </summary>
+                            <div className="mt-2 space-y-2">
+                              {flaggedRows.map((process, i) => (
+                                <div key={`${process.processId}-${i}`} className="rounded-lg border border-white/6 bg-ink-950/45 p-2">
+                                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
+                                    <span className="font-semibold text-mist-100">{process.name}</span>
+                                    <span className="text-mist-500">PID {process.processId}</span>
+                                    <Pill tone={process.verdict === "MALICIOUS" ? "coral" : "amber"}>{process.verdict}</Pill>
+                                    {process.risk !== null && <span className="text-mist-300">risk {process.risk.toFixed(2)}</span>}
+                                    {process.probability !== null && (
+                                      <span className="text-mist-500">p {(process.probability * 100).toFixed(2)}%</span>
+                                    )}
+                                  </div>
+                                  {process.command && (
+                                    <div className="mt-1 break-all font-mono text-[9.5px] leading-relaxed text-mist-400">
+                                      {process.command}
+                                    </div>
+                                  )}
+                                  {process.flags.length > 0 && (
+                                    <div className="mt-1.5 flex flex-wrap gap-1">
+                                      {process.flags.map((flag, flagIndex) => (
+                                        <span key={flagIndex} className="chip max-w-full border-amber-400/20 bg-amber-400/[0.055] text-[9.5px] text-amber-200">
+                                          {flag}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                              {cmdline && cmdline.flagged > flaggedRows.length && (
+                                <div className="text-[10px] text-mist-500">
+                                  Showing the top {formatNumber(flaggedRows.length)} of {formatNumber(cmdline.flagged)} flagged
+                                  processes recorded in the report.
+                                </div>
+                              )}
+                            </div>
+                          </details>
                         )}
                         <JsonViewer label={`${name} detail`} value={data} maxHeight={260} defaultOpen={false} />
                       </div>

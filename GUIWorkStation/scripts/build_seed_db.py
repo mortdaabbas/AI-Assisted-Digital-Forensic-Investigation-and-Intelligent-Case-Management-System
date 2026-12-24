@@ -209,6 +209,40 @@ def git_commit() -> str | None:
         return None
 
 
+def _graph_timestamp(value: Any) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    normalized = value.strip().replace("T", " ")
+    if normalized.endswith("Z"):
+        normalized = normalized[:-1]
+    truncated = normalized.strip()[:19]
+    return truncated or None
+
+
+def _graph_run_model_provenance(
+    run: dict[str, Any], model: dict[str, Any] | None, model_id: int
+) -> tuple[str, str | None]:
+    if model is None:
+        return (
+            "missing_model",
+            f"Run records model #{model_id}, but that model is not present in the model registry; no model link was drawn.",
+        )
+    run_ts = _graph_timestamp(run.get("created_at"))
+    created = _graph_timestamp(model.get("created_at"))
+    retired = _graph_timestamp(model.get("retired_at"))
+    if run_ts and created and run_ts < created:
+        return (
+            "historical_unverified",
+            f"Historical timing mismatch: this run is dated {run_ts}, before linked model #{model_id} was registered ({created}). The database records this model link, but it does not prove that this registry row scored the run at capture time.",
+        )
+    if run_ts and retired and run_ts > retired:
+        return (
+            "historical_unverified",
+            f"Historical timing mismatch: this run is dated {run_ts}, after linked model #{model_id} was retired ({retired}). The recorded link is shown as historical attribution, not confirmed live scoring.",
+        )
+    return "recorded", None
+
+
 def build_preview(seed_path: Path, seed_digest: str) -> dict[str, Any]:
     conn = sqlite3.connect(str(seed_path))
     conn.row_factory = sqlite3.Row
@@ -330,23 +364,32 @@ def build_preview(seed_path: Path, seed_digest: str) -> dict[str, Any]:
         # Graph for the Evidence Constellation.
         nodes: list[dict[str, Any]] = []
         links: list[dict[str, Any]] = []
+        models_by_id = {int(model["id"]): model for model in models if model.get("id") is not None}
+        dataset_ids = {int(dataset["id"]) for dataset in datasets if dataset.get("id") is not None}
         for case in cases:
             nodes.append({
-                "id": f"case:{case['id']}", "kind": "case", "label": case["name"],
+                "id": f"case:{case['id']}", "kind": "case", "case_id": case["id"], "label": case["name"],
                 "verdict": case.get("verdict"), "label_value": case.get("label"),
                 "split_role": case.get("split_role"),
             })
         for model in models:
-            if model.get("active"):
-                nodes.append({
-                    "id": f"model:{model['id']}", "kind": "model",
-                    "label": model.get("version") or f"model {model['id']}",
-                    "engine": model.get("engine"),
-                    "validation": model.get("validation_status"),
-                })
+            active = bool(model.get("active"))
+            nodes.append({
+                "id": f"model:{model['id']}", "kind": "model", "model_id": model["id"],
+                "label": model.get("version") or f"model {model['id']}",
+                "engine": model.get("engine"),
+                "validation": model.get("validation_status"),
+                "active": active,
+                "retired": not active,
+                "created_at": model.get("created_at"),
+                "trained_at": model.get("trained_at"),
+                "retired_at": model.get("retired_at"),
+                "sha256": model.get("sha256"),
+                "dataset_id": model.get("dataset_id"),
+            })
         for dataset in datasets:
             nodes.append({
-                "id": f"dataset:{dataset['id']}", "kind": "dataset",
+                "id": f"dataset:{dataset['id']}", "kind": "dataset", "dataset_id": dataset["id"],
                 "label": dataset.get("name"), "status": dataset.get("status"),
                 "rows": dataset.get("rows"),
             })
@@ -354,19 +397,62 @@ def build_preview(seed_path: Path, seed_digest: str) -> dict[str, Any]:
             case_id = run.get("case_id")
             if case_id is None:
                 continue
+            model_id = run.get("model_id")
+            dataset_id = run.get("dataset_id")
+            if model_id is not None:
+                model_id = int(model_id)
+                model_attribution, provenance_warning = _graph_run_model_provenance(
+                    run, models_by_id.get(model_id), model_id
+                )
+            else:
+                model_attribution, provenance_warning = "none", None
+            config = run.get("config") or {}
+            raw_verdict = config.get("raw_verdict") if isinstance(config, dict) else None
+            policy_adjustment = config.get("policy_adjustment") if isinstance(config, dict) else None
+            policy_adjustment = policy_adjustment.strip() if isinstance(policy_adjustment, str) and policy_adjustment.strip() else None
             nodes.append({
-                "id": f"run:{run['id']}", "kind": "run", "engine": run.get("engine"),
+                "id": f"run:{run['id']}", "kind": "run", "run_id": run["id"], "case_id": case_id,
+                "engine": run.get("engine"),
                 "verdict": run.get("verdict"), "risk": run.get("risk"),
+                "probability": run.get("probability"),
                 "label": f"{run.get('engine')} #{run['id']}",
+                "created_at": run.get("created_at"),
+                "evaluation_kind": run.get("evaluation_kind"),
+                "model_id": model_id,
+                "model_attribution": model_attribution,
+                "provenance_warning": provenance_warning,
+                "dataset_id": dataset_id,
+                "raw_verdict": raw_verdict,
+                "policy_adjustment": policy_adjustment,
             })
             links.append({"source": f"case:{case_id}", "target": f"run:{run['id']}", "kind": "has_run"})
-            if run.get("model_id"):
-                links.append({"source": f"run:{run['id']}", "target": f"model:{run['model_id']}", "kind": "scored_by"})
-            if run.get("dataset_id"):
-                links.append({"source": f"run:{run['id']}", "target": f"dataset:{run['dataset_id']}", "kind": "trained_on"})
+            if model_id is not None and model_id in models_by_id:
+                historical = model_attribution == "historical_unverified"
+                links.append({
+                    "source": f"run:{run['id']}",
+                    "target": f"model:{model_id}",
+                    "kind": "recorded_model_link" if historical else "scored_by",
+                    "provenance": "historical_unverified" if historical else "recorded",
+                })
+            if dataset_id is not None and int(dataset_id) in dataset_ids:
+                links.append({
+                    "source": f"run:{run['id']}",
+                    "target": f"dataset:{dataset_id}",
+                    "kind": "uses_dataset",
+                    "note": "training dataset of the run's scoring model; not a claim that the run trained a model",
+                })
         for model in models:
-            if model.get("active") and model.get("dataset_id"):
-                links.append({"source": f"model:{model['id']}", "target": f"dataset:{model['dataset_id']}", "kind": "trained_on"})
+            dataset_id = model.get("dataset_id")
+            if dataset_id is None or int(dataset_id) not in dataset_ids:
+                continue
+            active = bool(model.get("active"))
+            links.append({
+                "source": f"model:{model['id']}",
+                "target": f"dataset:{dataset_id}",
+                "kind": "trained_on",
+                "active": active,
+                "retired": not active,
+            })
 
         timeline: list[dict[str, Any]] = []
         for case in cases:

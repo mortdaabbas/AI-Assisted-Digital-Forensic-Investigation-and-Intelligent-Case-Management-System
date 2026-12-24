@@ -587,6 +587,7 @@ def _acquire_cmdline(
     flagged: list[dict[str, Any]] = []
     top_score: dict[str, Any] | None = None
     scored_count = 0
+    unscored_counts = {"no_command_line": 0, "model_unavailable": 0, "scoring_error": 0}
     if booster is not None:
         ctx.emit.phase("cmdline", f"Scoring command lines from {len(processes)} process(es)", 0.58)
     for index, process in enumerate(processes[:5000]):
@@ -599,13 +600,29 @@ def _acquire_cmdline(
             "parent_process_id": process.get("ParentProcessId"),
             "name": name,
             "command": command,
+            "scored": False,
+            "unscored_reason": None,
         }
         if not command:
-            row.update({"verdict": None, "risk": None, "probability": None, "flags": []})
+            row.update({
+                "verdict": None,
+                "risk": None,
+                "probability": None,
+                "flags": [],
+                "unscored_reason": "no_command_line",
+            })
+            unscored_counts["no_command_line"] += 1
             process_rows.append(row)
             continue
         if booster is None:
-            row.update({"verdict": None, "risk": None, "probability": None, "flags": []})
+            row.update({
+                "verdict": None,
+                "risk": None,
+                "probability": None,
+                "flags": [],
+                "unscored_reason": "model_unavailable",
+            })
+            unscored_counts["model_unavailable"] += 1
             process_rows.append(row)
             continue
         capture = f"{name or 'process'} (PID {pid})"
@@ -613,7 +630,14 @@ def _acquire_cmdline(
             score = score_cmdline(booster, model_features, command, capture)
         except JobError as error:
             warnings.append(str(error))
-            row.update({"verdict": None, "risk": None, "probability": None, "flags": []})
+            row.update({
+                "verdict": None,
+                "risk": None,
+                "probability": None,
+                "flags": [],
+                "unscored_reason": "scoring_error",
+            })
+            unscored_counts["scoring_error"] += 1
             process_rows.append(row)
             continue
         scored_count += 1
@@ -623,6 +647,8 @@ def _acquire_cmdline(
             "probability": score["probability"],
             "threat_level": score["threat_level"],
             "flags": score.get("flags") or [],
+            "scored": True,
+            "unscored_reason": None,
         })
         process_rows.append(row)
         if score["verdict"] in {"MALICIOUS", "SUSPICIOUS"}:
@@ -646,13 +672,18 @@ def _acquire_cmdline(
     flagged.sort(key=lambda item: float(item.get("risk") or 0.0), reverse=True)
     for warning in warnings:
         ctx.emit.log(f"Warning: {warning}", "warn")
+    processes_not_scored = len(process_rows) - scored_count
+    unscored_breakdown = {
+        key: value for key, value in unscored_counts.items() if value > 0
+    }
 
     if top_score is not None and booster is not None:
         risk = float(top_score["risk"])
         verdict, level = verdict_for(risk)
         probability = top_score["probability"]
         summary = (
-            f"Scanned {len(processes)} process(es); {scored_count} had a command line; "
+            f"Scanned {len(processes)} process(es); {scored_count} had a command line and were scored; "
+            f"{unscored_counts['no_command_line']} had no command line and were not scored; "
             f"{len(flagged)} flagged (highest risk {risk:.2f} → {verdict})."
         )
         flags = top_score.get("flags") or []
@@ -679,7 +710,12 @@ def _acquire_cmdline(
         "scan_id": scan_id,
         "generated_at": utc_now(),
         "processes_scanned": len(processes),
+        # Kept for compatibility with older readers; this is the scored count.
         "processes_with_command_line": scored_count,
+        "processes_scored": scored_count,
+        "processes_without_command_line": unscored_counts["no_command_line"],
+        "processes_not_scored": processes_not_scored,
+        "unscored_breakdown": unscored_breakdown,
         "flagged_count": len(flagged),
         "flagged": flagged[:100],
         "processes": process_rows,
@@ -706,13 +742,21 @@ def _acquire_cmdline(
             "source": "Get-CimInstance Win32_Process",
             "flagged_count": len(flagged),
             "processes_scanned": len(processes),
+            "processes_scored": scored_count,
+            "processes_not_scored": processes_not_scored,
+            "unscored_breakdown": unscored_breakdown,
             "top_flagged": flagged[:10],
         },
         "warnings": warnings,
         "model": model_meta,
         "thresholds": CMD_THRESHOLDS,
         "processes_scanned": len(processes),
+        # Kept for compatibility with older readers; this is the scored count.
         "processes_with_command_line": scored_count,
+        "processes_scored": scored_count,
+        "processes_without_command_line": unscored_counts["no_command_line"],
+        "processes_not_scored": processes_not_scored,
+        "unscored_breakdown": unscored_breakdown,
         "flagged_count": len(flagged),
         "flagged": flagged[:50],
         "processes": process_rows,

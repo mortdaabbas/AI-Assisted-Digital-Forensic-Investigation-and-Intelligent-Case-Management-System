@@ -33,7 +33,7 @@ function nodeColor(node: GraphNode): string {
     case "run":
       return ENGINE_COLORS[node.engine || ""] || "#7489a5";
     case "model":
-      return "#e2c283";
+      return node.retired ? "#8f8068" : "#e2c283";
     case "dataset":
       return "#5fe3b0";
     default:
@@ -43,15 +43,24 @@ function nodeColor(node: GraphNode): string {
 
 function nodeSize(node: GraphNode): number {
   if (node.kind === "case") return 0.36;
-  if (node.kind === "model") return 0.4;
+  if (node.kind === "model") return node.retired ? 0.28 : 0.4;
   if (node.kind === "dataset") return 0.32;
   return 0.17;
 }
 
 function linkColor(kind: string): string {
   if (kind === "scored_by") return "#cfa55e";
+  if (kind === "recorded_model_link") return "#f5b955";
   if (kind === "trained_on") return "#5fe3b0";
+  if (kind === "uses_dataset") return "#4ed2e4";
   return "#4ed2e4";
+}
+
+function linkOpacity(kind: string): number {
+  if (kind === "recorded_model_link") return 0.36;
+  if (kind === "uses_dataset") return 0.16;
+  if (kind === "trained_on") return 0.2;
+  return 0.22;
 }
 
 function buildPositions(nodes: GraphNode[], links: GraphLink[]): Record<string, Vec3> {
@@ -231,7 +240,7 @@ function Scene({
           color={linkColor(link.kind)}
           lineWidth={0.7}
           transparent
-          opacity={0.22}
+          opacity={linkOpacity(link.kind)}
         />
       ))}
 
@@ -302,8 +311,9 @@ function Constellation2D({
               x2={x2}
               y2={y2}
               stroke={linkColor(link.kind)}
-              strokeOpacity={0.22}
+              strokeOpacity={linkOpacity(link.kind)}
               strokeWidth={0.8}
+              strokeDasharray={link.kind === "recorded_model_link" ? "5 4" : undefined}
             />
           );
         })}
