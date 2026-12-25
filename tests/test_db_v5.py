@@ -7,6 +7,7 @@ Run with::
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import sqlite3
@@ -258,6 +259,37 @@ class ModelRegistryTests(TempDbTestCase):
         }
         self.assertEqual(counts, {"models_active": 3, "models_retired": 1})
         self.assertEqual(before, after)
+
+    def test_registry_prefers_artifact_hash_on_disk_over_newer_stale_row(self) -> None:
+        conn = self.init()
+        models_dir = self.tmpdir / "backend" / "app" / "models"
+        models_dir.mkdir(parents=True)
+        artifact = models_dir / "xgboost_cmdline_model.json"
+        old_bytes = b'{"model": "old"}'
+        new_bytes = b'{"model": "new"}'
+        artifact.write_bytes(old_bytes)
+
+        old_id = store.record_model(
+            conn,
+            "cmdline",
+            version="xgboost_cmdline_model",
+            path="backend/app/models/xgboost_cmdline_model.json",
+            sha256=hashlib.sha256(old_bytes).hexdigest(),
+        )
+        new_id = store.record_model(
+            conn,
+            "cmdline",
+            version="xgboost_cmdline_model",
+            path="backend/app/models/xgboost_cmdline_model.json",
+            sha256=hashlib.sha256(new_bytes).hexdigest(),
+        )
+        with mock.patch.object(db_backfill, "PROJECT_ROOT", self.tmpdir):
+            db_backfill.refresh_model_registry(conn)
+
+        registered = store.get_registered_model(conn, "cmdline", "default")
+        self.assertEqual(registered["id"], old_id)
+        self.assertIsNone(store.get_model(conn, old_id)["retired_at"])
+        self.assertIsNotNone(store.get_model(conn, new_id)["retired_at"])
 
     def test_active_model_without_manifest_gets_gap_note(self) -> None:
         conn = self.init()

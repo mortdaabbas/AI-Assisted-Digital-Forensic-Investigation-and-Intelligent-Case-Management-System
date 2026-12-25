@@ -902,6 +902,25 @@ def purge_removed_engines(conn) -> int:
     return total
 
 
+def _model_artifact_matches(row) -> bool:
+    """Return True when the row's recorded hash matches the file on disk.
+
+    A retrain after reverting to an earlier artifact can produce a row whose
+    path and sha256 match an older registry entry. Selecting purely by highest
+    id would leave that stale row active even though the artifact on disk is
+    the earlier one.
+    """
+    path = row["path"]
+    expected = row["sha256"]
+    if not path or not expected:
+        return False
+    artifact = PROJECT_ROOT / str(path)
+    try:
+        return artifact.is_file() and sha256_file(artifact).lower() == str(expected).lower()
+    except OSError:
+        return False
+
+
 def refresh_model_registry(conn) -> dict[str, int]:
     """Choose the active model per engine/role and retire older artifacts.
 
@@ -909,10 +928,14 @@ def refresh_model_registry(conn) -> dict[str, int]:
     alongside the default artifact. Other rows in the same engine/role are
     historical; they remain queryable but are marked ``retired_at``. Rows for
     engines removed from the repository are purged instead of retained.
+
+    When the on-disk artifact matches one or more rows, prefer those rows over
+    stale history with a higher id. Fall back to the newest id when the file is
+    absent (for example in synthetic test databases).
     """
     purge_removed_engines(conn)
     rows = conn.execute(
-        "SELECT id, engine, path, version, manifest_path, retired_at "
+        "SELECT id, engine, path, version, sha256, manifest_path, retired_at "
         "FROM models ORDER BY id"
     ).fetchall()
     groups: dict[tuple[str, str], list] = {}
@@ -927,7 +950,9 @@ def refresh_model_registry(conn) -> dict[str, int]:
     active = 0
     valid: set[tuple[str, str]] = set()
     for (engine, role), members in groups.items():
-        chosen = max(members, key=lambda item: int(item["id"]))
+        current = [member for member in members if _model_artifact_matches(member)]
+        candidates = current or members
+        chosen = max(candidates, key=lambda item: int(item["id"]))
         chosen_id = int(chosen["id"])
         valid.add((engine, role))
         for member in members:
