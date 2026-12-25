@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-24T15:23:04+00:00",
+  "generated_at_utc": "2026-12-25T12:02:07+00:00",
   "source_root": "E:\\test_sampiles",
   "models_dir": "E:\\AI-test\\backend\\app\\models",
   "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline. A 1%-FPR calibration threshold is computed and stored in the model artifact but is not used to gate verdicts: on this dataset it collapses recall (see known_limitations). Each Event Log result also carries a flag_analysis block listing the concrete indicators (or the absence of them) behind the score, so the verdict is inspectable rather than a single opaque probability.",
@@ -60,19 +60,19 @@
       },
       "xgboost_memory_model.json": {
         "present": true,
-        "sha256": "300b195973f09a25e9809d0cb53678c35023230a5e30a762126cffebd2cf7362"
+        "sha256": "eea86584b94be4816e77eef5fd160307f089d38970f7d339600777dd8383689a"
       },
       "memory_feature_stats.json": {
         "present": true,
-        "sha256": "ae900dcedb3241146cd9186ec5f3c134cc7e1dd600a30b037faca47913f00859"
+        "sha256": "5bca9e89463ca0164cf2a84d42865259abeabfd997bfe21d5e097d599efe6896"
       },
       "xgboost_memory_full_model.json": {
         "present": true,
-        "sha256": "48b31a135da0a83eeda8cca060316f7f25fa6209355f1ff57e2f92fab949b603"
+        "sha256": "33e0a2d4b4400dd0299ee88da38f6928e9623748c67a21e683a1daadfe89d346"
       },
       "memory_feature_stats_full.json": {
         "present": true,
-        "sha256": "4706b5d20040a5dfbe2a9ffe1fb653cab4de87de82da17f01f5a9d9937117138"
+        "sha256": "cdccafdbb4c888cc398a92aefad657673194a8466f0935a3e3cc05f395bae7ad"
       }
     },
     "memory": {
@@ -409,8 +409,8 @@
       },
       "memory": {
         "available": true,
-        "dump_probability": 0.077268,
-        "risk_score": 7.73,
+        "dump_probability": 0.035071,
+        "risk_score": 3.51,
         "verdict": "BENIGN",
         "threat_level": "LOW",
         "corroborated": true,
@@ -468,7 +468,7 @@
           {
             "pid": 4856,
             "process": "powershell.exe",
-            "memory_risk_score": 65.14,
+            "memory_risk_score": 64.36,
             "verdict": "SUSPICIOUS",
             "rwx_regions": 3,
             "artifact_score": 0.45
@@ -476,7 +476,7 @@
           {
             "pid": 4,
             "process": "System",
-            "memory_risk_score": 36.62,
+            "memory_risk_score": 35.19,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -484,7 +484,7 @@
           {
             "pid": 3332,
             "process": "MsMpEng.exe",
-            "memory_risk_score": 36.62,
+            "memory_risk_score": 35.19,
             "verdict": "BENIGN",
             "rwx_regions": 2,
             "artifact_score": 0.0
@@ -492,7 +492,7 @@
           {
             "pid": 1260,
             "process": "svchost.exe",
-            "memory_risk_score": 31.21,
+            "memory_risk_score": 29.65,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -500,7 +500,7 @@
           {
             "pid": 3360,
             "process": "wazuh-agent.ex",
-            "memory_risk_score": 12.63,
+            "memory_risk_score": 10.65,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -508,7 +508,7 @@
           {
             "pid": 3900,
             "process": "svchost.exe",
-            "memory_risk_score": 11.88,
+            "memory_risk_score": 9.89,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -516,7 +516,7 @@
           {
             "pid": 1156,
             "process": "dwm.exe",
-            "memory_risk_score": 6.67,
+            "memory_risk_score": 4.56,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -524,7 +524,7 @@
           {
             "pid": 124,
             "process": "Registry",
-            "memory_risk_score": 3.94,
+            "memory_risk_score": 1.77,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -532,7 +532,7 @@
           {
             "pid": 552,
             "process": "smss.exe",
-            "memory_risk_score": 3.94,
+            "memory_risk_score": 1.77,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -540,7 +540,7 @@
           {
             "pid": 736,
             "process": "csrss.exe",
-            "memory_risk_score": 3.94,
+            "memory_risk_score": 1.77,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -803,8 +803,8 @@
       },
       "memory": {
         "available": true,
-        "dump_probability": 0.134211,
-        "risk_score": 13.42,
+        "dump_probability": 0.054234,
+        "risk_score": 5.42,
         "verdict": "BENIGN",
         "threat_level": "LOW",
         "corroborated": true,
@@ -862,7 +862,7 @@
           {
             "pid": 5604,
             "process": "powershell.exe",
-            "memory_risk_score": 66.24,
+            "memory_risk_score": 64.71,
             "verdict": "SUSPICIOUS",
             "rwx_regions": 1,
             "artifact_score": 0.45
@@ -870,7 +870,7 @@
           {
             "pid": 4,
             "process": "System",
-            "memory_risk_score": 38.61,
+            "memory_risk_score": 35.84,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -878,7 +878,7 @@
           {
             "pid": 3332,
             "process": "MsMpEng.exe",
-            "memory_risk_score": 38.61,
+            "memory_risk_score": 35.84,
             "verdict": "BENIGN",
             "rwx_regions": 2,
             "artifact_score": 0.0
@@ -886,7 +886,7 @@
           {
             "pid": 1260,
             "process": "svchost.exe",
-            "memory_risk_score": 30.06,
+            "memory_risk_score": 26.9,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -894,7 +894,7 @@
           {
             "pid": 3360,
             "process": "wazuh-agent.ex",
-            "memory_risk_score": 18.57,
+            "memory_risk_score": 14.89,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -902,7 +902,7 @@
           {
             "pid": 1156,
             "process": "dwm.exe",
-            "memory_risk_score": 9.19,
+            "memory_risk_score": 5.09,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -910,7 +910,7 @@
           {
             "pid": 124,
             "process": "Registry",
-            "memory_risk_score": 6.95,
+            "memory_risk_score": 2.75,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -918,7 +918,7 @@
           {
             "pid": 552,
             "process": "smss.exe",
-            "memory_risk_score": 6.95,
+            "memory_risk_score": 2.75,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -926,7 +926,7 @@
           {
             "pid": 736,
             "process": "csrss.exe",
-            "memory_risk_score": 6.95,
+            "memory_risk_score": 2.75,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -934,7 +934,7 @@
           {
             "pid": 808,
             "process": "wininit.exe",
-            "memory_risk_score": 6.95,
+            "memory_risk_score": 2.75,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1449,8 +1449,8 @@
       },
       "memory": {
         "available": true,
-        "dump_probability": 0.086597,
-        "risk_score": 8.66,
+        "dump_probability": 0.030682,
+        "risk_score": 3.07,
         "verdict": "BENIGN",
         "threat_level": "LOW",
         "corroborated": true,
@@ -1508,7 +1508,7 @@
           {
             "pid": 2228,
             "process": "powershell.exe",
-            "memory_risk_score": 65.32,
+            "memory_risk_score": 64.27,
             "verdict": "SUSPICIOUS",
             "rwx_regions": 3,
             "artifact_score": 0.45
@@ -1516,7 +1516,7 @@
           {
             "pid": 4,
             "process": "System",
-            "memory_risk_score": 36.95,
+            "memory_risk_score": 35.04,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1524,7 +1524,7 @@
           {
             "pid": 3332,
             "process": "MsMpEng.exe",
-            "memory_risk_score": 36.95,
+            "memory_risk_score": 35.04,
             "verdict": "BENIGN",
             "rwx_regions": 2,
             "artifact_score": 0.0
@@ -1532,7 +1532,7 @@
           {
             "pid": 1260,
             "process": "svchost.exe",
-            "memory_risk_score": 30.53,
+            "memory_risk_score": 28.44,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1540,7 +1540,7 @@
           {
             "pid": 3360,
             "process": "wazuh-agent.ex",
-            "memory_risk_score": 18.39,
+            "memory_risk_score": 15.93,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1548,7 +1548,7 @@
           {
             "pid": 1764,
             "process": "VBoxService.ex",
-            "memory_risk_score": 5.05,
+            "memory_risk_score": 2.19,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1556,7 +1556,7 @@
           {
             "pid": 5392,
             "process": "VBoxService.ex",
-            "memory_risk_score": 5.05,
+            "memory_risk_score": 2.19,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1564,7 +1564,7 @@
           {
             "pid": 1392,
             "process": "svchost.exe",
-            "memory_risk_score": 4.59,
+            "memory_risk_score": 1.71,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1572,7 +1572,7 @@
           {
             "pid": 1156,
             "process": "dwm.exe",
-            "memory_risk_score": 4.54,
+            "memory_risk_score": 1.67,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1580,7 +1580,7 @@
           {
             "pid": 1296,
             "process": "svchost.exe",
-            "memory_risk_score": 4.54,
+            "memory_risk_score": 1.67,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1805,8 +1805,8 @@
       },
       "memory": {
         "available": true,
-        "dump_probability": 0.339367,
-        "risk_score": 33.94,
+        "dump_probability": 0.172167,
+        "risk_score": 17.22,
         "verdict": "BENIGN",
         "threat_level": "LOW",
         "corroborated": true,
@@ -1864,7 +1864,7 @@
           {
             "pid": 4440,
             "process": "powershell.exe",
-            "memory_risk_score": 70.51,
+            "memory_risk_score": 66.98,
             "verdict": "SUSPICIOUS",
             "rwx_regions": 3,
             "artifact_score": 0.45
@@ -1872,7 +1872,7 @@
           {
             "pid": 4,
             "process": "System",
-            "memory_risk_score": 46.38,
+            "memory_risk_score": 39.97,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1880,7 +1880,7 @@
           {
             "pid": 3864,
             "process": "MsMpEng.exe",
-            "memory_risk_score": 46.38,
+            "memory_risk_score": 39.97,
             "verdict": "BENIGN",
             "rwx_regions": 2,
             "artifact_score": 0.0
@@ -1888,7 +1888,7 @@
           {
             "pid": 4508,
             "process": "svchost.exe",
-            "memory_risk_score": 33.33,
+            "memory_risk_score": 25.37,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1896,7 +1896,7 @@
           {
             "pid": 3824,
             "process": "wazuh-agent.ex",
-            "memory_risk_score": 31.31,
+            "memory_risk_score": 23.11,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1904,7 +1904,7 @@
           {
             "pid": 1132,
             "process": "dwm.exe",
-            "memory_risk_score": 25.08,
+            "memory_risk_score": 16.13,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1912,7 +1912,7 @@
           {
             "pid": 4636,
             "process": "VBoxService.ex",
-            "memory_risk_score": 22.5,
+            "memory_risk_score": 13.25,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1920,7 +1920,7 @@
           {
             "pid": 5452,
             "process": "svchost.exe",
-            "memory_risk_score": 22.5,
+            "memory_risk_score": 13.25,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1928,7 +1928,7 @@
           {
             "pid": 4996,
             "process": "UsoClient.exe",
-            "memory_risk_score": 22.5,
+            "memory_risk_score": 13.25,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0
@@ -1936,7 +1936,7 @@
           {
             "pid": 3564,
             "process": "svchost.exe",
-            "memory_risk_score": 22.17,
+            "memory_risk_score": 12.88,
             "verdict": "BENIGN",
             "rwx_regions": 0,
             "artifact_score": 0.0

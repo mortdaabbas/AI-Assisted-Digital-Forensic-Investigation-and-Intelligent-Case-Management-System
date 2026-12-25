@@ -1,6 +1,6 @@
 ---
 name: Forensic Triage ML
-description: Work on the Event Log and Memory XGBoost triage models in this repo — rebuild datasets, retrain, evaluate on Test1–Test4/TestBenign, run experiments, and avoid the documented validation and provenance traps.
+description: Work on the Event Log, Command Line, and Memory XGBoost triage models in this repo — rebuild datasets, retrain, evaluate on Test1–Test4/TestBenign, run experiments, and avoid the documented validation and provenance traps.
 ---
 
 # Forensic Triage ML
@@ -15,8 +15,8 @@ Repository root: the directory containing `backend/`, `scripts/`, `data/`,
 
 ## When to use this skill
 
-- Retraining or evaluating the Event Log (`eventlog`) or Memory
-  (`memory`) model.
+- Retraining or evaluating the Event Log (`eventlog`), Command Line
+  (`cmdline`), or Memory (`memory`) model.
 - Adding/removing model features or changing a feature contract.
 - Running the five external captures (`Test1`–`Test4`, `TestBenign`).
 - Investigating a false positive, a missing detection, or a validation claim.
@@ -50,11 +50,12 @@ Repository root: the directory containing `backend/`, `scripts/`, `data/`,
 ## Repo map
 
 ```
-backend/app/engines/        eventlog_engine.py, memory_engine.py, policy.py
+backend/app/engines/        eventlog_engine.py, cmdline_engine.py, memory_engine.py, policy.py
 backend/app/parsers/        eventlog_parser.py, eventlog_features.py (derived-v2),
                             eventlog_features_v3.py, memory_parser.py
 backend/app/models/         training CSVs + deployed *.json + *.manifest.json
 scripts/                    build_* / train_* / experiment_* / run_engine_tests.py / verify_exports.py
+                            (real builders: build_malmem_dataset.py, build_cerberus_cmdline_dataset.py)
 data/results/               README.md + test_samples_results.json + exports
 data/parsed_json/<case>/    derived per-case JSON (not committed for Test*)
 tests/                      unittest suite (33 tests as of this writing)
@@ -66,7 +67,8 @@ docs/DB_PROVENANCE.md       model/dataset/run provenance + audit invariants
 | Engine | Input | Model | Features | Validation status |
 |---|---|---|---|---|
 | Event Log | `EvtxExport/*.evtx` + capture window | `xgboost_eventlog_model.json` | 26, `derived-v2` | `validated_oof` (grouped 5-fold by host only) |
-| Memory | Volatility 3 JSON | `xgboost_memory_full_model.json` (preferred) / `xgboost_memory_model.json` | 49 full / 10 partial | `failed_test` (0/4 malicious captures) |
+| Command Line | command string | `xgboost_cmdline_model.json` | 10, `cmdline-nlme-v1` | `validated_oof` (grouped by host/case_id + held-out host WKSTN-5) |
+| Memory | Volatility 3 JSON | `xgboost_memory_full_model.json` (preferred) / `xgboost_memory_model.json` | 49 full / 10 partial | `failed_test` (grouped OOF ~1.0, but 0/3 parseable external malicious captures; 33/49 features clamped) |
 
 `backend/app/engines/policy.py` combines engines. Event Log and Memory can
 corroborate; an aggregate-only high score is capped at `SUSPICIOUS`.
@@ -93,6 +95,13 @@ AInception archives live outside the repo:
 read; nothing is extracted. 4-hour windows; baseline = immediately preceding
 4-hour window for the same host; host key prefixed `ainception-sl300-v7/...` or
 `v10/...` so groups cannot mix.
+
+Non-Event-Log real datasets (built by `scripts/export_training_datasets.py`):
+
+| Source | Rows | Notes |
+|---|---|---|
+| MalMem2022.csv (CIC-MalMem-2022) | 58,596 (29,298 / 29,298) | 55 features + 8 identifiers; grouped by `case_id` (malware chunks stripped to dump; benign rows use deterministic `benign-<sha1>` groups) |
+| Cerberus Trace NLME (`NLME EVTX.zip` + `NLME.csv`) | 20,956 (4,780 malicious / 16,176 benign) | Sysmon EventID 1 command lines joined 1:1 by `(Computer, ProcessGuid)`; 5 hosts, 5,174 unique commands; 8 conflicting-label commands kept as-is |
 
 Detailed paths, counts, and column layouts: `references/data-sources.md`.
 
@@ -137,11 +146,20 @@ python scripts\process_eventlog_dataset.py
 python scripts\train_eventlog_xgb.py
 ```
 
-### Train Memory
+### Rebuild + train Memory and Command Line (real sources)
 
 ```powershell
+python scripts\export_training_datasets.py
 python scripts\train_memory_xgb.py
+python scripts\train_cmdline_xgb.py
 ```
+
+`export_training_datasets.py` reads `E:\AI-dataset\MalMem2022.csv` and
+`E:\AI-dataset\cerberus-trace-main.zip` in place and updates the memory/cmdline
+entries in `data/results/manifest.json` (the Event Log entry is preserved).
+`train_memory_xgb.py` retrains both full (49) and partial (10) contracts;
+`train_cmdline_xgb.py` extracts the 10 features through
+`CommandLineEngine.extract_features`.
 
 ### Score the five external captures
 
@@ -174,14 +192,21 @@ python -m unittest discover -s tests -v
 python scripts\verify_exports.py
 ```
 
-`verify_exports.py` is expected to report **26/28** in the current tree: two
-pre-existing failures are blank Memory columns and untracked
-`*_engine_results.json` files. Do not "fix" those by fabricating data.
+`verify_exports.py` passes all dataset checks (memory 63 columns, cmdline 10
+columns, eventlog 40 columns) on a clean export directory. The only expected
+local failure is untracked `data/results/*_engine_results.json` scratch files;
+do not delete them or fabricate data to hide it.
 
 ## Honest validation protocol
 
 - Event Log: grouped 5-fold CV by host (`StratifiedGroupKFold`), plus
   leave-one-source-out (LOSO). Report benign p95/p99, FPR@80, recall@80.
+- Command Line: grouped 5-fold CV by host/case_id, plus an explicit held-out
+  host (currently `WKSTN-5.COFFEE.LOCAL`), then refit on all hosts.
+- Memory: grouped 5-fold CV by `case_id` (`StratifiedGroupKFold`), fold 1 also
+  reported as held-out groups, then refit on all rows. Grouped OOF is
+  near-perfect on the real MalMem2022 release, so external Test1–Test4 remains
+  the deciding check and currently fails (0/3 parseable malicious captures).
 - Atomic: leave-one-capture-out is the only generalisation number; in-sample
   scores are labelled as such.
 - External captures: tag as `holdout_same_machine_suspected`, never
@@ -201,6 +226,19 @@ Atomic-EVTX and AInception as diversity, not proof of transfer.
 Five captures: Test1 98.66, Test2 98.55, Test3 86.55, Test4 99.20 →
 MALICIOUS/CRITICAL; TestBenign 70.87 SUSPICIOUS/HIGH (still an engine-level FP,
 improved from 92.40; case remains BENIGN under the corroboration policy).
+
+Command Line (real Cerberus Trace NLME, 20,956 rows / 5 hosts): grouped 5-fold
+OOF ROC AUC 0.9960, PR AUC 0.9887, accuracy 0.9766; held-out host
+`WKSTN-5.COFFEE.LOCAL` (4,482 rows) ROC AUC 0.9959, PR AUC 0.9907, accuracy
+0.9596 (malicious recall 0.9068). Saved model is refit on all hosts.
+
+Memory (real MalMem2022, 58,596 rows / 32,137 case groups): full 49-feature
+grouped OOF ROC AUC 1.0000, accuracy 0.9997; held-out fold 1 ROC AUC 1.0000.
+Partial 10-feature grouped OOF ROC AUC 1.0000, accuracy 0.9985; held-out fold 1
+ROC AUC 1.0000. External Test1/Test2/Test4 memory probabilities are 0.0351,
+0.0542, 0.0307 (all BENIGN), TestBenign 0.1722 (BENIGN), Test3 unparseable; all
+four parseable captures had 33 of 49 features clamped. Status stays
+`failed_test`.
 
 ## The TestBenign false positive
 
@@ -258,4 +296,4 @@ Never report synthetic-row gains as new evidence.
 - `references/data-sources.md` — dataset paths, row counts, column layouts,
   capture windows.
 - `references/troubleshooting.md` — known failures (missing kernel layer,
-  truncated KAPE copy, bidi paths, verify_exports, Memory 0/4).
+  truncated KAPE copy, bidi paths, verify_exports, Memory external 0/3).

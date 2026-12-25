@@ -66,12 +66,16 @@ MODEL_VALIDATION = {
     ),
     "memory": (
         "failed_test",
-        "0/4 malicious captures detected on Test1-Test4; 33 of 49 model "
-        "features were clamped per available capture. No manifest metrics.",
+        "Grouped 5-fold out-of-fold ROC AUC 1.0000 on MalMem2022 (case_id "
+        "groups), but external Test1/Test2/Test4 all scored BENIGN: 0/3 "
+        "parseable malicious captures detected (Test3 could not be parsed) "
+        "with 33 of 49 model features clamped. External validation still fails.",
     ),
     "cmdline": (
-        "unvalidated",
-        "No validation metrics recorded in the repository.",
+        "validated_oof",
+        "Grouped 5-fold out-of-fold by host/case_id: ROC AUC 0.9960, PR AUC "
+        "0.9887; explicit held-out host WKSTN-5.COFFEE.LOCAL ROC AUC 0.9959. "
+        "Same-dataset host holdout only; no external command-line test capture.",
     ),
 }
 SUPPORTED_ENGINES = frozenset(MODEL_VALIDATION)
@@ -95,12 +99,12 @@ TEST_SAMPLES_PATH = RESULTS_DIR / "test_samples_results.json"
 
 PROVENANCE_GAP_NOTE = {
     "cmdline": (
-        "Exact training archive is not present locally; feature schema and "
-        "params are recoverable from the model artifact."
+        "No provenance manifest recorded for this model; dataset source and "
+        "grouped split are not recoverable from the model artifact alone."
     ),
     "memory": (
-        "Original parquet training input is not present locally; feature "
-        "schema and params are recoverable from the model artifact."
+        "No provenance manifest recorded for this model; dataset source and "
+        "grouped split are not recoverable from the model artifact alone."
     ),
 }
 
@@ -134,23 +138,26 @@ DATASET_REGISTRY: list[dict] = [
     {
         "name": "memory_training_data",
         "engine": "memory",
-        "path": "archive/Obfuscated-MalMem2022.parquet",
-        "kind": "parquet",
-        "origin": "archive/Obfuscated-MalMem2022.parquet",
-        "estimated_rows": 57866,
+        "path": "MalMem2022.csv",
+        "kind": "csv",
+        "origin": "MalMem2022.csv",
+        "estimated_rows": 58596,
         "note": (
-            "Estimate derived from xgboost model stats; "
-            "public MalMem2022 has 58,596 records."
+            "CIC-MalMem-2022 feature table (55 features); grouped by "
+            "case_id/capture_id, with deterministic benign group IDs."
         ),
     },
     {
         "name": "cmdline_training_data",
         "engine": "cmdline",
-        "path": "ast_ps1_by_label.tar.gz",
-        "kind": "tar.gz",
-        "origin": "ast_ps1_by_label.tar.gz",
-        "estimated_rows": 60462,
-        "note": "Estimate derived from xgboost model stats.",
+        "path": "cerberus-trace-main.zip",
+        "kind": "zip",
+        "origin": "cerberus-trace-main.zip",
+        "estimated_rows": 20956,
+        "note": (
+            "Cerberus Trace NLME Sysmon Event ID 1 command lines joined 1:1 "
+            "to original NLME.csv labels; grouped by host/case_id."
+        ),
     },
 ]
 

@@ -1,110 +1,51 @@
-# Prompt: export the missing training data as small JSON/CSV
+# Training data export (real sources)
 
-Paste everything below into the agent that has access to `E:/AI-dataset`.
-
----
-
-You are exporting two training datasets from a machine that has the raw files, so that another machine can retrain models without receiving the raw images or archives.
-
-Raw source root: `E:/AI-dataset`
-
-Produce only compressed, training-ready feature tables plus one manifest. Do not send raw memory images, `.E01`, `.raw`, `.dd`, `.vmdk`, whole parquet files, or the whole tar.gz archive. Target less than ~50 MB per exported file.
-
-Write outputs into `data/results/` in the project (create it if missing):
-
-1. `memory_training_data.csv.gz`
-2. `cmdline_training_data.csv.gz`
-3. `manifest.json`
-
-Use gzip-compressed CSV (UTF-8, comma separated, header row). If a dataset is genuinely easier to stream as JSON, use `*.jsonl.gz` with one JSON object per row instead — but keep the same columns.
-
-## 1. Memory dataset
-
-Source: `E:/AI-dataset/archive/Obfuscated-MalMem2022.parquet`
-
-Export every row, with:
-- `label` (normalize to 0 = benign/normal/clean, 1 = malicious)
-- every one of the 57 model features below, as numeric columns (empty cell if truly missing; do not impute or invent values)
-- any identifier/case/category column that already exists in the parquet (for example `Category`, `case_id`, `file`, `filename`) — include it so splits can be made by case
-- optionally `source_file`
-
-Required feature columns (exact names):
+The exports are regenerated from raw files that stay outside the repository
+(`E:/AI-dataset` by default, override with `AI_DATASET_ROOT`). Nothing is
+copied, extracted or imputed; only small deterministic `.csv.gz` tables and
+`data/results/manifest.json` are written.
 
 ```
-pslist.nproc, pslist.nppid, pslist.avg_threads, pslist.nprocs64bit,
-pslist.avg_handlers, dlllist.ndlls, dlllist.avg_dlls_per_proc,
-handles.nhandles, handles.avg_handles_per_proc, handles.nport,
-handles.nfile, handles.nevent, handles.ndesktop, handles.nkey,
-handles.nthread, handles.ndirectory, handles.nsemaphore, handles.ntimer,
-handles.nsection, handles.nmutant, ldrmodules.not_in_load,
-ldrmodules.not_in_init, ldrmodules.not_in_mem,
-ldrmodules.not_in_load_avg, ldrmodules.not_in_init_avg,
-ldrmodules.not_in_mem_avg, malfind.ninjections, malfind.commitCharge,
-malfind.protection, malfind.uniqueInjections, psxview.not_in_pslist,
-psxview.not_in_eprocess_pool, psxview.not_in_ethread_pool,
-psxview.not_in_csrss_handles, psxview.not_in_pslist_false_avg,
-psxview.not_in_eprocess_pool_false_avg,
-psxview.not_in_ethread_pool_false_avg,
-psxview.not_in_csrss_handles_false_avg, modules.nmodules,
-svcscan.nservices, svcscan.kernel_drivers, svcscan.fs_drivers,
-svcscan.process_services, svcscan.shared_process_services,
-svcscan.interactive_process_services, svcscan.nactive,
-callbacks.ncallbacks, callbacks.nanonymous, callbacks.ngeneric,
-netscan.nconns, netscan.nconns_tcp, netscan.nconns_udp,
-netscan.nconns_listening, netscan.nconns_established,
-netscan.unique_remote_ports, netscan.suspicious_ports,
-netscan.avg_conns_per_proc
+python scripts\export_training_datasets.py
+python scripts\verify_exports.py
 ```
 
-Report the real row count and label counts. The expected count is about 57,866, but export what the file actually contains.
+| Output | Builder | Real source | Rows / columns |
+|---|---|---|---|
+| `data/results/memory_training_data.csv.gz` | `scripts/build_malmem_dataset.py` | `E:/AI-dataset/MalMem2022.csv` | 58,596 rows; 8 identifiers + 55 features |
+| `data/results/cmdline_training_data.csv.gz` | `scripts/build_cerberus_cmdline_dataset.py` | `E:/AI-dataset/cerberus-trace-main.zip` (`NLME.csv` + `NLME EVTX.zip`) | 20,956 rows; 10 columns |
+| `data/results/eventlog_training_data.csv.gz` | `scripts/export_atomic_red_results.py` | Event Log pipelines (`scripts/build_*`, `scripts/process_eventlog_dataset.py`) | 3,950 rows; 40 columns |
 
-## 2. Command-line dataset
+## Memory
 
-Source: `E:/AI-dataset/ast_ps1_by_label.tar.gz`
+`MalMem2022.csv` ships 55 VolMemLyzer features plus `Class`, `Category` and
+`Filename`. Labels map strictly from `Class` (`Benign` -> 0, `Malware` -> 1).
+Malware `case_id`/`capture_id` strip the trailing `-<chunk>.raw` suffix so
+chunks of one dump share a split group. Benign rows only carry the literal
+`Filename` value `Benign`, so they receive deterministic grouping IDs
+`benign-<sha1(feature values)[:12]>`; `filename` still contains `Benign`.
+That derivation is documented in the manifest as grouping metadata, not as a
+raw dump filename. All 55 source features are exported unchanged.
 
-Do not export the `.ps1` bodies alone; the model trains on command lines. For each script in the archive, build a launcher command string exactly like `scripts/train_cmdline_xgb.py` does in `archive_positives()`:
+## Command line
 
-- if a script is positive (path contains a `1` label directory): with 50% probability export
-  `powershell.exe -NoP -W Hidden -EncodedCommand <base64 of the first 1200 bytes>`,
-  otherwise export
-  `powershell.exe -ExecutionPolicy Bypass -File "C:\Users\analyst\AppData\Local\Temp\<stem>.ps1"`
-- label = 1 for the positive directory, 0 for scripts under a benign/`0` directory if one exists
-- skip scripts shorter than 20 bytes
+The Cerberus Trace ZIP is read in place. Every Sysmon Event ID 1 record from
+`NLME EVTX.zip` is matched 1:1 to `NLME.csv` by `(Computer, ProcessGuid)` and
+keeps the original `label` (0/1). Columns are `command, label, host, case_id,
+capture_id, source, source_file, image, process_guid, event_time_utc`.
+No synthetic command lines or rendered scripts are generated. Commands that
+appear under both labels in the source keep their original event labels; the
+manifest records how many there are.
 
-Preferred output columns:
-- `command` (full command line, required)
-- `label` (0/1)
-- `source` (`archive` or `synthetic`)
+## Manifest and checks
 
-If raw commands make the file too large, instead export the 10 precomputed numeric features plus `label`:
-`length, entropy, special_ratio, token_hits, upper_ratio, has_b64, is_system32_binary, references_user_writable_dir, has_script_extension_arg, arg_count`.
-Use `CommandLineEngine.extract_features()` from the project so the features match inference exactly, and say so in the manifest.
+`manifest.json` stores, per dataset: source path, file name and size, export
+timestamp, row count, label counts, full column list, empty-cell counts,
+SHA-256, label normalization rule and provenance notes. The Event Log entry is
+preserved when the memory/cmdline builders update the manifest.
 
-Do not include the synthetic negatives generated inside the training script; they are rebuilt locally. Only archive rows are missing.
-
-## 3. Manifest
-
-`data/results/manifest.json` must contain, for each exported file:
-- dataset name (`memory_training_data`, `cmdline_training_data`)
-- file name and size in bytes
-- source path used on `E:/AI-dataset`
-- export timestamp (UTC, ISO 8601)
-- row count
-- label counts
-- full column list
-- count of empty cells per required column (or at least the total)
-- SHA-256 of the exported file
-- label normalization rule used
-- anything skipped or uncertain
-
-## Acceptance checks
-
-Before finishing, verify and print:
-1. Each `.csv.gz` opens with pandas and has the expected number of columns.
-2. `label` contains only 0 and 1 in memory; report cmdline if it differs.
-3. No required feature column is entirely empty.
-4. Row counts in the manifest match the files.
-5. SHA-256 values in the manifest match freshly computed hashes.
-6. The exported directory contains no raw images, archives, parquet, or scripts.
-
-Finally, print a short summary: the two files, their sizes, row counts, and label counts, so they can be dropped into `data/results/` and imported with `python scripts\db_sync.py --once`.
+`scripts/verify_exports.py` reopens each gzip with pandas and checks column
+counts/order, binary labels, non-blank required columns, row counts, SHA-256s
+and directory hygiene. The only expected local failure is untracked
+`data/results/*_engine_results.json` scratch files created by
+`run_engine_tests.py`; they are not part of the export set.

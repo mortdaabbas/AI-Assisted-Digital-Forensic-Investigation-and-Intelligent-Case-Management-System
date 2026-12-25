@@ -8,8 +8,8 @@ stored except small JSON documents).
 
 | File | Dataset | Columns |
 |------|---------|---------|
-| `memory_training_data.csv.gz` | `memory_training_data` | 57 model features + `label` |
-| `cmdline_training_data.csv.gz` | `cmdline_training_data` | `command`/10 features + `label` |
+| `memory_training_data.csv.gz` | `memory_training_data` | 8 identifiers + 55 VolMemLyzer features |
+| `cmdline_training_data.csv.gz` | `cmdline_training_data` | 10 columns: real command line + label + host/case/source metadata |
 | `eventlog_training_data.csv.gz` | `eventlog_training_data` | 7 family counts + 9 signal counts + baseline counts + `window_minutes` + `label` |
 | `manifest.json` | — | row/label counts, columns, SHA-256 |
 | `atomic_red_audit.json` | — | MITRE reference check per Atomic Red capture |
@@ -100,6 +100,56 @@ The DB importer tags these captures as
 `holdout_same_machine_suspected`: they are external to the repository, but they
 are not an independent benchmark.
 
+## Memory (MalMem2022)
+
+`scripts/build_malmem_dataset.py` reads `E:\AI-dataset\MalMem2022.csv` in place
+(58,596 rows, 55 VolMemLyzer features, labels `Benign` 29,298 / `Malware`
+29,298) and writes `memory_training_data.csv.gz`:
+
+- identifier columns first: `Class, Category, case_id, capture_id, file,
+  filename, source_file, label`, then all 55 source features. No value is
+  imputed or dropped.
+- malware rows keep the original raw filename in `file`/`filename`; `case_id`
+  and `capture_id` strip the trailing `-<chunk>.raw` suffix so chunks from the
+  same dump stay in one split group (2,906 malware cases).
+- benign source rows only say `Benign` in `Filename`. They receive deterministic
+  grouping IDs `benign-<sha1(feature values)[:12]>` for `case_id`/`capture_id`/
+  `file` (exact duplicate-feature rows share a group), while `filename` keeps
+  the literal `Benign`. This is documented derived grouping metadata, not a
+  claimed raw filename. Total groups: 32,137.
+
+`scripts/train_memory_xgb.py` trains the deployed 49-feature full contract and
+10-feature partial contract with `StratifiedGroupKFold` grouped by `case_id`,
+reports fold 1 as an explicit held-out-group test, then refits the saved model
+on all rows. Six Volatility-2-only `psxview.*` columns remain in the exported
+table for provenance and are excluded from the Volatility 3 full model.
+Grouped OOF is ROC AUC 1.0000 for both schemas, but the external captures still
+score BENIGN on Test1/Test2/Test4 (0/3 parseable malicious captures, 33 of 49
+features clamped) and Test3 cannot be parsed; the model stays `failed_test`.
+The CSV doubles as the real MalMem2022 release, which explains the near-perfect
+in-dataset scores and why external validation still matters.
+
+## Command line (Cerberus Trace NLME)
+
+`scripts/build_cerberus_cmdline_dataset.py` reads
+`E:\AI-dataset\cerberus-trace-main.zip` in place: it joins the raw Sysmon Event
+ID 1 (`Process Create`) records from `NLME EVTX.zip` 1:1 to `NLME.csv` labels by
+`(Computer, ProcessGuid)`. All 20,956 EventID 1 rows matched, with no unmatched
+or empty-command rows: 16,176 benign / 4,780 malicious across 5 hosts
+(`WKSTN-1..5.COFFEE.LOCAL`) and 5,174 distinct command strings. Eight command
+strings (3,148 rows) keep conflicting labels because they occur under both
+labels in the original source; they are recorded in the manifest, not
+relabelled.
+
+Columns: `command, label, host, case_id, capture_id, source, source_file, image,
+process_guid, event_time_utc`. No synthetic or rendered scripts are used.
+
+`scripts/train_cmdline_xgb.py` extracts the 10 features through
+`CommandLineEngine.extract_features`, validates with grouped 5-fold CV by
+host/case_id (OOF ROC AUC 0.9960, PR AUC 0.9887), reports an explicit held-out
+host `WKSTN-5.COFFEE.LOCAL` (ROC AUC 0.9959, PR AUC 0.9907), then refits on all
+5 hosts. This is a same-dataset cross-host estimate, not an external test.
+
 ## Atomic-EVTX ingestion
 
 `scripts/build_atomic_evtx_main_dataset.py` reads
@@ -147,7 +197,9 @@ different machine or campaign and be recorded with
 `split_role='holdout_independent'`.
 
 Model validation status is also explicit: Event Log is `validated_oof` only,
-Memory is `failed_test`, and Cmdline is `unvalidated`. See
+Memory is `failed_test` (grouped OOF is near-perfect but external Test1–Test4
+still fail), and Cmdline is `validated_oof` with a same-dataset held-out host
+(no external command-line test capture exists yet). See
 `docs/DB_PROVENANCE.md` for the audit rules and the `db_backfill.py --audit`
 command.
 

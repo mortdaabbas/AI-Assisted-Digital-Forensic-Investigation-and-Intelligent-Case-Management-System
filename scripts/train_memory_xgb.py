@@ -1,23 +1,29 @@
-"""Train the dump-level MalMem classifiers and the winsorising statistics.
+"""Train the dump-level MalMem2022 classifiers with capture-grouped splits.
 
-Two schemas are produced:
+Dataset: ``data/results/memory_training_data.csv.gz`` built from the real
+MalMem2022.csv table (55 source features + identifiers).  The deployed feature
+contracts come from ``MemoryParser``:
 
-* full    - 49 of the 55 VolMemLyzer features, i.e. every feature that the nine
-            Volatility 3 plugins we run can actually produce. The three psxview
-            families that only Volatility 2 exposes (PspCidTable, session,
-            desktop-thread) are excluded instead of being fabricated.
-* partial - the ten features obtainable from pslist + malfind alone.
+* full    - 49 features (every feature the nine Volatility 3 plugins can build;
+            six Volatility-2-only psxview columns are excluded)
+* partial - 10 features from pslist + malfind alone
+
+Validation is grouped by ``case_id`` (malware dump chunks share one case;
+benign duplicate-feature rows share one deterministic benign group) using
+StratifiedGroupKFold.  The first fold is also reported as an explicit held-out
+group test, and the saved model is refit on all rows after validation.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import xgboost as xgb
 from sklearn.metrics import average_precision_score, classification_report, roc_auc_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
@@ -31,11 +37,11 @@ from model_manifest import (  # noqa: E402
     write_manifest,
 )
 
-DATASET_PATH = PROJECT_ROOT / "archive" / "Obfuscated-MalMem2022.parquet"
+INPUT_CSV = PROJECT_ROOT / "data" / "results" / "memory_training_data.csv.gz"
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
-
 FULL_FEATURES = MemoryParser.MODEL_FULL_FEATURE_NAMES
 PARTIAL_FEATURES = MemoryParser.PARTIAL_FEATURE_NAMES
+N_SPLITS = 5
 
 SCHEMAS = {
     "full": (FULL_FEATURES, "xgboost_memory_full_model.json", "memory_feature_stats_full.json"),
@@ -43,62 +49,96 @@ SCHEMAS = {
 }
 
 
-def find_label_column(frame: pd.DataFrame) -> str:
-    candidates = ("label", "class", "malicious", "is_malicious", "target")
-    by_lower = {column.lower(): column for column in frame.columns}
-    for candidate in candidates:
-        if candidate in by_lower:
-            return by_lower[candidate]
-    raise ValueError(f"No label column found. Expected one of {candidates}; got {list(frame.columns)}")
+def model_params() -> dict:
+    return dict(
+        n_estimators=300,
+        max_depth=6,
+        learning_rate=0.05,
+        subsample=0.85,
+        colsample_bytree=0.85,
+        random_state=42,
+        eval_metric="logloss",
+        tree_method="hist",
+        n_jobs=-1,
+    )
 
 
-def normalise_labels(values: pd.Series) -> pd.Series:
-    if pd.api.types.is_numeric_dtype(values):
-        unique = set(values.dropna().astype(int).unique())
-        if unique <= {0, 1}:
-            return values.astype(int)
-    lower = values.astype(str).str.strip().str.lower()
-    benign = {"0", "benign", "normal", "clean"}
-    return (~lower.isin(benign)).astype(int)
+def operating_points(labels: pd.Series, probabilities: np.ndarray) -> dict:
+    y = labels.to_numpy(dtype=int)
+    points = {}
+    for name, threshold in (("probability_50", 0.50), ("probability_80", 0.80)):
+        pred = (probabilities >= threshold).astype(int)
+        tp = int(((pred == 1) & (y == 1)).sum())
+        fp = int(((pred == 1) & (y == 0)).sum())
+        fn = int(((pred == 0) & (y == 1)).sum())
+        tn = int(((pred == 0) & (y == 0)).sum())
+        points[name] = {
+            "threshold": threshold,
+            "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+            "recall_malicious": round(tp / (tp + fn), 4) if (tp + fn) else None,
+            "fpr_benign": round(fp / (fp + tn), 4) if (fp + tn) else None,
+        }
+    return points
 
 
-def train(frame: pd.DataFrame, labels: pd.Series, features: list[str], name: str):
-    X = frame[features].apply(pd.to_numeric, errors="coerce")
+def grouped_oof(
+    X: pd.DataFrame, y: pd.Series, groups: pd.Series, params: dict
+) -> tuple[np.ndarray, list[dict], list[tuple[np.ndarray, np.ndarray]]]:
+    splitter = StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=42)
+    folds = list(splitter.split(X, y, groups))
+    probabilities = np.zeros(len(X), dtype=float)
+    fold_records = []
+    for index, (train_idx, test_idx) in enumerate(folds, start=1):
+        model = xgb.XGBClassifier(**params)
+        model.fit(X.iloc[train_idx], y.iloc[train_idx])
+        probabilities[test_idx] = model.predict_proba(X.iloc[test_idx])[:, 1]
+        fold_records.append({
+            "fold": index,
+            "train_rows": int(len(train_idx)),
+            "test_rows": int(len(test_idx)),
+            "train_groups": int(groups.iloc[train_idx].nunique()),
+            "test_groups": int(groups.iloc[test_idx].nunique()),
+            "test_labels": sorted(set(int(v) for v in y.iloc[test_idx])),
+        })
+    return probabilities, fold_records, folds
+
+
+def train_schema(
+    frame: pd.DataFrame, labels: pd.Series, groups: pd.Series, features: list[str], name: str
+) -> None:
     missing = [feature for feature in features if feature not in frame.columns]
     if missing:
         raise ValueError(f"Dataset lacks required {name} features: {missing}")
+    X = frame[features].apply(pd.to_numeric, errors="coerce")
     if X.isna().any().any():
         raise ValueError(f"{name} training features contain gaps; refusing to impute silently.")
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, labels, test_size=0.2, random_state=42, stratify=labels
+
+    params = model_params()
+    oof_probabilities, fold_records, folds = grouped_oof(X, labels, groups, params)
+    oof_pred = (oof_probabilities >= 0.5).astype(int)
+    metrics = classification_metrics(labels, oof_pred, oof_probabilities)
+
+    # Explicit held-out group test = fold 1 (never used to fit its own model).
+    holdout_train_idx, holdout_test_idx = folds[0]
+    holdout_model = xgb.XGBClassifier(**params)
+    holdout_model.fit(X.iloc[holdout_train_idx], labels.iloc[holdout_train_idx])
+    holdout_prob = holdout_model.predict_proba(X.iloc[holdout_test_idx])[:, 1]
+    holdout_labels = labels.iloc[holdout_test_idx]
+    holdout_metrics = classification_metrics(
+        holdout_labels, (holdout_prob >= 0.5).astype(int), holdout_prob
     )
-    params = dict(
-        n_estimators=300, max_depth=6, learning_rate=0.05, subsample=0.85,
-        colsample_bytree=0.85, random_state=42, eval_metric="logloss",
-        tree_method="hist",
-    )
+
+    print(f"\n=== Memory {name} schema ({len(features)} features) ===")
+    print(classification_report(labels, oof_pred, digits=4, zero_division=0))
+    print(f"Grouped OOF ROC AUC : {roc_auc_score(labels, oof_probabilities):.4f}")
+    print(f"Grouped OOF PR AUC  : {average_precision_score(labels, oof_probabilities):.4f}")
+    print(f"Held-out fold 1 rows={len(holdout_test_idx):,} "
+          f"groups={groups.iloc[holdout_test_idx].nunique():,} "
+          f"ROC AUC={roc_auc_score(holdout_labels, holdout_prob):.4f}")
+
+    # Deployed model refit on all rows after validation.
     model = xgb.XGBClassifier(**params)
-    model.fit(X_train, y_train)
-    probabilities = model.predict_proba(X_test)[:, 1]
-    metrics = classification_metrics(y_test, model.predict(X_test), probabilities)
-    split = split_record(
-        "random_stratified",
-        train_rows=len(X_train),
-        test_rows=len(X_test),
-        test_size=0.2,
-        random_state=42,
-        stratified=True,
-        fit_scope="train_split_only",
-        case_aware=False,
-        notes=(
-            "Dataset carries case_id, but this script uses a row-level split; "
-            "recorded so case leakage can be flagged."
-        ),
-    )
-    print(f"\n=== {name} schema ({len(features)} features)")
-    print(classification_report(y_test, model.predict(X_test), digits=4))
-    print(f"Held-out ROC AUC: {roc_auc_score(y_test, probabilities):.4f}")
-    print(f"Held-out PR AUC : {average_precision_score(y_test, probabilities):.4f}")
+    model.fit(X, labels)
     gains = pd.Series(model.get_booster().get_score(importance_type="gain"), name="gain")
     print("Top feature gain:\n" + gains.sort_values(ascending=False).head(10).round(1).to_string())
 
@@ -116,7 +156,8 @@ def train(frame: pd.DataFrame, labels: pd.Series, features: list[str], name: str
         for feature in features
     }
     (MODELS_DIR / stats_file).write_text(
-        json.dumps({"feature_names": features, "stats": stats}, indent=2), encoding="utf-8"
+        json.dumps({"feature_names": features, "stats": stats}, indent=2),
+        encoding="utf-8",
     )
     print(f"Saved {model_file} and {stats_file}")
 
@@ -124,31 +165,76 @@ def train(frame: pd.DataFrame, labels: pd.Series, features: list[str], name: str
         MODELS_DIR / model_file,
         engine="memory",
         dataset_name="memory_training_data",
-        dataset_path=DATASET_PATH,
+        dataset_path=INPUT_CSV,
         dataset_rows=len(frame),
         dataset_label_counts=label_counts(labels),
         feature_names=features,
         feature_schema_version=f"memory-{name}-v1",
         features_mode=name,
-        split=split,
+        split=split_record(
+            "stratified_group_kfold_plus_holdout",
+            train_rows=len(frame) - len(holdout_test_idx),
+            test_rows=len(holdout_test_idx),
+            folds=N_SPLITS,
+            fit_scope="all_rows_refit",
+            case_aware=True,
+            notes=(
+                "Folds are grouped by case_id/capture_id so chunks or duplicate "
+                "rows from one dump never appear in both train and test. Fold 1 "
+                "is also reported as an explicit held-out group test; the saved "
+                "model is refit on all rows after validation."
+            ),
+        ),
         params=params,
         metrics=metrics,
         seed=42,
-        notes="Metrics are from the 20% hold-out; the saved model uses that split.",
+        notes=(
+            "Metrics are grouped out-of-fold by case_id/capture_id; the saved "
+            "model is refit on all rows. The held-out fold-1 test metrics are "
+            "stored in extra.heldout_test. Real MalMem2022.csv rows only; no "
+            "imputation or synthetic rows."
+        ),
+        extra={
+            "dataset_source": "MalMem2022.csv (CIC-MalMem-2022)",
+            "group_column": "case_id",
+            "fold_records": fold_records,
+            "heldout_test": {
+                "fold": 1,
+                "rows": int(len(holdout_test_idx)),
+                "groups": int(groups.iloc[holdout_test_idx].nunique()),
+                "metrics": holdout_metrics,
+                "operating_points": operating_points(holdout_labels, holdout_prob),
+            },
+            "oof_operating_points": operating_points(labels, oof_probabilities),
+            "feature_gain": {
+                str(k): float(v) for k, v in gains.sort_values(ascending=False).items()
+            },
+            "source_feature_count": 55,
+            "model_feature_count": len(features),
+        },
     )
     print(f"Saved provenance manifest: {manifest.name}")
 
 
 def main() -> None:
-    if not DATASET_PATH.exists():
-        raise FileNotFoundError(f"Memory training dataset not found: {DATASET_PATH}")
-    frame = pd.read_parquet(DATASET_PATH)
-    label_column = find_label_column(frame)
-    labels = normalise_labels(frame[label_column])
-    if labels.nunique() != 2:
-        raise ValueError(f"Memory label {label_column!r} must have two classes.")
+    if not INPUT_CSV.exists():
+        raise FileNotFoundError(
+            f"{INPUT_CSV} not found. Run scripts/build_malmem_dataset.py first."
+        )
+    frame = pd.read_csv(INPUT_CSV, low_memory=False)
+    required = {"label", "case_id", "capture_id", "Class"}
+    missing = sorted(required - set(frame.columns))
+    if missing:
+        raise ValueError(f"Memory training table lacks identifier columns: {missing}")
+    labels = frame["label"].astype(int)
+    if sorted(labels.unique().tolist()) != [0, 1]:
+        raise ValueError(f"Expected binary 0/1 labels, got {sorted(labels.unique().tolist())}")
+    groups = frame["case_id"].astype(str)
+    if groups.nunique() < 10:
+        raise ValueError("Too few case_id groups for grouped validation")
+    print(f"Loading {INPUT_CSV} ({len(frame):,} rows, {groups.nunique():,} case groups)")
     for name, (features, _, _) in SCHEMAS.items():
-        train(frame, labels, features, name)
+        train_schema(frame, labels, groups, features, name)
 
 
 if __name__ == "__main__":

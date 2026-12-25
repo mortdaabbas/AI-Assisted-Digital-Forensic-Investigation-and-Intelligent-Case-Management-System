@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "engine": "memory",
+  "provenance_source": "training_run",
+  "generated_at_utc": "2026-12-25T12:01:05Z",
+  "code_commit": "4200da81298ea09e78607cb282637943e69f2198",
+  "model": {
+    "path": "backend/app/models/xgboost_memory_model.json",
+    "sha256": "eea86584b94be4816e77eef5fd160307f089d38970f7d339600777dd8383689a",
+    "trained_at_utc": "2026-12-25T12:01:05Z"
+  },
+  "dataset": {
+    "name": "memory_training_data",
+    "path": "data/results/memory_training_data.csv.gz",
+    "sha256": "50ead011da7e815b4c511bfd39d0873dd7c641b3f52422a6fb7759553370ee37",
+    "rows": 58596,
+    "label_counts": {
+      "0": 29298,
+      "1": 29298
+    }
+  },
+  "features": {
+    "schema_version": "memory-partial-v1",
+    "names": [
+      "pslist.nproc",
+      "pslist.nppid",
+      "pslist.avg_threads",
+      "pslist.avg_handlers",
+      "handles.nhandles",
+      "handles.avg_handles_per_proc",
+      "malfind.ninjections",
+      "malfind.commitCharge",
+      "malfind.protection",
+      "malfind.uniqueInjections"
+    ],
+    "mode": "partial"
+  },
+  "split": {
+    "strategy": "stratified_group_kfold_plus_holdout",
+    "train_rows": 46877,
+    "test_rows": 11719,
+    "folds": 5,
+    "fit_scope": "all_rows_refit",
+    "case_aware": true,
+    "notes": "Folds are grouped by case_id/capture_id so chunks or duplicate rows from one dump never appear in both train and test. Fold 1 is also reported as an explicit held-out group test; the saved model is refit on all rows after validation."
+  },
+  "params": {
+    "n_estimators": 300,
+    "max_depth": 6,
+    "learning_rate": 0.05,
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "random_state": 42,
+    "eval_metric": "logloss",
+    "tree_method": "hist",
+    "n_jobs": -1
+  },
+  "metrics": {
+    "test_rows": 58596,
+    "accuracy": 0.998481124991467,
+    "macro_f1": 0.9984811249379402,
+    "weighted_f1": 0.9984811249379401,
+    "precision_malicious": 0.9986683511455595,
+    "recall_malicious": 0.9982933988668169,
+    "f1_malicious": 0.9984808398054109,
+    "precision_benign": 0.9982940393735713,
+    "recall_benign": 0.9986688511161171,
+    "f1_benign": 0.9984814100704694,
+    "confusion_matrix": {
+      "tn": 29259,
+      "fp": 39,
+      "fn": 50,
+      "tp": 29248
+    },
+    "roc_auc": 0.999989155061814,
+    "pr_auc": 0.9999890154114279
+  },
+  "seed": 42,
+  "notes": "Metrics are grouped out-of-fold by case_id/capture_id; the saved model is refit on all rows. The held-out fold-1 test metrics are stored in extra.heldout_test. Real MalMem2022.csv rows only; no imputation or synthetic rows.",
+  "extra": {
+    "dataset_source": "MalMem2022.csv (CIC-MalMem-2022)",
+    "group_column": "case_id",
+    "fold_records": [
+      {
+        "fold": 1,
+        "train_rows": 46877,
+        "test_rows": 11719,
+        "train_groups": 25711,
+        "test_groups": 6426,
+        "test_labels": [
+          0,
+          1
+        ]
+      },
+      {
+        "fold": 2,
+        "train_rows": 46877,
+        "test_rows": 11719,
+        "train_groups": 25710,
+        "test_groups": 6427,
+        "test_labels": [
+          0,
+          1
+        ]
+      },
+      {
+        "fold": 3,
+        "train_rows": 46876,
+        "test_rows": 11720,
+        "train_groups": 25709,
+        "test_groups": 6428,
+        "test_labels": [
+          0,
+          1
+        ]
+      },
+      {
+        "fold": 4,
+        "train_rows": 46877,
+        "test_rows": 11719,
+        "train_groups": 25709,
+        "test_groups": 6428,
+        "test_labels": [
+          0,
+          1
+        ]
+      },
+      {
+        "fold": 5,
+        "train_rows": 46877,
+        "test_rows": 11719,
+        "train_groups": 25709,
+        "test_groups": 6428,
+        "test_labels": [
+          0,
+          1
+        ]
+      }
+    ],
+    "heldout_test": {
+      "fold": 1,
+      "rows": 11719,
+      "groups": 6426,
+      "metrics": {
+        "test_rows": 11719,
+        "accuracy": 0.9989760218448673,
+        "macro_f1": 0.99897602147952,
+        "weighted_f1": 0.9989760214273277,
+        "precision_malicious": 0.9982955513891256,
+        "recall_malicious": 0.9996586448199352,
+        "f1_malicious": 0.9989766331229746,
+        "precision_benign": 0.9996582365003418,
+        "recall_benign": 0.9982935153583617,
+        "f1_benign": 0.9989754098360656,
+        "confusion_matrix": {
+          "tn": 5850,
+          "fp": 10,
+          "fn": 2,
+          "tp": 5857
+        },
+        "roc_auc": 0.9999981359444092,
+        "pr_auc": 0.9999974685692212
+      },
+      "operating_points": {
+        "probability_50": {
+          "threshold": 0.5,
+          "tp": 5857,
+          "fp": 10,
+          "fn": 2,
+          "tn": 5850,
+          "recall_malicious": 0.9997,
+          "fpr_benign": 0.0017
+        },
+        "probability_80": {
+          "threshold": 0.8,
+          "tp": 5846,
+          "fp": 0,
+          "fn": 13,
+          "tn": 5860,
+          "recall_malicious": 0.9978,
+          "fpr_benign": 0.0
+        }
+      }
+    },
+    "oof_operating_points": {
+      "probability_50": {
+        "threshold": 0.5,
+        "tp": 29248,
+        "fp": 39,
+        "fn": 50,
+        "tn": 29259,
+        "recall_malicious": 0.9983,
+        "fpr_benign": 0.0013
+      },
+      "probability_80": {
+        "threshold": 0.8,
+        "tp": 29179,
+        "fp": 10,
+        "fn": 119,
+        "tn": 29288,
+        "recall_malicious": 0.9959,
+        "fpr_benign": 0.0003
+      }
+    },
+    "feature_gain": {
+      "handles.avg_handles_per_proc": 1050.928466796875,
+      "pslist.avg_handlers": 95.37460327148438,
+      "handles.nhandles": 40.48579788208008,
+      "pslist.nppid": 28.641820907592773,
+      "malfind.uniqueInjections": 13.266152381896973,
+      "pslist.avg_threads": 10.867496490478516,
+      "malfind.protection": 7.400059223175049,
+      "pslist.nproc": 5.792808532714844,
+      "malfind.commitCharge": 5.349761486053467,
+      "malfind.ninjections": 2.86395001411438
+    },
+    "source_feature_count": 55,
+    "model_feature_count": 10
+  }
+}

@@ -21,24 +21,27 @@ and all five captures contain `Users\momo1\...\prefs.js` with the same mtime
 (2026-11-20 20:31). They are the same physical machine. Always record the
 captures as `holdout_same_machine_suspected`.
 
-## Memory engine detects nothing (0/4)
+## Memory engine detects nothing on external captures (0/3)
 
+- Grouped OOF on MalMem2022 is ROC AUC ~1.0, so the model is not untrained; the
+  domain gap is the problem. Test1/Test2/Test4 score 0.03-0.05 (BENIGN) and have
+  33 of 49 features clamped (bounds from MalMem2022, missing Volatility-2-only
+  columns).
 - Check the Volatility JSON exists in `data/parsed_json/<case>/` for all 11
   plugins.
 - Test3's dump has no kernel layer with Volatility 3.2.28. That is an image
   acquisition problem; do not synthesize a layer. Re-acquire the dump.
 - The engine prefers `xgboost_memory_full_model.json` +
   `memory_feature_stats_full.json`; check `model_audit` in the results JSON.
+- Keep `MODEL_VALIDATION["memory"] = failed_test` until an external test
+  actually detects malicious captures.
 
 ## `verify_exports.py` fails
 
-Expected 26/28 in the current tree. Two pre-existing failures:
-
-1. Blank Memory columns in the exported CSV.
-2. Untracked `data/results/*_engine_results.json` files.
-
-Do not fill blanks with fabricated values. Fix the export source or leave the
-failure documented.
+On a clean export directory all dataset checks pass (memory 63 columns, cmdline
+10 columns, eventlog 40 columns). The only expected local failure is untracked
+`data/results/*_engine_results.json` scratch files left by `run_engine_tests.py`.
+Do not delete user scratch files or fabricate values to hide it.
 
 ## Paths with invisible characters
 

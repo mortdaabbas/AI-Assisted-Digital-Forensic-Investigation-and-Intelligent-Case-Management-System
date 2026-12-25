@@ -68,12 +68,51 @@ The Atomic training trees and all five external captures contain
 captures therefore come from the same physical machine as Atomic training rows.
 This is why same-machine claims must be tagged `holdout_same_machine_suspected`.
 
+## Command Line
+
+Dataset: 20,956 real Sysmon EventID 1 command lines (4,780 malicious / 16,176
+benign) from Cerberus Trace NLME across 5 hosts; 5,174 distinct commands.
+Model: `xgboost_cmdline_model.json`, `cmdline-nlme-v1`, 10 features.
+
+| Estimate | Rows | ROC AUC | PR AUC | Accuracy | Malicious recall | Benign recall |
+|---|---|---|---|---|---|---|
+| Grouped 5-fold OOF by host/case_id | 20,956 | 0.9960 | 0.9887 | 0.9766 | 0.9347 | 0.9889 |
+| Held-out host WKSTN-5.COFFEE.LOCAL | 4,482 | 0.9959 | 0.9907 | 0.9596 | 0.9068 | 0.9835 |
+
+Saved model is refit on all 5 hosts after validation. This is a same-dataset
+cross-host estimate; no external command-line capture has been scored.
+
 ## Memory
 
-Model: full 49 features (preferred), partial 10 features. Validation is
-`failed_test`: 0 of 4 malicious captures detected. Test3's dump has no kernel
-layer with Volatility 3.2.28, so the image needs re-acquisition. `verify_exports`
-reports two pre-existing failures related to blank Memory columns.
+Dataset: 58,596 real MalMem2022 rows (29,298 malicious / 29,298 benign), 55
+source features, 32,137 `case_id` groups. Models: full 49 features (preferred,
+`xgboost_memory_full_model.json`), partial 10 features
+(`xgboost_memory_model.json`), plus `memory_feature_stats*.json`.
+
+| Schema | Grouped OOF ROC AUC | OOF accuracy | Held-out fold-1 groups | Fold-1 ROC AUC |
+|---|---|---|---|---|
+| Full 49 | 1.0000 | 0.9997 | 6,426 (11,719 rows) | 1.0000 |
+| Partial 10 | 1.0000 | 0.9985 | 6,426 (11,719 rows) | 1.0000 |
+
+Both saved models are refit on all rows after validation. The near-perfect
+in-dataset scores reflect the real MalMem2022 release (features strongly
+separate the curated classes); they do not transfer automatically to external
+dumps.
+
+External captures after the retrain:
+
+| Capture | Label | Memory probability | Verdict |
+|---|---|---|---|
+| Test1 | malicious | 0.0351 | BENIGN |
+| Test2 | malicious | 0.0542 | BENIGN |
+| Test3 | malicious | unavailable | 0/11 Volatility plugins (no kernel layer) |
+| Test4 | malicious | 0.0307 | BENIGN |
+| TestBenign | benign | 0.1722 | BENIGN |
+
+Validation status stays `failed_test`: 0 of 3 parseable malicious captures
+detected, and 33 of 49 model features were clamped on each parseable capture
+(6 Volatility-2-only columns missing). Test3's dump needs re-acquisition. Do not
+clear `failed_test` without new external results.
 
 ## Engine flags
 

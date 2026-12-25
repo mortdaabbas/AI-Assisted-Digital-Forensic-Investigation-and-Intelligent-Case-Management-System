@@ -31,8 +31,8 @@ EXPECTED_FILES = {
     "README.md",
 }
 EXPECTED_COLUMN_COUNTS = {
-    "memory_training_data": 6 + 57,
-    "cmdline_training_data": 3,
+    "memory_training_data": 8 + 55,
+    "cmdline_training_data": 10,
     "eventlog_training_data": 40,
 }
 FORBIDDEN_SUFFIXES = {
@@ -88,22 +88,34 @@ def main() -> int:
             check(
                 "1) memory: required identifier columns present",
                 all(c in frame.columns for c in
-                    ("Category", "case_id", "file", "filename", "label")),
+                    ("Class", "Category", "case_id", "capture_id", "file",
+                     "filename", "source_file", "label")),
+            )
+            entry_ids = entry.get("identifier_columns", [])
+            check(
+                "1) memory: first 8 columns are the identifier columns",
+                list(frame.columns[:8]) == entry_ids and len(entry_ids) == 8,
+                f"first={list(frame.columns[:8])} manifest={entry_ids}",
+            )
+        if dataset == "cmdline_training_data":
+            check(
+                "1) cmdline: required grouping/source columns present",
+                all(c in frame.columns for c in
+                    ("command", "label", "host", "case_id", "capture_id",
+                     "source", "source_file", "image", "process_guid",
+                     "event_time_utc")),
             )
     # 2 - labels --------------------------------------------------------------
-    print("\n2) label contains only 0 and 1 (memory); cmdline reported")
-    for dataset in ("memory_training_data",):
+    print("\n2) label contains only 0 and 1")
+    for dataset in ("memory_training_data", "cmdline_training_data"):
         values = set(frames[dataset]["label"].dropna().unique().tolist())
         check(f"2) {dataset}: label values = {sorted(values)}",
               values <= {0, 1}, "" if values <= {0, 1} else f"unexpected {values}")
-    cmd_labels = sorted(frames["cmdline_training_data"]["label"].dropna().unique().tolist())
-    check("2) cmdline: label values reported (informational)",
-          all(v in (0, 1) for v in cmd_labels), f"values = {cmd_labels}")
 
     # 3 - empty feature columns ----------------------------------------------
     print("\n3) No required feature column is entirely empty")
     feature_slices = {
-        "memory_training_data": frames["memory_training_data"].columns[6:],
+        "memory_training_data": frames["memory_training_data"].columns[8:],
     }
     for dataset, feature_columns in feature_slices.items():
         blank_columns = []
@@ -123,9 +135,13 @@ def main() -> int:
             check(f"3) {dataset}: no blank feature columns", not blank_columns, detail)
         else:
             check(f"3) {dataset}: no blank feature columns", True)
-    check("3) cmdline: command/label/source all populated",
-          len(frames["cmdline_training_data"].dropna(how="all")) ==
-          len(frames["cmdline_training_data"]))
+    cmd_frame = frames["cmdline_training_data"]
+    check("3) cmdline: command/label/host/case_id/source populated",
+          all(
+              (cmd_frame[col].notna() & (cmd_frame[col].astype(str).str.strip() != "")).all()
+              for col in ("command", "label", "host", "case_id", "capture_id",
+                          "source", "source_file")
+          ))
 
     # 4 - row counts ----------------------------------------------------------
     print("\n4) Manifest row counts match the files")

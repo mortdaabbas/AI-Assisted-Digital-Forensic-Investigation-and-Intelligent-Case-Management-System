@@ -9,7 +9,8 @@
 | Windows-APT 2025 zip | `E:\AI-dataset\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip` | — | Event Log |
 | Atomic Red Team captures | `E:\AI-dataset\atomin red\Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean` | — | Event Log |
 | Atomic-EVTX main | `E:\AI-dataset\atomic-evtx-main.zip` | 258,658,351 B; 1,064 attack captures + 5 benign EVTX | Event Log |
-| Obfuscated-MalMem2022 | `archive/Obfuscated-MalMem2022.parquet` | — | Memory |
+| MalMem2022.csv (CIC-MalMem-2022) | `E:\AI-dataset\MalMem2022.csv` | 58,596 rows x 58 cols (55 features + Class/Category/Filename) | Memory |
+| Cerberus Trace NLME | `E:\AI-dataset\cerberus-trace-main.zip` | 20,956 Sysmon EventID 1 rows in `NLME.csv` + `NLME EVTX.zip` | Command Line |
 | Memory dumps | `E:\AI-dataset\MemoryDump_Lab2.raw`, `MemoryDump_Lab3.raw` | — | Memory eval |
 
 AInception archives ship OpenSearch/winlogbeat `.ecslogs` (JSON lines), not raw
@@ -76,12 +77,43 @@ physically MOMO (see the same-machine note).
 
 ## Memory
 
-- Full: 49 of the 55 VolMemLyzer features actually producible by the 9
-  Volatility 3 plugins run. Three psxview families only available in
-  Volatility 2 are excluded, never fabricated.
-- Partial: 10 features from `pslist` + `malfind`.
+Export: `data/results/memory_training_data.csv.gz` built by
+`scripts/build_malmem_dataset.py` from `E:\AI-dataset\MalMem2022.csv`.
+
+- 58,596 rows: `Benign` 29,298 -> label 0, `Malware` 29,298 -> label 1.
+- 63 columns: `Class, Category, case_id, capture_id, file, filename,
+  source_file, label` + all 55 source features. No empty cells.
+- Malware `case_id`/`capture_id` strip trailing `-<chunk>.raw` from `Filename`
+  (2,906 cases, 28,345 files; most cases have 10 chunks).
+- Benign rows have literal `Filename='Benign'`; `case_id`/`capture_id`/`file`
+  use deterministic `benign-<sha1(feature values)[:12]>` grouping IDs (exact
+  duplicate-feature rows share a group), while `filename` keeps `Benign`.
+  Total groups: 32,137.
+- Full deployed contract: `MemoryParser.MODEL_FULL_FEATURE_NAMES` (49 of 55;
+  six Volatility-2-only `psxview.not_in_pspcid_list/session/deskthrd[_false_avg]`
+  columns stay in the CSV for provenance but are not model inputs).
+- Partial deployed contract: 10 features from `pslist` + `malfind`.
 - 11 plugins: pslist, dlllist, handles, ldrmodules, malfind, psxview, modules,
   svcscan, callbacks, cmdline, netscan (JSON in `data/parsed_json/<case>/`).
+
+## Command line
+
+Export: `data/results/cmdline_training_data.csv.gz` built by
+`scripts/build_cerberus_cmdline_dataset.py` by reading
+`E:\AI-dataset\cerberus-trace-main.zip` in place. Every Sysmon Event ID 1
+record in `NLME EVTX.zip` is matched 1:1 to `NLME.csv` by
+`(Computer, ProcessGuid)`; all 20,956 labels matched with no unmatched or
+empty-command rows.
+
+- Labels: 16,176 benign / 4,780 malicious (original NLME event labels).
+- Hosts: `WKSTN-1..5.COFFEE.LOCAL` (each has benign and malicious rows).
+- Columns: `command, label, host, case_id, capture_id, source, source_file,
+  image, process_guid, event_time_utc`; `case_id`/`capture_id` = `NLME/<host>`.
+- 5,174 distinct commands. 8 command strings (3,148 rows) occur under both
+  labels in the source (e.g. `explorer.exe`, `svchost.exe`) and are kept as-is;
+  recorded in the manifest, never relabelled.
+- Features are computed by `CommandLineEngine.extract_features` (10 numeric
+  features); no feature columns are stored in the CSV.
 
 ## Directory layout the scripts expect
 
