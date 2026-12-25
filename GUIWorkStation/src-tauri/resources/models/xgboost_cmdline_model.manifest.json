@@ -2,12 +2,12 @@
   "schema_version": 1,
   "engine": "cmdline",
   "provenance_source": "training_run",
-  "generated_at_utc": "2026-12-25T12:00:51Z",
-  "code_commit": "4200da81298ea09e78607cb282637943e69f2198",
+  "generated_at_utc": "2026-12-25T13:06:35Z",
+  "code_commit": "e331130c5b912219b2b85c2ab5cf923b26e11155",
   "model": {
     "path": "backend/app/models/xgboost_cmdline_model.json",
     "sha256": "cc0f43f108a457e0b542e818cf61a9defc97753f1c26817cbcdda75dc3678447",
-    "trained_at_utc": "2026-12-25T12:00:51Z"
+    "trained_at_utc": "2026-12-25T13:06:35Z"
   },
   "dataset": {
     "name": "cmdline_training_data",
