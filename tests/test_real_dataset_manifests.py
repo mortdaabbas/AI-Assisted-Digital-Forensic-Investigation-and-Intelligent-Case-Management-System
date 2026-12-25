@@ -52,27 +52,14 @@ class ExportManifestTests(unittest.TestCase):
     def test_cmdline_export_manifest_matches_real_source(self) -> None:
         entry = self.entries["cmdline_training_data"]
         self.assertTrue(entry["source_path"].lower().endswith("cerberus-trace-main.zip"))
-        self.assertEqual(len(entry["source_paths"]), 3)
-        self.assertTrue(entry["source_paths"][1].lower().endswith(
-            "security-datasets-master.zip"))
-        self.assertTrue(entry["source_paths"][2].lower().endswith(
-            "attack_data-master.zip"))
-        self.assertEqual(entry["row_count"], 153637)
-        self.assertEqual(entry["label_counts"], {"0": 16176, "1": 137461})
-        self.assertEqual(entry["source_row_counts"], {
-            "cerberus-trace": 20956,
-            "security-datasets": 7422,
-            "splunk-attack-data": 125259,
-        })
+        self.assertEqual(entry["row_count"], 20956)
+        self.assertEqual(entry["label_counts"], {"0": 16176, "1": 4780})
         self.assertEqual(entry["columns"], [
             "command", "label", "host", "case_id", "capture_id", "source",
             "source_file", "image", "process_guid", "event_time_utc",
         ])
-        self.assertEqual(len(entry["hosts"]), 411)
-        self.assertEqual(entry["capture_groups"], 1115)
-        self.assertTrue(any(
-            "attack-only label=1" in note for note in entry["notes"]
-        ))
+        self.assertEqual(len(entry["hosts"]), 5)
+        self.assertEqual(entry["capture_groups"], 5)
 
     def test_eventlog_manifest_entry_is_preserved(self) -> None:
         self.assertIn("eventlog_training_data", self.entries)
@@ -83,8 +70,7 @@ class ModelManifestTests(unittest.TestCase):
         manifest = load_json(MODELS / "xgboost_cmdline_model.manifest.json")
         self.assertEqual(manifest["engine"], "cmdline")
         self.assertEqual(manifest["dataset"]["name"], "cmdline_training_data")
-        self.assertEqual(manifest["dataset"]["rows"], 153637)
-        self.assertEqual(manifest["extra"]["attack_only_extra_rows"], 132681)
+        self.assertEqual(manifest["dataset"]["rows"], 20956)
         self.assertEqual(manifest["features"]["schema_version"], "cmdline-nlme-v1")
         self.assertEqual(len(manifest["features"]["names"]), 10)
         split = manifest["split"]
@@ -96,9 +82,7 @@ class ModelManifestTests(unittest.TestCase):
         self.assertGreater(manifest["metrics"]["roc_auc"], 0.99)
         heldout = manifest["extra"]["heldout_test"]
         self.assertEqual(heldout["host"], split["test_cases"][0])
-        self.assertEqual(heldout["host"], "WKSTN-5.COFFEE.LOCAL")
         self.assertGreater(heldout["metrics"]["roc_auc"], 0.99)
-        self.assertEqual(manifest["extra"]["cerberus_only_oof"]["rows"], 20956)
 
     def test_memory_manifests_support_full_and_partial_contracts(self) -> None:
         expected = {

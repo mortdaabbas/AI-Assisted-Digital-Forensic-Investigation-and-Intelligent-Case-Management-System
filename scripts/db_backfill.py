@@ -77,12 +77,9 @@ MODEL_VALIDATION = {
     ),
     "cmdline": (
         "validated_oof",
-        "Grouped 5-fold out-of-fold by case_id: all 153,637 rows ROC AUC 0.9936, "
-        "PR AUC 0.9991; Cerberus-only 20,956-row subset ROC AUC 0.9899, PR AUC "
-        "0.9391 (down from 0.9960/0.9887 after adding 132,681 attack-only label=1 "
-        "rows from Security-Datasets and attack_data); explicit held-out host "
-        "WKSTN-5.COFFEE.LOCAL ROC AUC 0.9944, PR AUC 0.9858. Same-dataset host "
-        "holdout only; no external command-line test capture.",
+        "Grouped 5-fold out-of-fold by host/case_id: ROC AUC 0.9960, PR AUC "
+        "0.9887; explicit held-out host WKSTN-5.COFFEE.LOCAL ROC AUC 0.9959. "
+        "Same-dataset host holdout only; no external command-line test capture.",
     ),
 }
 SUPPORTED_ENGINES = frozenset(MODEL_VALIDATION)
@@ -163,21 +160,11 @@ DATASET_REGISTRY: list[dict] = [
         "engine": "cmdline",
         "path": "cerberus-trace-main.zip",
         "kind": "zip",
-        "origin": (
-            "cerberus-trace-main.zip + Security-Datasets-master.zip + "
-            "attack_data-master.zip"
-        ),
-        "origin_display": (
-            "cerberus-trace-main.zip (NLME EVTX.zip + NLME.csv) + "
-            "Security-Datasets-master.zip + attack_data-master.zip"
-        ),
-        "estimated_rows": 153637,
+        "origin": "cerberus-trace-main.zip",
+        "estimated_rows": 20956,
         "note": (
             "Cerberus Trace NLME Sysmon Event ID 1 command lines joined 1:1 "
-            "to original NLME.csv labels (16,176 benign / 4,780 malicious) plus "
-            "132,681 attack-only label=1 CommandLine rows from Security-Datasets "
-            "(7,422) and Splunk attack_data (125,259); grouped by capture/host "
-            "case_id."
+            "to original NLME.csv labels; grouped by host/case_id."
         ),
     },
 ]

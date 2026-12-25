@@ -1,17 +1,13 @@
-"""Build the real Windows command-line training table from real log archives.
+"""Build the real Windows command-line training table from Cerberus Trace NLME.
 
-Sources (read in place, never copied/extracted to disk):
+Source (read in place, never copied/extracted to disk):
     E:/AI-dataset/cerberus-trace-main.zip  (override with AI_DATASET_ROOT)
       - cerberus-trace-main/NLME.csv       event-level labels
       - cerberus-trace-main/NLME EVTX.zip  3 raw Sysmon EVTX captures
-    E:/AI-dataset/Security-Datasets-master.zip  attack-only Windows host logs
-    E:/AI-dataset/attack_data-master.zip        attack-only Splunk Windows logs
 
-Cerberus Trace Sysmon Event ID 1 records are matched 1:1 to NLME.csv by
-(Computer, ProcessGuid) and carry the original 0/1 label. Extra rows are real
-Sysmon EID 1 / Security EID 4688 CommandLine values extracted by
-``build_cmdline_extra_dataset``; they are attack-only label=1 and supply no
-benign examples. Nothing is relabelled, synthesised or rendered.
+Every Sysmon Event ID 1 (Process Create) record in the EVTX captures is matched
+1:1 to NLME.csv by (Computer, ProcessGuid) and carries the original dataset
+label (0 benign, 1 malicious).  Nothing is relabelled, synthesised or rendered.
 """
 from __future__ import annotations
 
@@ -40,8 +36,6 @@ from dataset_export_utils import (  # noqa: E402
 
 RAW_ROOT = Path(os.environ.get("AI_DATASET_ROOT", r"E:\AI-dataset"))
 CMDLINE_ARCHIVE = RAW_ROOT / "cerberus-trace-main.zip"
-SECURITY_DATASETS_ARCHIVE = RAW_ROOT / "Security-Datasets-master.zip"
-ATTACK_DATA_ARCHIVE = RAW_ROOT / "attack_data-master.zip"
 OUTPUT_PATH = OUT_DIR / "cmdline_training_data.csv.gz"
 
 CSV_MEMBER = "cerberus-trace-main/NLME.csv"
@@ -144,22 +138,9 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
             f"Matched {len(rows)} EVTX EventID 1 rows but NLME.csv has {len(labels)} labels"
         )
 
-    from build_cmdline_extra_dataset import collect as collect_extra_rows
-    from build_cmdline_extra_dataset import print_summary as print_extra_summary
-
-    for path in (SECURITY_DATASETS_ARCHIVE, ATTACK_DATA_ARCHIVE):
-        if not path.exists():
-            raise FileNotFoundError(path)
-    extra_rows, extra_stats = collect_extra_rows(
-        SECURITY_DATASETS_ARCHIVE, ATTACK_DATA_ARCHIVE
-    )
-    print_extra_summary(extra_stats)
-    rows.extend(extra_rows)
-
     frame = pd.DataFrame(rows, columns=COLUMNS)
     frame = frame.sort_values(
-        ["source", "case_id", "host", "event_time_utc", "process_guid"],
-        kind="mergesort",
+        ["host", "event_time_utc", "process_guid"], kind="mergesort"
     ).reset_index(drop=True)
     write_dataframe_gz(frame, OUTPUT_PATH)
 
@@ -176,41 +157,25 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
     )
     hosts = sorted(frame["host"].unique().tolist())
 
-    source_counts = frame["source"].value_counts().to_dict()
     notes = [
-        "Primary source: Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) read in "
-        "place from cerberus-trace-main.zip; raw EVTX bytes are never copied or "
-        "committed. One row per Sysmon Event ID 1 matched 1:1 to the original "
-        "NLME.csv label by (Computer, ProcessGuid); all 20,956 source EventID 1 "
-        "rows matched with no unmatched or empty-command rows.",
-        f"Extra real sources: Security-Datasets-master.zip ({extra_stats['security_rows']:,} "
-        f"rows from {extra_stats['security_archives_used']} Windows host captures) and "
-        f"attack_data-master.zip ({extra_stats['attack_data_rows']:,} rows from "
-        f"{extra_stats['attack_data_capture_folders']:,} capture folders), read in "
-        "place. Extra rows are Windows Sysmon EID 1 / Security EID 4688 command "
-        "lines with a non-empty CommandLine; all are attack-only label=1 from "
-        "attack telemetry and supply no benign examples. Explicit negative-control "
-        "files/captures and non-Windows channels were excluded; exact duplicate "
-        "events were skipped.",
-        "Labels are the source datasets' original 0/1 labels (0=benign, "
-        "1=malicious); no rows were synthesised, rendered, imputed or relabelled.",
-        f"host/case_id/capture_id group each real capture/host ({len(hosts):,} hosts, "
-        f"{frame['case_id'].nunique():,} capture groups) for grouped training and "
-        "cross-host evaluation; source_file records which archive member each row "
-        "came from.",
+        "Source: Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) read in place from "
+        "cerberus-trace-main.zip; raw EVTX bytes are never copied or committed.",
+        "One row per Sysmon Event ID 1 (Process Create) matched 1:1 to the original "
+        "NLME.csv label by (Computer, ProcessGuid). All 20,956 source EventID 1 "
+        "rows matched; no unmatched or empty-command rows remain.",
+        "Labels are the dataset's original event-level 0/1 labels (0=benign, "
+        "1=malicious); no rows were synthesised, rendered, relabelled or dropped.",
+        "host/case_id/capture_id group each real workstation capture (5 hosts) for "
+        "grouped training and cross-host evaluation; source_file records which "
+        "EVTX archive member each row came from.",
         f"Distinct command strings: {len(command_labels):,}; "
         f"{len(conflicting):,} strings ({conflicting_rows:,} rows) occur under both "
-        "labels in the combined table and are kept as-is, not relabelled.",
+        "labels in the source and are kept as-is, not relabelled.",
     ]
     entry = {
         "dataset": "cmdline_training_data",
         "filename": OUTPUT_PATH.name,
         "source_path": str(CMDLINE_ARCHIVE),
-        "source_paths": [
-            str(CMDLINE_ARCHIVE),
-            str(SECURITY_DATASETS_ARCHIVE),
-            str(ATTACK_DATA_ARCHIVE),
-        ],
         "source_root": str(RAW_ROOT),
         "export_timestamp_utc": utc_now(),
         "row_count": int(len(frame)),
@@ -220,32 +185,13 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
         "sha256": sha256_file(OUTPUT_PATH),
         "size_bytes": OUTPUT_PATH.stat().st_size,
         "label_normalization": (
-            "Cerberus Trace NLME: original EventID 1 'label' column joined by "
-            "(Computer, ProcessGuid), 0=benign, 1=malicious. Security-Datasets and "
-            "Splunk attack_data captures are attack telemetry only: every extra row "
-            "is label=1 with no mapping or relabelling."
+            "NLME.csv EventID 1 'label' column: 0=benign, 1=malicious, joined by "
+            "(Computer, ProcessGuid). No mapping or relabelling."
         ),
         "notes": notes,
         "hosts": hosts,
-        "capture_groups": int(frame["case_id"].nunique()),
+        "capture_groups": len(hosts),
         "host_label_rows": by_host,
-        "source_row_counts": {str(k): int(v) for k, v in source_counts.items()},
-        "source_label_counts": {
-            str(source): label_counts(group["label"])
-            for source, group in frame.groupby("source", sort=True)
-        },
-        "extra_source_stats": {
-            key: extra_stats[key]
-            for key in (
-                "security_candidate_archives", "security_archives_used",
-                "security_duplicate_archives_skipped", "attack_data_capture_folders",
-                "attack_data_candidate_files", "attack_data_members_seen",
-                "skipped_negative_files", "skipped_unrecognized_files",
-                "skipped_macos_members", "skipped_nonlog_members", "records_scanned",
-                "command_rows_found", "duplicate_rows_skipped", "non_windows_records",
-                "unparsed_records", "unparsed_timestamps", "failed_members",
-            )
-        },
         "unique_commands": len(command_labels),
         "duplicate_commands": int(sum(1 for v in command_counts.values() if v > 1)),
         "conflicting_label_commands": {
@@ -257,8 +203,7 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
         update_manifest_entry(entry)
         print(f"  wrote {OUTPUT_PATH} ({entry['size_bytes']:,} bytes)")
         print(f"  rows={entry['row_count']:,} labels={entry['label_counts']} "
-              f"hosts={len(hosts)} groups={entry['capture_groups']:,} "
-              f"unique_commands={len(command_labels):,}")
+              f"hosts={len(hosts)} unique_commands={len(command_labels):,}")
     return entry
 
 

@@ -6,11 +6,9 @@ Current real sources (read in place, never copied or extracted to disk):
   55 source features + Class/Category/case_id/capture_id/file/filename/
   source_file/label identifiers.
 * Command line: ``E:/AI-dataset/cerberus-trace-main.zip`` (NLME EVTX + CSV)
-  plus attack-only Windows command lines extracted in place from
-  ``E:/AI-dataset/Security-Datasets-master.zip`` and
-  ``E:/AI-dataset/attack_data-master.zip`` -> ``cmdline_training_data.csv.gz``
-  real Sysmon EID 1 / Security EID 4688 command lines + original labels +
-  host/case/source grouping columns.
+  -> ``cmdline_training_data.csv.gz``
+  real Sysmon Event ID 1 command lines + original labels + host/case/source
+  grouping columns.
 
 The Event Log export entry is produced by ``export_atomic_red_results.py`` and
 is preserved untouched when this script updates ``manifest.json``.

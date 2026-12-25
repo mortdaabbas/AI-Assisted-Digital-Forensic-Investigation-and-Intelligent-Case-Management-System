@@ -154,12 +154,8 @@ original score and labels it instead of deleting or silently replacing it:
   BENIGN case verdict under corroboration), Memory is `failed_test`
   (grouped OOF is near perfect on MalMem2022, but 0/3 parseable external
   malicious captures were detected), and Cmdline is `validated_oof` (grouped
-  5-fold by capture/host `case_id` plus a same-dataset held-out Cerberus host;
-  no external command-line capture yet). Cmdline now includes 132,681
-  attack-only `label=1` rows from Security-Datasets and Splunk attack_data:
-  all-row OOF ROC AUC is 0.9936, but the Cerberus-only OOF ROC AUC fell from
-  0.9960 to 0.9899 and benign false positives rose; the extra captures supply
-  no benign examples.
+  5-fold by host/case_id plus a same-dataset held-out host; no external
+  command-line capture yet).
 - In the UI, a validated model's `validation_note` is shown as a neutral
   "Validation scope" caveat, while `unvalidated`/`failed_test` notes remain
   amber validation warnings. Verdict-policy adjustments (such as the Event Log

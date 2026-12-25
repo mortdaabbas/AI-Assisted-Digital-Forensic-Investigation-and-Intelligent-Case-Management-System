@@ -84,23 +84,16 @@ This is why same-machine claims must be tagged `holdout_same_machine_suspected`.
 
 ## Command Line
 
-Dataset: 153,637 real command lines: 20,956 from Cerberus Trace NLME (4,780
-malicious / 16,176 benign across 5 hosts) plus 132,681 attack-only `label=1`
-rows from Security-Datasets (7,422) and Splunk attack_data (125,259); 411 hosts,
-1,115 capture/host groups, 21,988 distinct commands. Model:
-`xgboost_cmdline_model.json`, `cmdline-nlme-v1`, 10 features.
+Dataset: 20,956 real Sysmon EventID 1 command lines (4,780 malicious / 16,176
+benign) from Cerberus Trace NLME across 5 hosts; 5,174 distinct commands.
+Model: `xgboost_cmdline_model.json`, `cmdline-nlme-v1`, 10 features.
 
 | Estimate | Rows | ROC AUC | PR AUC | Accuracy | Malicious recall | Benign recall |
 |---|---|---|---|---|---|---|
-| Grouped 5-fold OOF by case_id (all rows) | 153,637 | 0.9936 | 0.9991 | 0.9833 | 0.9897 | 0.9293 |
-| Cerberus-only subset of that OOF | 20,956 | 0.9899 | 0.9391 | 0.9434 | 0.9908 | 0.9293 |
-| Held-out host WKSTN-5.COFFEE.LOCAL | 4,482 | 0.9944 | 0.9858 | 0.9545 | 0.9993 | 0.9342 |
+| Grouped 5-fold OOF by host/case_id | 20,956 | 0.9960 | 0.9887 | 0.9766 | 0.9347 | 0.9889 |
+| Held-out host WKSTN-5.COFFEE.LOCAL | 4,482 | 0.9959 | 0.9907 | 0.9596 | 0.9068 | 0.9835 |
 
-Before the attack-only additions the Cerberus-only OOF was ROC AUC 0.9960 /
-PR AUC 0.9887 / accuracy 0.9766 and the held-out host was 0.9959 / 0.9907 /
-0.9596; adding 132,681 attack-only rows slightly lowered Cerberus-only ranking
-and raised benign false positives (held-out benign recall 0.9835 -> 0.9342).
-Saved model is refit on all rows after validation. This is a same-dataset
+Saved model is refit on all 5 hosts after validation. This is a same-dataset
 cross-host estimate; no external command-line capture has been scored.
 
 ## Memory

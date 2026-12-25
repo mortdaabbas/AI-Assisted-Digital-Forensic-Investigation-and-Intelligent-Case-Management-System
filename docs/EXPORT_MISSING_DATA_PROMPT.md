@@ -13,7 +13,7 @@ python scripts\verify_exports.py
 | Output | Builder | Real source | Rows / columns |
 |---|---|---|---|
 | `data/results/memory_training_data.csv.gz` | `scripts/build_malmem_dataset.py` | `E:/AI-dataset/MalMem2022.csv` | 58,596 rows; 8 identifiers + 55 features |
-| `data/results/cmdline_training_data.csv.gz` | `scripts/build_cerberus_cmdline_dataset.py` + `scripts/build_cmdline_extra_dataset.py` | `E:/AI-dataset/cerberus-trace-main.zip` (`NLME.csv` + `NLME EVTX.zip`), `E:/AI-dataset/Security-Datasets-master.zip`, `E:/AI-dataset/attack_data-master.zip` | 153,637 rows; 10 columns |
+| `data/results/cmdline_training_data.csv.gz` | `scripts/build_cerberus_cmdline_dataset.py` | `E:/AI-dataset/cerberus-trace-main.zip` (`NLME.csv` + `NLME EVTX.zip`) | 20,956 rows; 10 columns |
 | `data/results/eventlog_training_data.csv.gz` | `scripts/export_atomic_red_results.py` | Event Log pipelines (`scripts/build_*`, `scripts/process_eventlog_dataset.py`), including `E:/AI-dataset/attack_data-master.zip` and `E:/AI-dataset/Security-Datasets-master.zip` read in place | 6,049 rows; 40 columns |
 
 ## Memory
@@ -27,23 +27,22 @@ chunks of one dump share a split group. Benign rows only carry the literal
 That derivation is documented in the manifest as grouping metadata, not as a
 raw dump filename. All 55 source features are exported unchanged.
 
+`VolMemLyzer-main.zip` was inspected as a requested source: it contains only
+VolMemLyzer Python source, docs and examples (24 members, no CSV/JSON data
+rows or labels). It can extract Volatility 3 features from raw memory dumps, but
+it is not a labelled training table, so it adds 0 memory rows. The memory model
+is still trained on the real MalMem2022 table; the unlabelled lab dumps are not
+added.
+
 ## Command line
 
-All three archives are read in place. From the Cerberus Trace ZIP, every Sysmon
-Event ID 1 record in `NLME EVTX.zip` is matched 1:1 to `NLME.csv` by
-`(Computer, ProcessGuid)` and keeps the original `label` (0/1): 16,176 benign /
-4,780 malicious across 5 hosts. `scripts/build_cmdline_extra_dataset.py`
-streams the Security-Datasets and Splunk attack_data Windows logs and extracts
-non-empty Sysmon EID 1 / Security EID 4688 `CommandLine` values: 7,422 rows
-from 134 Security-Datasets captures and 125,259 rows from 1,420 attack_data
-capture folders. Those 132,681 extra rows are attack-only `label=1` and add no
-benign examples; explicit negative controls and non-Windows channels are
-excluded. Combined: 153,637 rows (137,461 malicious / 16,176 benign), 411 hosts,
-1,115 capture/host `case_id` groups. Columns are `command, label, host, case_id,
+The Cerberus Trace ZIP is read in place. Every Sysmon Event ID 1 record from
+`NLME EVTX.zip` is matched 1:1 to `NLME.csv` by `(Computer, ProcessGuid)` and
+keeps the original `label` (0/1). Columns are `command, label, host, case_id,
 capture_id, source, source_file, image, process_guid, event_time_utc`.
 No synthetic command lines or rendered scripts are generated. Commands that
-appear under both labels in the combined table keep their original event labels;
-the manifest records how many there are.
+appear under both labels in the source keep their original event labels; the
+manifest records how many there are.
 
 ## Event Log
 

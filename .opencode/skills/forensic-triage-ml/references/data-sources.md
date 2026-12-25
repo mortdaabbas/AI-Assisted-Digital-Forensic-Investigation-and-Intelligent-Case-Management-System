@@ -9,10 +9,11 @@
 | Windows-APT 2025 zip | `E:\AI-dataset\Windows-APT 2025 A Dataset for APT-Inspired Attack.zip` | — | Event Log |
 | Atomic Red Team captures | `E:\AI-dataset\atomin red\Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean` | — | Event Log |
 | Atomic-EVTX main | `E:\AI-dataset\atomic-evtx-main.zip` | 258,658,351 B; 1,064 attack captures + 5 benign EVTX | Event Log |
-| Splunk `attack_data` | `E:\AI-dataset\attack_data-master.zip` | 1,420 Windows capture folders; 1,789 attack host rows from 7,780,909 Windows events | Event Log + Command Line (attack-only) |
-| OTRF Security-Datasets | `E:\AI-dataset\Security-Datasets-master.zip` | 134 Windows host captures; 310 Event Log attack host rows; 7,422 Command Line rows | Event Log + Command Line (attack-only) |
+| Splunk `attack_data` | `E:\AI-dataset\attack_data-master.zip` | 1,420 Windows capture folders; 1,789 attack host rows from 7,780,909 Windows events | Event Log (attack-only) |
+| OTRF Security-Datasets | `E:\AI-dataset\Security-Datasets-master.zip` | 134 Windows host captures; 310 attack host rows from 2,178,744 Windows events (12,278 duplicate events skipped) | Event Log (attack-only) |
 | MalMem2022.csv (CIC-MalMem-2022) | `E:\AI-dataset\MalMem2022.csv` | 58,596 rows x 58 cols (55 features + Class/Category/Filename) | Memory |
-| Cerberus Trace NLME | `E:\AI-dataset\cerberus-trace-main.zip` | 20,956 Sysmon EventID 1 rows in `NLME.csv` + `NLME EVTX.zip` (+ 132,681 attack-only extra Command Line rows from Security-Datasets/attack_data = 153,637 total) | Command Line |
+| VolMemLyzer toolkit | `E:\AI-dataset\VolMemLyzer-main.zip` | 24 members (Python source/docs/examples), 0 labelled data rows | Not a training source; feature extractor only |
+| Cerberus Trace NLME | `E:\AI-dataset\cerberus-trace-main.zip` | 20,956 Sysmon EventID 1 rows in `NLME.csv` + `NLME EVTX.zip` | Command Line |
 | Memory dumps | `E:\AI-dataset\MemoryDump_Lab2.raw`, `MemoryDump_Lab3.raw` | — | Memory eval |
 
 AInception archives ship OpenSearch/winlogbeat `.ecslogs` (JSON lines), not raw
@@ -136,30 +137,18 @@ Export: `data/results/memory_training_data.csv.gz` built by
 
 Export: `data/results/cmdline_training_data.csv.gz` built by
 `scripts/build_cerberus_cmdline_dataset.py` by reading
-`E:\AI-dataset\cerberus-trace-main.zip`,
-`E:\AI-dataset\Security-Datasets-master.zip` and
-`E:\AI-dataset\attack_data-master.zip` in place. Cerberus Sysmon Event ID 1
-records in `NLME EVTX.zip` are matched 1:1 to `NLME.csv` by
+`E:\AI-dataset\cerberus-trace-main.zip` in place. Every Sysmon Event ID 1
+record in `NLME EVTX.zip` is matched 1:1 to `NLME.csv` by
 `(Computer, ProcessGuid)`; all 20,956 labels matched with no unmatched or
-empty-command rows. `scripts/build_cmdline_extra_dataset.py` extracts 132,681
-additional non-empty `CommandLine` values from Sysmon EID 1 / Security EID 4688
-records: 7,422 from 134 Security-Datasets Windows captures (one duplicate inner
-archive skipped by SHA-256) and 125,259 from 1,420 Splunk attack_data capture
-folders (XML, legacy `key=value` and JSONL; one explicit negative-control file
-and non-Windows channels excluded; 111 exact duplicate events skipped).
+empty-command rows.
 
-- Combined rows: 153,637 (137,461 malicious / 16,176 benign), 411 hosts,
-  1,115 capture/host `case_id` groups, 21,988 distinct commands.
-- Cerberus rows: 16,176 benign / 4,780 malicious (original NLME event labels),
-  5 hosts `WKSTN-1..5.COFFEE.LOCAL` (each has both labels), 5,174 commands.
-- Extra 132,681 rows are attack-only telemetry, all `label=1`; they add no
-  benign examples and their capture groups are attack-only.
+- Labels: 16,176 benign / 4,780 malicious (original NLME event labels).
+- Hosts: `WKSTN-1..5.COFFEE.LOCAL` (each has benign and malicious rows).
 - Columns: `command, label, host, case_id, capture_id, source, source_file,
-  image, process_guid, event_time_utc`; Cerberus `case_id`/`capture_id` =
-  `NLME/<host>`, Security-Datasets `security-datasets/<capture>/<host>`,
-  attack_data `splunk-attack-data/<folder>/<host>`.
-- Commands that occur under both labels in the combined table keep original
-  event labels as-is; recorded in the manifest, never relabelled.
+  image, process_guid, event_time_utc`; `case_id`/`capture_id` = `NLME/<host>`.
+- 5,174 distinct commands. 8 command strings (3,148 rows) occur under both
+  labels in the source (e.g. `explorer.exe`, `svchost.exe`) and are kept as-is;
+  recorded in the manifest, never relabelled.
 - Features are computed by `CommandLineEngine.extract_features` (10 numeric
   features); no feature columns are stored in the CSV.
 

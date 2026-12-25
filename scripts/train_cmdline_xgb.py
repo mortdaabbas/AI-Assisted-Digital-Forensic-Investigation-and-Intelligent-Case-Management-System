@@ -1,16 +1,15 @@
-"""Train the command-line model on real Windows command lines.
+"""Train the command-line model on real Cerberus Trace NLME Sysmon command lines.
 
 The ten-feature contract lives in ``CommandLineEngine.extract_features`` so
-training and inference cannot drift. Validation is capture/host aware:
+training and inference cannot drift.  Validation is capture/host aware:
 
-* 5-fold grouped out-of-fold CV grouped by case_id (capture/host).
-* an explicit held-out Cerberus host with both labels (WKSTN-5.COFFEE.LOCAL)
-  is removed from training and scored once; the deployed model is then refit on
-  all rows.
+* 5-fold grouped out-of-fold CV grouped by host/case_id (all 5 hosts have both
+  benign and malicious command lines).
+* an explicit held-out-host test: the last host alphabetically is removed from
+  training and scored once; the deployed model is then refit on all hosts.
 
-No synthetic rows are generated. Labels come from Cerberus Trace NLME (Sysmon
-Event ID 1 joined to NLME.csv) plus attack-only Sysmon EID 1 / Security EID
-4688 command lines from Security-Datasets and Splunk attack_data (label=1).
+No synthetic rows are generated.  Labels and hosts come from the original
+Cerberus Trace NLME dataset (Sysmon Event ID 1 joined to NLME.csv).
 """
 from __future__ import annotations
 
@@ -39,7 +38,6 @@ INPUT_CSV = PROJECT_ROOT / "data" / "results" / "cmdline_training_data.csv.gz"
 MODEL_PATH = PROJECT_ROOT / "backend" / "app" / "models" / "xgboost_cmdline_model.json"
 FEATURE_NAMES = CommandLineEngine.FEATURE_NAMES
 N_SPLITS = 5
-PREFERRED_HOLDOUT_HOST = "WKSTN-5.COFFEE.LOCAL"
 
 
 def model_params() -> dict:
@@ -132,17 +130,7 @@ def main() -> None:
     print(f"Grouped CV PR AUC  : {average_precision_score(y, oof_probabilities):.4f}")
 
     hosts = sorted(df["host"].astype(str).unique().tolist())
-    both_label_hosts = sorted(
-        str(host)
-        for host, group in df.groupby(df["host"].astype(str))
-        if set(group["label"].astype(int).unique().tolist()) == {0, 1}
-    )
-    if PREFERRED_HOLDOUT_HOST in both_label_hosts:
-        holdout_host = PREFERRED_HOLDOUT_HOST
-    elif both_label_hosts:
-        holdout_host = both_label_hosts[-1]
-    else:
-        raise ValueError("No host with both benign and malicious rows for holdout test")
+    holdout_host = hosts[-1]
     holdout_mask = df["host"].astype(str) == holdout_host
     train_mask = ~holdout_mask
     holdout_model = xgb.XGBClassifier(**params)
@@ -159,16 +147,6 @@ def main() -> None:
     ))
     print(f"Held-out ROC AUC : {roc_auc_score(holdout_labels, holdout_probabilities):.4f}")
     print(f"Held-out PR AUC  : {average_precision_score(holdout_labels, holdout_probabilities):.4f}")
-
-    cerberus_mask = df["source"].astype(str) == "cerberus-trace"
-    cerberus_metrics = classification_metrics(
-        y[cerberus_mask],
-        (oof_probabilities[cerberus_mask.to_numpy()] >= 0.5).astype(int),
-        oof_probabilities[cerberus_mask.to_numpy()],
-    )
-    source_counts = {
-        str(k): int(v) for k, v in df["source"].value_counts().sort_index().items()
-    }
 
     # Deployed model: refit on all real rows after the validation estimates.
     model = xgb.XGBClassifier(**params)
@@ -200,39 +178,24 @@ def main() -> None:
             fit_scope="all_rows_refit",
             case_aware=True,
             notes=(
-                "Grouped 5-fold CV by case_id (capture/host) for out-of-fold "
-                "metrics across all sources; one explicit Cerberus host with both "
-                "labels is held out for a separate test estimate. The saved model "
-                "is refit on all rows after validation."
+                "Grouped 5-fold CV by host/case_id for out-of-fold metrics; one "
+                "explicit held-out host for a separate test estimate. The saved "
+                "model is refit on all 5 hosts after validation."
             ),
         ),
         params=params,
         metrics=oof_metrics,
         seed=42,
         notes=(
-            "Metrics are grouped out-of-fold by case_id (capture/host); the saved "
-            "model is refit on all rows. An explicit held-out-host estimate is "
-            "stored in extra.holdout_test. Labels are original Cerberus Trace NLME "
-            "EventID 1 labels plus attack-only label=1 command lines from "
-            "Security-Datasets and Splunk attack_data; no synthetic command lines."
+            "Metrics are grouped out-of-fold by host/case_id; the saved model is "
+            "refit on all rows. An explicit held-out-host estimate is stored in "
+            "extra.holdout_test. Labels are the original Cerberus Trace NLME "
+            "EventID 1 labels; no synthetic command lines."
         ),
         extra={
-            "dataset_source": (
-                "Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) + "
-                "Security-Datasets-master.zip + attack_data-master.zip"
-            ),
-            "source_row_counts": source_counts,
-            "attack_only_extra_rows": int(source_counts.get("security-datasets", 0)
-                                        + source_counts.get("splunk-attack-data", 0)),
-            "group_column": "case_id (capture/host)",
+            "dataset_source": "Cerberus Trace NLME (NLME EVTX.zip + NLME.csv)",
+            "group_column": "case_id (host capture)",
             "fold_records": folds,
-            "cerberus_only_oof": {
-                "rows": int(cerberus_mask.sum()),
-                "metrics": cerberus_metrics,
-                "operating_points": operating_points(
-                    y[cerberus_mask], oof_probabilities[cerberus_mask.to_numpy()]
-                ),
-            },
             "heldout_test": {
                 "host": holdout_host,
                 "rows": int(holdout_mask.sum()),

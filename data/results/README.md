@@ -166,42 +166,32 @@ features clamped) and Test3 cannot be parsed; the model stays `failed_test`.
 The CSV doubles as the real MalMem2022 release, which explains the near-perfect
 in-dataset scores and why external validation still matters.
 
-## Command line (Cerberus Trace NLME + new Windows log archives)
+`VolMemLyzer-main.zip` is only the VolMemLyzer feature-extraction toolkit
+(Python source, docs and examples; no labelled rows). It cannot supply a
+labelled memory training table, so it adds 0 memory training rows and the model
+stays trained on MalMem2022. The two local raw lab dumps have no labels and are
+not used for supervised training.
 
-`scripts/build_cerberus_cmdline_dataset.py` reads three archives in place:
+## Command line (Cerberus Trace NLME)
 
-- `E:\AI-dataset\cerberus-trace-main.zip`: joins raw Sysmon Event ID 1
-  (`Process Create`) records from `NLME EVTX.zip` 1:1 to `NLME.csv` labels by
-  `(Computer, ProcessGuid)`. All 20,956 EventID 1 rows matched, with no
-  unmatched or empty-command rows: 16,176 benign / 4,780 malicious across 5
-  hosts (`WKSTN-1..5.COFFEE.LOCAL`).
-- `E:\AI-dataset\Security-Datasets-master.zip`: `scripts/build_cmdline_extra_dataset.py`
-  extracts 7,422 real Sysmon EID 1 / Security EID 4688 `CommandLine` values from
-  134 Windows host captures (one duplicate inner archive skipped by SHA-256).
-- `E:\AI-dataset\attack_data-master.zip`: the same extractor pulls 125,259 real
-  Sysmon EID 1 / Security EID 4688 `CommandLine` values from 1,420 Windows
-  capture folders (XML, legacy `key=value` and JSONL logs; explicit negative
-  controls and non-Windows channels excluded, exact duplicate events skipped).
-
-The extra 132,681 rows are attack-only telemetry, so every extra row is
-`label=1` and supplies no benign examples; the Cerberus rows keep their original
-labels. Combined table: 153,637 rows (137,461 malicious / 16,176 benign),
-411 hosts, 1,115 capture/host `case_id` groups and 21,988 distinct command
-strings. Command strings that occur under both labels across sources are kept
-as-is and recorded in the manifest, not relabelled.
+`scripts/build_cerberus_cmdline_dataset.py` reads
+`E:\AI-dataset\cerberus-trace-main.zip` in place: it joins the raw Sysmon Event
+ID 1 (`Process Create`) records from `NLME EVTX.zip` 1:1 to `NLME.csv` labels by
+`(Computer, ProcessGuid)`. All 20,956 EventID 1 rows matched, with no unmatched
+or empty-command rows: 16,176 benign / 4,780 malicious across 5 hosts
+(`WKSTN-1..5.COFFEE.LOCAL`) and 5,174 distinct command strings. Eight command
+strings (3,148 rows) keep conflicting labels because they occur under both
+labels in the original source; they are recorded in the manifest, not
+relabelled.
 
 Columns: `command, label, host, case_id, capture_id, source, source_file, image,
 process_guid, event_time_utc`. No synthetic or rendered scripts are used.
 
 `scripts/train_cmdline_xgb.py` extracts the 10 features through
 `CommandLineEngine.extract_features`, validates with grouped 5-fold CV by
-case_id (all rows OOF ROC AUC 0.9936, PR AUC 0.9991; Cerberus-only subset
-ROC AUC 0.9899, PR AUC 0.9391), reports an explicit held-out host
-`WKSTN-5.COFFEE.LOCAL` with both labels (ROC AUC 0.9944, PR AUC 0.9858,
-accuracy 0.9545), then refits on all rows. This is a same-dataset cross-host
-estimate, not an external test; adding attack-only rows slightly reduced
-Cerberus-only OOF ROC AUC (0.9960 to 0.9899) and increased benign false
-positives, which is recorded honestly in the manifest.
+host/case_id (OOF ROC AUC 0.9960, PR AUC 0.9887), reports an explicit held-out
+host `WKSTN-5.COFFEE.LOCAL` (ROC AUC 0.9959, PR AUC 0.9907), then refits on all
+5 hosts. This is a same-dataset cross-host estimate, not an external test.
 
 ## Atomic-EVTX ingestion
 

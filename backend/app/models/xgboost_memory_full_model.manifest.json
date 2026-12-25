@@ -2,12 +2,12 @@
   "schema_version": 1,
   "engine": "memory",
   "provenance_source": "training_run",
-  "generated_at_utc": "2026-12-25T13:49:36Z",
-  "code_commit": "0c21d110b83780acc1f8dd7d1c67577f8c052d17",
+  "generated_at_utc": "2026-12-25T13:57:32Z",
+  "code_commit": "eb29f6b6e1dbc612f6614d9e91ad7fd7f5cfb5fc",
   "model": {
     "path": "backend/app/models/xgboost_memory_full_model.json",
     "sha256": "33e0a2d4b4400dd0299ee88da38f6928e9623748c67a21e683a1daadfe89d346",
-    "trained_at_utc": "2026-12-25T13:49:36Z"
+    "trained_at_utc": "2026-12-25T13:57:32Z"
   },
   "dataset": {
     "name": "memory_training_data",
