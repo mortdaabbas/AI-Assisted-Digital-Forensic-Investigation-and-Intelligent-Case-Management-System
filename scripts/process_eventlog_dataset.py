@@ -18,6 +18,11 @@ inference pipeline uses (``backend/app/parsers/eventlog_parser.py``):
    ``build_splunk_attack_data_eventlog.py`` from ``attack_data-master.zip``
    read in place (``eventlog_splunk_attack_data.csv``). Attack telemetry only
    (label=1 per capture-host), negative-control captures excluded.
+6. OTRF Security-Datasets rows - pre-built by
+   ``build_security_datasets_eventlog.py`` from ``Security-Datasets-master.zip``
+   read in place (``eventlog_security_datasets_data.csv``). Windows host
+   captures only, attack telemetry (label=1 per capture-host), duplicate inner
+   logs counted once.
 
 The rows store raw family counts plus ``total_events``; ``train_eventlog_xgb.py``
 converts them to proportions (the model's ``feature_mode``).
@@ -57,6 +62,9 @@ AINCEPTION_CSV = (
 )
 SPLUNK_CSV = (
     PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_splunk_attack_data.csv"
+)
+SECURITY_CSV = (
+    PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_security_datasets_data.csv"
 )
 
 INPUT_CANDIDATES = [
@@ -354,6 +362,42 @@ def load_splunk_rows(path: Path) -> list[dict]:
     return rows
 
 
+def load_security_rows(path: Path) -> list[dict]:
+    """Load the pre-built OTRF Security-Datasets rows, keeping their source."""
+    if not path.exists():
+        return []
+    rows = []
+    with open(path, "r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if (row.get("source") or "").strip() != "security-datasets":
+                continue
+            try:
+                label = int(row["label"])
+            except (KeyError, ValueError):
+                continue
+            rows.append({
+                "host": row.get("host", "security-datasets"),
+                "window_start": row.get("window_start", ""),
+                "window_minutes": row.get("window_minutes", ""),
+                **{fam: _int(row, fam) for fam in FAMILIES},
+                "label": label,
+                "total_events": _int(row, "total_events"),
+                **{signal: _int(row, signal) for signal in SIGNALS},
+                "baseline_total_events": _int(row, "baseline_total_events"),
+                "baseline_minutes": row.get("baseline_minutes", ""),
+                **{
+                    f"baseline_{fam}": _int(row, f"baseline_{fam}")
+                    for fam in FAMILIES
+                },
+                **{
+                    f"baseline_{signal}": _int(row, f"baseline_{signal}")
+                    for signal in SIGNALS
+                },
+                "source": "security-datasets",
+            })
+    return rows
+
+
 def process(
     input_path: Path,
     kind: str,
@@ -363,6 +407,7 @@ def process(
     ainception_csv: Path | None = None,
     atomic_evtx_csv: Path | None = None,
     splunk_csv: Path | None = None,
+    security_csv: Path | None = None,
 ) -> None:
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     apt_rows, stats = build_apt_rows(input_path, kind, hours)
@@ -374,9 +419,15 @@ def process(
     )
     ainception_rows = load_ainception_rows(ainception_csv) if ainception_csv else []
     splunk_rows = load_splunk_rows(splunk_csv) if splunk_csv else []
+    security_rows = load_security_rows(security_csv) if security_csv else []
 
     all_rows = (
-        apt_rows + atomic_rows + atomic_evtx_rows + ainception_rows + splunk_rows
+        apt_rows
+        + atomic_rows
+        + atomic_evtx_rows
+        + ainception_rows
+        + splunk_rows
+        + security_rows
     )
     with open(output_csv, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=OUTPUT_FIELDS)
@@ -395,6 +446,7 @@ def process(
     print(f"Atomic-EVTX rows   : {len(atomic_evtx_rows):,}")
     print(f"AInception rows    : {len(ainception_rows):,}")
     print(f"Splunk attack rows : {len(splunk_rows):,}")
+    print(f"Security-DS rows   : {len(security_rows):,}")
     print(f"Total rows         : {len(all_rows):,} (label=1: {malicious:,}, label=0: {benign:,})")
     print(f"Output             : {output_csv}")
 
@@ -407,6 +459,7 @@ def main() -> None:
     parser.add_argument("--atomic-evtx-csv", default=str(ATOMIC_EVTX_CSV))
     parser.add_argument("--ainception-csv", default=str(AINCEPTION_CSV))
     parser.add_argument("--splunk-csv", default=str(SPLUNK_CSV))
+    parser.add_argument("--security-csv", default=str(SECURITY_CSV))
     parser.add_argument("--hours", type=int, default=WINDOW_HOURS)
     args = parser.parse_args()
 
@@ -420,6 +473,7 @@ def main() -> None:
         Path(args.ainception_csv),
         Path(args.atomic_evtx_csv),
         Path(args.splunk_csv),
+        Path(args.security_csv),
     )
 
 

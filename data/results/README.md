@@ -46,11 +46,24 @@ equal-length pre-window baseline. It is built from five sources:
   and aggregates per `(capture folder, host)`. Host keys are
   `splunk-attack-data/<capture-folder>/<host>` so grouped splits cannot leak a
   capture. These captures have no pre-window baseline and `window_minutes` is
+  the observed first-to-last event span per host;
+- **OTRF Security-Datasets** (`Security-Datasets-master.zip`): 310 attack rows
+  (label=1) across 310 host keys from 134 Windows host captures (121 Atomic
+  Windows host archives, APT29 day1/day2, APT3 Caldera/Empire, 7 LSASS host
+  logs, 2 Log4Shell Windows logs and GoldenSAML `WindowsEvents.Zip`).
+  `scripts/build_security_datasets_eventlog.py` streams the outer ZIP, nested
+  host ZIPs and nested `tar.gz` members in place, keeps only Windows channels,
+  excludes AWS/Linux/PCAP/Zeek/memory/cloud/macOS members, skips duplicate inner
+  log content by SHA-256 (one duplicate:
+  `atomic/windows/lateral_movement/host/empire_wmic_add_user_backdoor.zip`) and
+  aggregates per `(capture archive, host)`. Host keys are
+  `security-datasets/<capture-path>/<host>` so grouped splits cannot leak a
+  capture. These captures have no pre-window baseline and `window_minutes` is
   the observed first-to-last event span per host.
 
-Total training table: **5,739 rows** (3,310 malicious / 2,429 benign). Source
+Total training table: **6,049 rows** (3,620 malicious / 2,429 benign). Source
 rows: Windows-APT 488, Atomic Red Team 8, Atomic-EVTX 1,128, AInception 2,326,
-Splunk `attack_data` 1,789.
+Splunk `attack_data` 1,789, OTRF Security-Datasets 310.
 
 `train_eventlog_xgb.py` derives the 26 model
 features (`feature_mode: "derived-v2"`) through
@@ -76,15 +89,16 @@ the corroboration policy in `backend/app/engines/policy.py`, which downgrades an
 uncorroborated aggregate score from MALICIOUS/CRITICAL to SUSPICIOUS/HIGH.
 
 Grouped CV mixes sources across folds, so it is not a cross-dataset estimate.
-The current 5,739-row model reaches grouped OOF ROC AUC 0.9877, PR AUC 0.9911,
-benign p95 0.5886, benign p99 0.9530, FPR@80 1.85% and recall@80 84.98%.
-A leave-one-source-out check run before the Splunk addition was much weaker
-(ROC AUC about 0.62 for SL300 v10, 0.59 for v7, 0.74 for Windows-APT 2025,
-0.65 for Atomic-EVTX and 0.33 for the 8-row Atomic Red Team set) and has not
-been re-run on the Splunk-augmented table: the model still learns
-source-specific benign behaviour. Treat the Atomic-EVTX, AInception and Splunk
-rows as additional benign/malicious diversity, not as proof that the model
-transfers to a new environment. The 1,128 Atomic-EVTX rows form one host group,
+The current 6,049-row model reaches grouped OOF ROC AUC 0.9891, PR AUC 0.9930,
+benign p95 0.5826, benign p99 0.9670, FPR@80 1.81% and recall@80 84.53%.
+A leave-one-source-out check run before the Splunk and Security-Datasets
+additions was much weaker (ROC AUC about 0.62 for SL300 v10, 0.59 for v7, 0.74
+for Windows-APT 2025, 0.65 for Atomic-EVTX and 0.33 for the 8-row Atomic Red
+Team set) and has not been re-run on the 6,049-row table: the model still
+learns source-specific benign behaviour. Treat the Atomic-EVTX, AInception,
+Splunk and Security-Datasets rows as additional benign/malicious diversity, not
+as proof that the model transfers to a new environment. The Security-Datasets
+rows are attack-only and add no benign examples. The 1,128 Atomic-EVTX rows form one host group,
 so the grouped CV fold for that VM is a held-out-machine estimate as well.
 
 `atomic_red_audit.json` records, per capture, the planned technique/tactic set,
@@ -110,12 +124,12 @@ block — the event-log counterpart of the memory engine's
 - per-indicator counts/rates and the host's preceding-window values,
 - `family_shifts`: family-composition changes against the host's own baseline.
 
-After the Splunk `attack_data` retrain the external captures regressed even
-though grouped OOF improved: Test1 90.26, Test2 89.17 and Test4 95.21 remain
-MALICIOUS/CRITICAL, but Test3 dropped to 76.89 SUSPICIOUS/HIGH and its case
-verdict became BENIGN (the corroboration policy needs an engine at MALICIOUS),
-and TestBenign rose to 85.38 SUSPICIOUS/HIGH (up from 70.87, down from 92.40
-before Atomic-EVTX). TestBenign is still an engine-level FP: its `flag_analysis`
+After adding the OTRF Security-Datasets attack-only rows, grouped OOF improved
+slightly and the external captures moved to Test1 93.17, Test2 92.75, Test3
+87.06 (recovered from 76.89 SUSPICIOUS/BENIGN to MALICIOUS/CRITICAL) and Test4
+97.12, all MALICIOUS/CRITICAL with case verdict MALICIOUS. TestBenign rose from
+85.38 to 88.28 SUSPICIOUS/HIGH (case BENIGN under corroboration, up from 70.87
+after Atomic-EVTX). TestBenign remains an engine-level FP: its `flag_analysis`
 contains only one routine service install and no strong flag, so an analyst can
 see the model was fooled by aggregate shape rather than evidence. This tradeoff
 is reported as-is; no threshold, hyperparameter or policy was tuned against the
@@ -194,6 +208,29 @@ Non-Windows channels (1,148,260 events) and the explicit negative-control file
 are skipped. Splunk `attack_data` contains attack-only telemetry, so it adds
 label=1 rows only; benign labels still come from the existing sources.
 
+## OTRF Security-Datasets ingestion
+
+`scripts/build_security_datasets_eventlog.py` reads
+`E:\AI-dataset\Security-Datasets-master.zip` in place and writes
+`backend/app/models/eventlog_security_datasets_data.csv`: 310 attack rows
+across 310 host keys from 134 Windows host captures (135 candidate archives,
+1 duplicate skipped). It scanned 2,178,747 records: 2,178,744 Windows events
+before dedup, 3 non-Windows events ignored, 0 unparsed timestamps/records and 0
+failed members; 12,278 duplicate-capture events were skipped, leaving 2,166,466
+emitted events. Emitted families: auth 4,570, process 882,802, account 16,
+persistence 625,522, scripting 137,838, lateral 48,322, antiforensics 31,491;
+signals: injection 643, process_access 652,552, script_block 137,173,
+service_install 186, task_register 183, defender 0, defender_config 0, wmi 680,
+log_clear 76. Security-Datasets contains attack-only Windows telemetry, so it
+adds label=1 rows only; benign labels still come from the existing sources.
+Run it before `process_eventlog_dataset.py`:
+
+```
+python scripts\build_security_datasets_eventlog.py
+python scripts\process_eventlog_dataset.py
+python scripts\train_eventlog_xgb.py
+```
+
 ## AInception ingestion
 
 The two SL300 archives are large (9.7 GB and 15.1 GB), but most of that is
@@ -271,7 +308,7 @@ supported. Raw images and archives are not imported.
 table. Result before the Atomic-EVTX addition (the minority was **malicious**:
 457 of 2,822), with SMOTE confined to the training side of each
 grouped-CV / leave-one-source-out split; these numbers are historical and were
-not re-run on the 5,739-row table:
+not re-run on the 6,049-row table:
 
 | | Grouped CV ROC | PR AUC | Recall@80 | FPR@80 | TestBenign | v10 LOSO | APT LOSO |
 |---|---|---|---|---|---|---|---|
@@ -325,8 +362,9 @@ PowerShell-Operational, Defender-Operational, Bits-Client, WinRM, WMI-Activity),
 43.5 MB. It is a valid Event Log benign test.
 
 Run with the eventlog model artifact (the original 2026-12-05 measurement used
-2,822 rows including AInception benign data; the 2026-12-24 retrain added
-Atomic-EVTX rows and the Splunk `attack_data` retrain adds 1,789 attack rows):
+2,822 rows including AInception benign data; later retrains added Atomic-EVTX,
+1,789 Splunk `attack_data` attack rows and 310 OTRF Security-Datasets attack
+rows; the reported result below was measured before those additions):
 
 ```
 python scripts\run_engine_tests.py -e --case LaptopTest ^

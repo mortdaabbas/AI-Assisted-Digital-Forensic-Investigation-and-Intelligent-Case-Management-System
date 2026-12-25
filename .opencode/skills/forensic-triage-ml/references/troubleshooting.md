@@ -9,20 +9,22 @@ python -X utf8 -c "import json; d=json.load(open('data/results/test_samples_resu
 ```
 
 Under the corroboration policy the case should be BENIGN (only Event Log
-SUSPICIOUS, no concrete artefact). After the Splunk `attack_data` retrain the
-Event Log engine scores 0.8538 SUSPICIOUS/HIGH (up from 0.7087; 0.9240 before
-Atomic-EVTX), because Splunk adds attack-only rows and no benign examples. That
-is a data-coverage issue. Fix only with benign same-host Event Log windows; do
-not move the gate or tune against TestBenign.
+SUSPICIOUS, no concrete artefact). After the OTRF Security-Datasets retrain the
+Event Log engine scores 0.8828 SUSPICIOUS/HIGH (up from 0.8538 after Splunk and
+0.7087 after Atomic-EVTX; 0.9240 before Atomic-EVTX), because Splunk and
+Security-Datasets add attack-only rows and no benign examples. That is a
+data-coverage issue. Fix only with benign same-host Event Log windows; do not
+move the gate or tune against TestBenign.
 
 ## "Test3 is malicious but the case verdict is BENIGN"
 
-After the Splunk `attack_data` retrain the Event Log engine scores Test3
-0.7689 SUSPICIOUS/HIGH (previously 0.8655 MALICIOUS), even though its
-`flag_analysis` finds dense PowerShell script blocks. `assess_case` returns
-BENIGN when no engine is MALICIOUS and fewer than two engines are SUSPICIOUS,
-and Memory is unavailable for Test3. This is an honest external regression of
-the attack-only retrain; do not special-case the capture or lower the gate.
+This was the case after the Splunk `attack_data` retrain (Event Log 0.7689
+SUSPICIOUS/HIGH even though `flag_analysis` found dense PowerShell script
+blocks; Memory is unavailable for Test3). After the OTRF Security-Datasets
+retrain Test3 recovered to 0.8706 MALICIOUS/CRITICAL and the case verdict is
+MALICIOUS. If it regresses again, check whether no engine is MALICIOUS and
+fewer than two are SUSPICIOUS (`assess_case` returns BENIGN); do not
+special-case the capture or lower the gate.
 
 ## "MOMO is not in the Event Log training hosts, so why call it same-machine?"
 

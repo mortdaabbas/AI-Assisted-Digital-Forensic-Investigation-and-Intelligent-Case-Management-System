@@ -10,6 +10,7 @@
 | Atomic Red Team captures | `E:\AI-dataset\atomin red\Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean` | — | Event Log |
 | Atomic-EVTX main | `E:\AI-dataset\atomic-evtx-main.zip` | 258,658,351 B; 1,064 attack captures + 5 benign EVTX | Event Log |
 | Splunk `attack_data` | `E:\AI-dataset\attack_data-master.zip` | 1,420 Windows capture folders; 1,789 attack host rows from 7,780,909 Windows events | Event Log (attack-only) |
+| OTRF Security-Datasets | `E:\AI-dataset\Security-Datasets-master.zip` | 134 Windows host captures; 310 attack host rows from 2,178,744 Windows events (12,278 duplicate events skipped) | Event Log (attack-only) |
 | MalMem2022.csv (CIC-MalMem-2022) | `E:\AI-dataset\MalMem2022.csv` | 58,596 rows x 58 cols (55 features + Class/Category/Filename) | Memory |
 | Cerberus Trace NLME | `E:\AI-dataset\cerberus-trace-main.zip` | 20,956 Sysmon EventID 1 rows in `NLME.csv` + `NLME EVTX.zip` | Command Line |
 | Memory dumps | `E:\AI-dataset\MemoryDump_Lab2.raw`, `MemoryDump_Lab3.raw` | — | Memory eval |
@@ -38,7 +39,7 @@ All five are one machine. The Atomic training trees are the same machine
 
 ## Event Log training CSV
 
-`backend/app/models/eventlog_training_data.csv` — 5,739 rows, 40 columns.
+`backend/app/models/eventlog_training_data.csv` — 6,049 rows, 40 columns.
 
 Key columns:
 
@@ -55,7 +56,25 @@ source
 
 Row counts by source: AInception v10 1,161 (57 malicious), v7 1,165 (54),
 Windows-APT 488 (340), Atomic-EVTX main 1,128 (1,064), Atomic 8 (6), Splunk
-`attack_data` 1,789 (all malicious). Total: 3,310 malicious / 2,429 benign.
+`attack_data` 1,789 (all malicious), OTRF Security-Datasets 310 (all
+malicious). Total: 3,620 malicious / 2,429 benign.
+
+OTRF Security-Datasets is streamed in place from
+`E:\AI-dataset\Security-Datasets-master.zip` by
+`scripts/build_security_datasets_eventlog.py`, which writes
+`backend/app/models/eventlog_security_datasets_data.csv` (310 rows, one per
+capture host). Scope is 121 Atomic Windows host archives plus 14 compound
+Windows archives (APT29 day1/day2, APT3 Caldera/Empire, 7 LSASS host logs, 2
+Log4Shell Windows logs, GoldenSAML `WindowsEvents.Zip`). AWS/Linux/PCAP/Zeek/
+memory/cloud/macOS members are excluded; inner logs with identical SHA-256
+content are counted once (one duplicate: `empire_wmic_add_user_backdoor.zip`).
+Each row is label=1, `baseline_total_events=0`, `window_minutes` is the observed
+first-to-last span, and the host key
+`security-datasets/<capture-path>/<host>` keeps captures grouped. Emitted
+families: auth 4,570, process 882,802, account 16, persistence 625,522,
+scripting 137,838, lateral 48,322, antiforensics 31,491; signals: injection
+643, process_access 652,552, script_block 137,173, service_install 186,
+task_register 183, defender 0, defender_config 0, wmi 680, log_clear 76.
 
 Splunk `attack_data` is streamed in place from
 `E:\AI-dataset\attack_data-master.zip` by
@@ -87,6 +106,7 @@ Training hosts:
 - Atomic: `Part1..Part6`, `Benign_1_Busy`, `Benign_2_Clean`
 - Atomic-EVTX: `atomic-evtx-main/Server002` (one machine group for all 1,128 rows)
 - Splunk `attack_data`: `splunk-attack-data/<capture-folder>/<host>` (one group per capture/host; capture path prevents leakage)
+- OTRF Security-Datasets: `security-datasets/<capture-path>/<host>` (one group per capture/host; capture path prevents leakage)
 
 MOMO is **not** an Event Log training host label, but the Atomic captures are
 physically MOMO (see the same-machine note).

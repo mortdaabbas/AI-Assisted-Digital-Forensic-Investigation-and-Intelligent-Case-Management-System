@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-25T12:47:51Z",
+  "generated_at_utc": "2026-12-25T12:59:07Z",
   "generator": "scripts/export_training_datasets.py",
   "raw_source_root": "E:\\AI-dataset",
   "output_directory": "E:\\AI-test\\data\\results",
@@ -351,13 +351,13 @@
     {
       "dataset": "eventlog_training_data",
       "filename": "eventlog_training_data.csv.gz",
-      "size_bytes": 136274,
+      "size_bytes": 149476,
       "source_path": "E:\\AI-test\\backend\\app\\models\\eventlog_training_data.csv",
-      "export_timestamp_utc": "2026-12-25T12:47:51Z",
-      "row_count": 5739,
+      "export_timestamp_utc": "2026-12-25T12:59:07Z",
+      "row_count": 6049,
       "label_counts": {
         "0": 2429,
-        "1": 3310
+        "1": 3620
       },
       "columns": [
         "host",
@@ -446,9 +446,9 @@
           "source": 0
         }
       },
-      "sha256": "7aac3c80c6e516a980f0bcfb91838126e84394ac96dbd39f27fb7ed5428fed58",
+      "sha256": "11450046b9547eca125eeaedacf3afb0ee0215acd6adf32708efbccf1fd6d1db",
       "label_normalization": "labels are already 0/1; nothing was remapped",
-      "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, high-signal event counts and an equal-length preceding-window baseline, plus the 8 Atomic Red Team captures, 1,128 Atomic-EVTX archive rows (1,064 attack test captures and 64 benign 4-hour windows, EVTX members streamed from the ZIP) and 2,326 AInception SL300 windows from variants 7 and 10 (5 benign days + 1 attack day per variant, winlogbeat ECS JSON), plus 1,789 attack rows (label=1) from Splunk attack_data (attack_data-master.zip) read in place: 1,420 Windows capture folders aggregated per (capture folder, host) across XML, legacy key=value and JSONL logs; non-Windows channels and explicit negative-control captures are excluded; baseline is unavailable (zero) and window_minutes is the observed event span. Labels: 1 = window/capture has a MITRE-tagged or dataset-labelled malicious event, 0 = no tag. Stored as raw family/signal/baseline counts plus window_minutes; the trainer derives the 26 derived-v2 features (shares, rates, deltas) through app/parsers/eventlog_features.py."
+      "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, high-signal event counts and an equal-length preceding-window baseline, plus the 8 Atomic Red Team captures, 1,128 Atomic-EVTX archive rows (1,064 attack test captures and 64 benign 4-hour windows, EVTX members streamed from the ZIP) and 2,326 AInception SL300 windows from variants 7 and 10 (5 benign days + 1 attack day per variant, winlogbeat ECS JSON), plus 1,789 attack rows (label=1) from Splunk attack_data (attack_data-master.zip) read in place: 1,420 Windows capture folders aggregated per (capture folder, host) across XML, legacy key=value and JSONL logs; non-Windows channels and explicit negative-control captures are excluded; baseline is unavailable (zero) and window_minutes is the observed event span, plus 310 attack rows (label=1) from OTRF Security-Datasets (Security-Datasets-master.zip) read in place: 134 Windows host captures (atomic Windows host logs, APT29/APT3, LSASS campaigns, Log4Shell Windows logs, GoldenSAML WindowsEvents) aggregated per (capture archive, host); AWS/Linux/PCAP/Zeek/cloud/macOS members and one duplicate inner log are skipped; baseline is unavailable (zero) and window_minutes is the observed event span. Labels: 1 = window/capture has a MITRE-tagged or dataset-labelled malicious event, 0 = no tag. Stored as raw family/signal/baseline counts plus window_minutes; the trainer derives the 26 derived-v2 features (shares, rates, deltas) through app/parsers/eventlog_features.py."
     }
   ]
 }

@@ -148,9 +148,10 @@ original score and labels it instead of deleting or silently replacing it:
   `holdout_same_machine_suspected`, not `independent`. They are five windows
   from one machine, not a benchmark.
 - Current active-model validation is explicit: Event Log is `validated_oof`
-  (grouped 5-fold by host only; after adding Splunk `attack_data` the grouped
-  OOF ROC AUC is 0.9877, but external Test3 dropped to SUSPICIOUS with a BENIGN
-  case verdict and TestBenign rose to 85.38 SUSPICIOUS), Memory is `failed_test`
+  (grouped 5-fold by host only; after adding OTRF Security-Datasets attack-only
+  Windows captures the grouped OOF ROC AUC is 0.9891, external Test3 recovered
+  to 87.06 MALICIOUS/CRITICAL, and TestBenign rose to 88.28 SUSPICIOUS with a
+  BENIGN case verdict under corroboration), Memory is `failed_test`
   (grouped OOF is near perfect on MalMem2022, but 0/3 parseable external
   malicious captures were detected), and Cmdline is `validated_oof` (grouped
   5-fold by host/case_id plus a same-dataset held-out host; no external

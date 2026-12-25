@@ -433,18 +433,27 @@ def main() -> None:
         ),
         "known_limitations": [
             "The Event Log probability is not separable at the case level. Grouped "
-            "5-fold CV by host gives ROC AUC 0.9386 and PR AUC 0.7897, but the benign "
-            "out-of-fold distribution reaches p99 = 0.8494 (p95 = 0.4410). A 1%-FPR "
-            "threshold (84.94) has recall 0.3829, while the F1-optimal threshold has a "
+            "5-fold CV by host gives ROC AUC 0.9891 and PR AUC 0.9930, but the benign "
+            "out-of-fold distribution reaches p99 = 0.9670 (p95 = 0.5826). A 1%-FPR "
+            "threshold (96.70) has recall 0.8453, while the F1-optimal threshold has a "
             "high false-positive rate. The deployed gate stays at 80/65/55 and "
             "precision comes from the corroboration policy, not from the probability "
             "itself.",
-            "Atomic leave-one-capture-out scoring still gives the two benign captures "
-            "0.9278 and 0.6468, so the model has not learned a general benign pattern. "
-            "TestBenign is consequently downgraded to SUSPICIOUS/HIGH rather than "
-            "CRITICAL: its aggregate score is high (0.9240) but the flag analysis "
-            "finds no concrete artefact, only one routine service install. Resolving "
-            "this needs 10-20 benign captures from the same host and domain.",
+            "Atomic leave-one-capture-out scoring is historical: before the "
+            "Atomic-EVTX, Splunk and Security-Datasets additions it gave the two "
+            "benign captures 0.9278 and 0.6468 and has not been re-run, so the model "
+            "has not learned a general benign pattern. TestBenign is consequently "
+            "downgraded to SUSPICIOUS/HIGH rather than CRITICAL: its aggregate score "
+            "is high (0.8828) but the flag analysis finds no concrete artefact, only "
+            "one routine service install. The Security-Datasets addition is "
+            "attack-only and adds no benign examples. Resolving this needs 10-20 "
+            "benign captures from the same host and domain.",
+            "Grouped OOF improved after adding Security-Datasets attack-only rows, "
+            "and the external captures moved to Test1 0.9317, Test2 0.9275, Test3 "
+            "0.8706 (recovered to MALICIOUS/CRITICAL) and Test4 0.9712 while "
+            "TestBenign rose from 0.8538 to 0.8828 SUSPICIOUS/HIGH (case BENIGN). "
+            "No threshold, hyperparameter or policy was tuned against the external "
+            "captures.",
             "A host-relative feature set (eventlog_features_v3: shares, share deltas, "
             "baseline log-ratios, new-signal flags, entropy) was evaluated as a way "
             "to remove the volume shortcut. It did not fix TestBenign (0.9922) and "
