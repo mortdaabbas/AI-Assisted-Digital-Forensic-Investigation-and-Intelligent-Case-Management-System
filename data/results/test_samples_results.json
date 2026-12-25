@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-25T13:07:11+00:00",
+  "generated_at_utc": "2026-12-25T13:52:09+00:00",
   "source_root": "E:\\test_sampiles",
   "models_dir": "E:\\AI-test\\backend\\app\\models",
   "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline. A 1%-FPR calibration threshold is computed and stored in the model artifact but is not used to gate verdicts: on this dataset it collapses recall (see known_limitations). Each Event Log result also carries a flag_analysis block listing the concrete indicators (or the absence of them) behind the score, so the verdict is inspectable rather than a single opaque probability.",

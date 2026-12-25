@@ -111,6 +111,7 @@ Non-Event-Log real datasets (built by `scripts/export_training_datasets.py`):
 |---|---|---|
 | MalMem2022.csv (CIC-MalMem-2022) | 58,596 (29,298 / 29,298) | 55 features + 8 identifiers; grouped by `case_id` (malware chunks stripped to dump; benign rows use deterministic `benign-<sha1>` groups) |
 | Cerberus Trace NLME (`NLME EVTX.zip` + `NLME.csv`) | 20,956 (4,780 malicious / 16,176 benign) | Sysmon EventID 1 command lines joined 1:1 by `(Computer, ProcessGuid)`; 5 hosts, 5,174 unique commands; 8 conflicting-label commands kept as-is |
+| Security-Datasets + Splunk attack_data command lines | 132,681 (all malicious, label=1) | 7,422 rows from 134 Security-Datasets captures + 125,259 rows from 1,420 attack_data capture folders; Sysmon EID 1 / Security EID 4688 non-empty `CommandLine`; attack-only telemetry adds no benign examples; negative controls/non-Windows excluded; exact duplicate events skipped |
 
 Detailed paths, counts, and column layouts: `references/data-sources.md`.
 
@@ -166,8 +167,12 @@ python scripts\train_cmdline_xgb.py
 ```
 
 `export_training_datasets.py` reads `E:\AI-dataset\MalMem2022.csv` and
-`E:\AI-dataset\cerberus-trace-main.zip` in place and updates the memory/cmdline
-entries in `data/results/manifest.json` (the Event Log entry is preserved).
+`E:\AI-dataset\cerberus-trace-main.zip`,
+`E:\AI-dataset\Security-Datasets-master.zip` and
+`E:\AI-dataset\attack_data-master.zip` in place and updates the
+memory/cmdline entries in `data/results/manifest.json` (the Event Log entry is
+preserved). The extra command-line rows are extracted by
+`scripts/build_cmdline_extra_dataset.py` (also runnable standalone for stats).
 `train_memory_xgb.py` retrains both full (49) and partial (10) contracts;
 `train_cmdline_xgb.py` extracts the 10 features through
 `CommandLineEngine.extract_features`.
@@ -242,10 +247,16 @@ SUSPICIOUS/BENIGN); TestBenign 88.28 SUSPICIOUS/HIGH (engine-level FP, up from
 85.38; case remains BENIGN under the corroboration policy). No threshold,
 hyperparameter or policy was tuned against the external captures.
 
-Command Line (real Cerberus Trace NLME, 20,956 rows / 5 hosts): grouped 5-fold
-OOF ROC AUC 0.9960, PR AUC 0.9887, accuracy 0.9766; held-out host
-`WKSTN-5.COFFEE.LOCAL` (4,482 rows) ROC AUC 0.9959, PR AUC 0.9907, accuracy
-0.9596 (malicious recall 0.9068). Saved model is refit on all hosts.
+Command Line (153,637 rows / 411 hosts / 1,115 capture groups): 20,956
+Cerberus rows plus 132,681 attack-only label=1 rows from Security-Datasets
+(7,422) and Splunk attack_data (125,259). All-row grouped 5-fold OOF ROC AUC
+0.9936, PR AUC 0.9991, accuracy 0.9833; Cerberus-only subset OOF ROC AUC 0.9899,
+PR AUC 0.9391 (worse than 0.9960/0.9887 before the attack-only rows, with more
+benign false positives); held-out Cerberus host `WKSTN-5.COFFEE.LOCAL` (4,482
+rows) ROC AUC 0.9944, PR AUC 0.9858, accuracy 0.9545 (malicious recall 0.9993,
+benign recall 0.9342). Saved model is refit on all rows. The extra rows supply
+no benign examples, so do not present the all-row metric as an improvement in
+benign calibration.
 
 Memory (real MalMem2022, 58,596 rows / 32,137 case groups): full 49-feature
 grouped OOF ROC AUC 1.0000, accuracy 0.9997; held-out fold 1 ROC AUC 1.0000.
