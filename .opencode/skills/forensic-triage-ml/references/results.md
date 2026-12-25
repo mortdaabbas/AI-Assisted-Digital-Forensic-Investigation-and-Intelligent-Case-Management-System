@@ -5,15 +5,17 @@ scripts to reproduce; do not copy numbers into a new claim without re-running.
 
 ## Event Log
 
-Dataset: 3,950 rows, 1,521 malicious / 2,429 benign (after adding 1,128
-Atomic-EVTX rows).
+Dataset: 5,739 rows, 3,310 malicious / 2,429 benign (after adding 1,789
+Splunk `attack_data` rows to the 3,950-row table).
 Model: `xgboost_eventlog_model.json`, `derived-v2`, 26 features.
 
 | Estimate | ROC AUC | PR AUC | Benign p95 | Benign p99 | FPR@80 | Recall@80 |
 |---|---|---|---|---|---|---|
-| Grouped 5-fold CV by host | 0.9746 | 0.9544 | 0.4403 | 0.9139 | 1.93% | 79.68% |
+| Grouped 5-fold CV by host | 0.9877 | 0.9911 | 0.5886 | 0.9530 | 1.85% | 84.98% |
 
-Leave-one-source-out (LOSO):
+Leave-one-source-out (LOSO), **historical run before the Splunk addition**
+(not re-run on the 5,739-row table; Splunk is attack-only and would need its own
+LOSO check):
 
 | Held-out source | ROC AUC | Benign p95 | Malicious median | FPR@80 |
 |---|---|---|---|---|
@@ -24,9 +26,11 @@ Leave-one-source-out (LOSO):
 | windows-apt-2025 | 0.7426 | 0.0015 | 0.0020 | 0.0% |
 
 Interpretation: grouped CV is not a cross-dataset estimate. The model learns
-source-specific benign behaviour. Atomic-EVTX and AInception add diversity, not
-proof of transfer. Atomic-EVTX is one host group, so its OOF fold is also a
-held-out-machine check; LOSO on that source is weak.
+source-specific benign behaviour. Atomic-EVTX, AInception and Splunk add
+diversity, not proof of transfer. Atomic-EVTX is one host group, so its OOF fold
+is also a held-out-machine check; the historical LOSO on that source is weak.
+Adding attack-only Splunk rows raised grouped OOF but degraded external captures
+(see below), so the higher OOF must not be read as better generalisation.
 
 Historical metrics before adding Atomic-EVTX (2,822 rows): grouped CV ROC 0.9386,
 PR 0.7897, benign p95 0.4410, p99 0.8494, FPR@80 1.40%, recall@80 43.3%; LOSO
@@ -34,18 +38,29 @@ v10 0.607, v7 0.635, Atomic Red 0.500, Windows-APT 0.761.
 
 ### Five external captures (Event Log)
 
+After the Splunk `attack_data` retrain:
+
 | Capture | Label | Probability | Risk | Verdict | Strong artefact |
 |---|---|---|---|---|---|
-| Test1 | malicious | 0.9866 | 98.66 | MALICIOUS | Sysmon injection, dense script blocks |
-| Test2 | malicious | 0.9855 | 98.55 | MALICIOUS | Sysmon injection, dense script blocks |
-| Test3 | malicious | 0.8655 | 86.55 | MALICIOUS | (corroborated) |
-| Test4 | malicious | 0.9920 | 99.20 | MALICIOUS | Sysmon injection, dense script blocks |
-| TestBenign | benign | 0.7087 | 70.87 | SUSPICIOUS | none — one routine service install |
+| Test1 | malicious | 0.9026 | 90.26 | MALICIOUS | Sysmon injection, dense script blocks |
+| Test2 | malicious | 0.8917 | 89.17 | MALICIOUS | dense script blocks |
+| Test3 | malicious | 0.7689 | 76.89 | SUSPICIOUS (case BENIGN) | dense script blocks; no MALICIOUS engine |
+| Test4 | malicious | 0.9521 | 95.21 | MALICIOUS | dense script blocks |
+| TestBenign | benign | 0.8538 | 85.38 | SUSPICIOUS | none — one routine service install |
 
-TestBenign remains a false positive at the engine level (down from 0.9240 after
-Atomic-EVTX training, still SUSPICIOUS). The case verdict is BENIGN under the
-corroboration policy because no concrete artefact was found, not because the
-gate was changed.
+**Honest regression:** grouped OOF improved from 0.9746 to 0.9877 and all four
+malicious external captures still carry concrete flags, but Test3 fell below
+the MALICIOUS gate, so the case verdict is BENIGN (the corroboration policy
+returns BENIGN when no engine is MALICIOUS and fewer than two are SUSPICIOUS).
+TestBenign rose from 0.7087 to 0.8538 SUSPICIOUS/HIGH (case stays BENIGN under
+corroboration because it has no concrete artefact). The aggressive score drop
+on Test1/Test2/Test4 reflects attack-only training rows with no baseline. No
+threshold, hyperparameter or policy was tuned against the external captures;
+the tradeoff is recorded as measured.
+
+Previous five-capture run before Splunk (3,950-row model): Test1 0.9866,
+Test2 0.9855, Test3 0.8655, Test4 0.9920 all MALICIOUS; TestBenign 0.7087
+SUSPICIOUS (case BENIGN).
 
 ## Event Log feature-set experiment (`v3`)
 

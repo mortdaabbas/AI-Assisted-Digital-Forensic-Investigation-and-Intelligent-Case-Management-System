@@ -61,8 +61,12 @@ EVENTLOG_RAW_SCHEMA = "eventlog-raw-v1"
 MODEL_VALIDATION = {
     "eventlog": (
         "validated_oof",
-        "Grouped 5-fold out-of-fold metrics only; no independent machine or "
-        "campaign holdout. Atomic captures are in-sample.",
+        "Grouped 5-fold out-of-fold by host only; no independent machine or "
+        "campaign holdout. Atomic captures are in-sample. Adding Splunk "
+        "attack_data (5,739 rows) raised grouped OOF ROC AUC to 0.9877, but "
+        "external captures regressed: Test1/Test2/Test4 remain MALICIOUS, "
+        "Test3 dropped to SUSPICIOUS (case BENIGN) and TestBenign rose to "
+        "85.38 SUSPICIOUS (case BENIGN under corroboration).",
     ),
     "memory": (
         "failed_test",
@@ -127,12 +131,14 @@ DATASET_REGISTRY: list[dict] = [
             "windows-apt-2025/Windows-APT 2025 A Dataset for APT-Inspired "
             "Attack/combined.csv + atomic-red-team + Atomic-EVTX archive "
             "(atomic-evtx-main.zip) + AInception SL300 variants 7 and 10 "
-            "(SL300_variant_7.zip, SL300_variant_10.zip)"
+            "(SL300_variant_7.zip, SL300_variant_10.zip) + Splunk attack_data "
+            "archive (attack_data-master.zip)"
         ),
         "origin_display": (
             "Windows-APT 2025 combined.csv + atomic-red-team + Atomic-EVTX "
             "archive (atomic-evtx-main.zip) + AInception SL300 variants 7 "
-            "and 10 (SL300_variant_7.zip, SL300_variant_10.zip)"
+            "and 10 (SL300_variant_7.zip, SL300_variant_10.zip) + Splunk "
+            "attack_data archive (attack_data-master.zip)"
         ),
     },
     {

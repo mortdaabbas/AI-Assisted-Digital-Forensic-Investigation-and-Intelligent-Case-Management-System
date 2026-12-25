@@ -17,7 +17,7 @@ stored except small JSON documents).
 | `test_samples_results.json` | — | Event Log / Memory scores for an external capture folder |
 
 The Event Log table stores raw family counts, high-signal event counts and an
-equal-length pre-window baseline. It is built from four sources:
+equal-length pre-window baseline. It is built from five sources:
 
 - Windows-APT 2025 (4-hour host windows, MITRE-tagged labels);
 - the 8 Atomic Red Team captures;
@@ -35,7 +35,22 @@ equal-length pre-window baseline. It is built from four sources:
   `scripts/build_ainception_eventlog_data.py` streams the labelled members and
   counts the same families/signals through `eventlog_parser`; nothing is
   extracted to disk. Records are keyed by the archive host file, and damaged
-  records are resynchronised rather than silently dropped.
+  records are resynchronised rather than silently dropped;
+- **Splunk `attack_data`** (`attack_data-master.zip`): 1,789 attack rows
+  (label=1) across 1,420 Windows capture folders in `attack_techniques`,
+  `apt_simulations` and `malware`. `scripts/build_splunk_attack_data_eventlog.py`
+  streams XML, legacy key=value and JSONL members in place, keeps only Windows
+  channels (non-Windows/Linux/cloud/EDR records are ignored), excludes explicit
+  negative-control datasets/files via YAML names and filename markers (one file:
+  `T1134.004/atomic_test_harnesses_spoolsv/windows-sysmon_spoolsv_negative.log`),
+  and aggregates per `(capture folder, host)`. Host keys are
+  `splunk-attack-data/<capture-folder>/<host>` so grouped splits cannot leak a
+  capture. These captures have no pre-window baseline and `window_minutes` is
+  the observed first-to-last event span per host.
+
+Total training table: **5,739 rows** (3,310 malicious / 2,429 benign). Source
+rows: Windows-APT 488, Atomic Red Team 8, Atomic-EVTX 1,128, AInception 2,326,
+Splunk `attack_data` 1,789.
 
 `train_eventlog_xgb.py` derives the 26 model
 features (`feature_mode: "derived-v2"`) through
@@ -61,13 +76,16 @@ the corroboration policy in `backend/app/engines/policy.py`, which downgrades an
 uncorroborated aggregate score from MALICIOUS/CRITICAL to SUSPICIOUS/HIGH.
 
 Grouped CV mixes sources across folds, so it is not a cross-dataset estimate.
-A leave-one-source-out check is much weaker (ROC AUC about 0.62 for SL300 v10,
-0.59 for v7, 0.74 for Windows-APT 2025, 0.65 for Atomic-EVTX and 0.33 for the
-8-row Atomic Red Team set): the model still learns source-specific benign
-behaviour. Treat the Atomic-EVTX and AInception rows as additional
-benign/malicious diversity, not as proof that the model transfers to a new
-environment. The 1,128 Atomic-EVTX rows form one host group, so the grouped CV
-fold for that VM is a held-out-machine estimate as well.
+The current 5,739-row model reaches grouped OOF ROC AUC 0.9877, PR AUC 0.9911,
+benign p95 0.5886, benign p99 0.9530, FPR@80 1.85% and recall@80 84.98%.
+A leave-one-source-out check run before the Splunk addition was much weaker
+(ROC AUC about 0.62 for SL300 v10, 0.59 for v7, 0.74 for Windows-APT 2025,
+0.65 for Atomic-EVTX and 0.33 for the 8-row Atomic Red Team set) and has not
+been re-run on the Splunk-augmented table: the model still learns
+source-specific benign behaviour. Treat the Atomic-EVTX, AInception and Splunk
+rows as additional benign/malicious diversity, not as proof that the model
+transfers to a new environment. The 1,128 Atomic-EVTX rows form one host group,
+so the grouped CV fold for that VM is a held-out-machine estimate as well.
 
 `atomic_red_audit.json` records, per capture, the planned technique/tactic set,
 whether each technique exists in the reference, techniques present in the
@@ -92,11 +110,16 @@ block — the event-log counterpart of the memory engine's
 - per-indicator counts/rates and the host's preceding-window values,
 - `family_shifts`: family-composition changes against the host's own baseline.
 
-TestBenign still reads SUSPICIOUS/HIGH (Event Log risk 70.87 after the
-Atomic-EVTX retrain, down from 92.40) and is still an engine-level FP: its
-`flag_analysis` contains only one routine service install and no strong flag, so
-an analyst can see the model was fooled by aggregate shape rather than evidence.
-The DB importer tags these captures as
+After the Splunk `attack_data` retrain the external captures regressed even
+though grouped OOF improved: Test1 90.26, Test2 89.17 and Test4 95.21 remain
+MALICIOUS/CRITICAL, but Test3 dropped to 76.89 SUSPICIOUS/HIGH and its case
+verdict became BENIGN (the corroboration policy needs an engine at MALICIOUS),
+and TestBenign rose to 85.38 SUSPICIOUS/HIGH (up from 70.87, down from 92.40
+before Atomic-EVTX). TestBenign is still an engine-level FP: its `flag_analysis`
+contains only one routine service install and no strong flag, so an analyst can
+see the model was fooled by aggregate shape rather than evidence. This tradeoff
+is reported as-is; no threshold, hyperparameter or policy was tuned against the
+external captures. The DB importer tags these captures as
 `holdout_same_machine_suspected`: they are external to the repository, but they
 are not an independent benchmark.
 
@@ -159,6 +182,18 @@ captures and 64 benign 4-hour windows (1,128 rows). Suspect/corrupt chunks in
 the long benign EVTX logs are skipped by `PyEvtxParser(skip_errors=True)` rather
 than dropping the whole file. Run it before `process_eventlog_dataset.py`.
 
+## Splunk attack_data ingestion
+
+`scripts/build_splunk_attack_data_eventlog.py` reads
+`E:\AI-dataset\attack_data-master.zip` in place and writes
+`backend/app/models/eventlog_splunk_attack_data.csv`: 1,789 attack rows from
+7,780,909 Windows events across 1,420 capture folders. Candidate files were
+`xml=1202`, `jsonl=813`, `kv=365`, `other=299`; 85,793 events had unparsed
+timestamps and 6,167 JSON records failed to parse (counted, not imputed).
+Non-Windows channels (1,148,260 events) and the explicit negative-control file
+are skipped. Splunk `attack_data` contains attack-only telemetry, so it adds
+label=1 rows only; benign labels still come from the existing sources.
+
 ## AInception ingestion
 
 The two SL300 archives are large (9.7 GB and 15.1 GB), but most of that is
@@ -170,6 +205,7 @@ python scripts\build_atomic_evtx_main_dataset.py
 python scripts\build_ainception_eventlog_data.py ^
   --zip "E:\AI-dataset\SL300_variant_7.zip" ^
   --zip "E:\AI-dataset\SL300_variant_10.zip"
+python scripts\build_splunk_attack_data_eventlog.py
 
 python scripts\process_eventlog_dataset.py
 python scripts\train_eventlog_xgb.py
@@ -235,7 +271,7 @@ supported. Raw images and archives are not imported.
 table. Result before the Atomic-EVTX addition (the minority was **malicious**:
 457 of 2,822), with SMOTE confined to the training side of each
 grouped-CV / leave-one-source-out split; these numbers are historical and were
-not re-run on the 3,950-row table:
+not re-run on the 5,739-row table:
 
 | | Grouped CV ROC | PR AUC | Recall@80 | FPR@80 | TestBenign | v10 LOSO | APT LOSO |
 |---|---|---|---|---|---|---|---|
@@ -289,8 +325,8 @@ PowerShell-Operational, Defender-Operational, Bits-Client, WinRM, WMI-Activity),
 43.5 MB. It is a valid Event Log benign test.
 
 Run with the eventlog model artifact (the original 2026-12-05 measurement used
-2,822 rows including AInception benign data; the 2026-12-24 retrain adds the
-Atomic-EVTX rows):
+2,822 rows including AInception benign data; the 2026-12-24 retrain added
+Atomic-EVTX rows and the Splunk `attack_data` retrain adds 1,789 attack rows):
 
 ```
 python scripts\run_engine_tests.py -e --case LaptopTest ^

@@ -58,7 +58,7 @@ scripts/                    build_* / train_* / experiment_* / run_engine_tests.
                             (real builders: build_malmem_dataset.py, build_cerberus_cmdline_dataset.py)
 data/results/               README.md + test_samples_results.json + exports
 data/parsed_json/<case>/    derived per-case JSON (not committed for Test*)
-tests/                      unittest suite (33 tests as of this writing)
+tests/                      unittest suite (see `python -m unittest discover -s tests`)
 docs/DB_PROVENANCE.md       model/dataset/run provenance + audit invariants
 ```
 
@@ -82,12 +82,16 @@ corroborate; an aggregate-only high score is capped at `SUSPICIOUS`.
 | Atomic-EVTX main | 1,128 (1,064 malicious) | `ttp_evtx` test snapshots + 64 benign 4 h windows; EVTX streamed from ZIP |
 | AInception SL300 v7 | 1,165 (54 malicious) | winlogbeat `.ecslogs` streamed from ZIP |
 | AInception SL300 v10 | 1,161 (57 malicious) | different benign profile + attack day |
+| Splunk `attack_data` | 1,789 (1,789 malicious) | attack-only telemetry from `attack_data-master.zip`, read in place; XML/kv/JSONL Windows logs per `(capture folder, host)`; negative controls and non-Windows channels excluded; baseline unavailable |
 
-Total Event Log training: **3,950 rows** (1,521 malicious / 2,429 benign).
+Total Event Log training: **5,739 rows** (3,310 malicious / 2,429 benign).
 Atomic-EVTX comes from `E:\AI-dataset\atomic-evtx-main.zip`; all its rows use
 the single host group `atomic-evtx-main/Server002` so grouped CV keeps the whole
 VM together. Malicious capture windows are the parsed EVTX timestamp range and
-have no pre-window baseline (the test logs start at the attack).
+have no pre-window baseline (the test logs start at the attack). Splunk
+`attack_data` host keys are `splunk-attack-data/<capture-folder>/<host>` so a
+capture cannot leak across folds; its 1,789 rows are label=1 only and supply no
+benign examples.
 
 AInception archives live outside the repo:
 `E:\AI-dataset\SL300_variant_7.zip` (9.7 GB) and
@@ -142,6 +146,7 @@ python scripts\build_atomic_evtx_main_dataset.py `
 python scripts\build_ainception_eventlog_data.py `
   --zip "E:\AI-dataset\SL300_variant_7.zip" `
   --zip "E:\AI-dataset\SL300_variant_10.zip"
+python scripts\build_splunk_attack_data_eventlog.py
 python scripts\process_eventlog_dataset.py
 python scripts\train_eventlog_xgb.py
 ```
@@ -216,16 +221,20 @@ do not delete them or fabricate data to hide it.
 
 ## Current results (see `references/results.md` for full tables)
 
-Event Log (3,950 rows after Atomic-EVTX addition): grouped CV ROC AUC 0.9746,
-PR AUC 0.9544, benign p99 0.9139, FPR@80 1.93%, recall@80 79.68% (the Atomic-EVTX
-rows are one held-out host group; see references/results.md). LOSO remains weak
-(v10 0.620, v7 0.591, Windows-APT 0.743, Atomic-EVTX 0.649, Atomic Red Team
-0.333 on 8 rows) — the model learns source-specific benign behaviour. Treat
-Atomic-EVTX and AInception as diversity, not proof of transfer.
+Event Log (5,739 rows after the Splunk `attack_data` addition): grouped CV ROC
+AUC 0.9877, PR AUC 0.9911, benign p95 0.5886, benign p99 0.9530, FPR@80 1.85%,
+recall@80 84.98% (the Atomic-EVTX rows are one held-out host group; see
+references/results.md). LOSO was last run before the Splunk addition and remains
+weak there (v10 0.620, v7 0.591, Windows-APT 0.743, Atomic-EVTX 0.649, Atomic
+Red Team 0.333 on 8 rows) — the model learns source-specific benign behaviour.
+Treat Atomic-EVTX, AInception and Splunk as diversity, not proof of transfer.
 
-Five captures: Test1 98.66, Test2 98.55, Test3 86.55, Test4 99.20 →
-MALICIOUS/CRITICAL; TestBenign 70.87 SUSPICIOUS/HIGH (still an engine-level FP,
-improved from 92.40; case remains BENIGN under the corroboration policy).
+Five captures after the Splunk retrain: Test1 90.26, Test2 89.17, Test4 95.21 →
+MALICIOUS/CRITICAL; **Test3 76.89 SUSPICIOUS/HIGH (case BENIGN — a missed
+malicious capture)**; TestBenign 85.38 SUSPICIOUS/HIGH (engine-level FP, worsened
+from 70.87; case remains BENIGN under the corroboration policy). This is an
+honest external regression from the higher grouped-OOF score; do not tune
+thresholds or policy against the external captures.
 
 Command Line (real Cerberus Trace NLME, 20,956 rows / 5 hosts): grouped 5-fold
 OOF ROC AUC 0.9960, PR AUC 0.9887, accuracy 0.9766; held-out host
@@ -245,9 +254,11 @@ four parseable captures had 33 of 49 features clamped. Status stays
 Root cause is a **data/coverage problem**, not literal same-window leakage:
 there is no benign MOMO reference in training. TestBenign still has high
 aggregate shape but `flag_analysis` finds no strong artefact (one routine
-service install). The Atomic-EVTX benign windows reduced its score but did not
-eliminate the FP. The gate stays 80/65/55 and the policy downgrades
-uncorroborated scores.
+service install). The Atomic-EVTX benign windows reduced its score, but the
+Splunk `attack_data` addition (attack-only rows) pushed it back to 85.38
+SUSPICIOUS/HIGH and also dropped Test3 to 76.89 (case BENIGN). The gate stays
+80/65/55 and the policy downgrades uncorroborated scores; do not fix this by
+tuning against TestBenign/Test3.
 
 **Important discovered fact:** the Atomic training captures (`Part1`–`Part6`,
 `Benign_1_Busy`, `Benign_2_Clean`) and all five evaluation captures are from the
@@ -268,7 +279,7 @@ k-nearest-neighbour interpolation). It is opt-in:
 - `scripts/experiment_eventlog_smote.py` (historical run on the 2,822-row table
   before Atomic-EVTX: recall@80 43.3% → 46.6%, FPR@80 1.40% → 1.56%, APT LOSO
   0.761 → 0.695; TestBenign 0.9240 → 0.9203; not deployed and not re-run on
-  the 3,950-row table)
+  the 5,739-row table)
 
 Never report synthetic-row gains as new evidence.
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at_utc": "2026-12-25T12:02:07+00:00",
+  "generated_at_utc": "2026-12-25T12:44:44+00:00",
   "source_root": "E:\\test_sampiles",
   "models_dir": "E:\\AI-test\\backend\\app\\models",
   "notes": "Each capture is scored by the Event Log model (derived v2 features: family shares, rates, high-signal shares and pre-window deltas) and the Memory dump model. Per-engine SUSPICIOUS counts as a detection; the case_assessment applies the corroboration policy, so an aggregate-only high score is SUSPICIOUS rather than MALICIOUS/CRITICAL. Raw memory images are never copied; only Volatility JSON is read. Event Log features are counted only inside each capture's start_utc/end_utc window, with an equal-length pre-window baseline. A 1%-FPR calibration threshold is computed and stored in the model artifact but is not used to gate verdicts: on this dataset it collapses recall (see known_limitations). Each Event Log result also carries a flag_analysis block listing the concrete indicators (or the absence of them) behind the score, so the verdict is inspectable rather than a single opaque probability.",
@@ -38,25 +38,27 @@
     }
   },
   "case_summary": {
-    "malicious": 4,
+    "malicious": 3,
     "suspicious": 0,
-    "benign": 1,
+    "benign": 2,
     "false_positive": [],
-    "missed": []
+    "missed": [
+      "Test3"
+    ]
   },
   "model_audit": {
     "artifacts": {
       "xgboost_eventlog_model.json": {
         "present": true,
-        "sha256": "bcd507393d931a23c3847d7cb372e8af92cae9f835f1225655a1a641a76cd962"
+        "sha256": "ceefed5b07c11a5fa051db66b02c84f31ed438728614e272abd0168e17c176df"
       },
       "eventlog_feature_stats.json": {
         "present": true,
-        "sha256": "4c5a56f4067f27c91a921a3ed8ae4f55d8e50cfd7d94fc1e752c152c37bd8085"
+        "sha256": "f132aa710da6aec5ac0cb4db6ff1b5ba1291e1766f53081c382f4e62031489be"
       },
       "xgboost_eventlog_model.manifest.json": {
         "present": true,
-        "sha256": "94d7c3d05e70e05d908779cf33392f6dd2e45cd357cc91349ed8b76b9ba7dc3d"
+        "sha256": "05de6b24c0d333e263dc1b4ad5abce90e531e195c7664e07e12e0d973c8567d3"
       },
       "xgboost_memory_model.json": {
         "present": true,
@@ -82,41 +84,41 @@
     "eventlog": {
       "feature_schema_version": "eventlog-derived-v2",
       "features_mode": "derived-v2",
-      "dataset_rows": 3950,
+      "dataset_rows": 5739,
       "dataset_label_counts": {
-        "1": 1521,
+        "1": 3310,
         "0": 2429
       },
-      "trained_at_utc": "2026-12-24T15:22:21Z",
-      "code_commit": "2749b11054dc8aac67d2d0c71d2c05d8b5e204dc",
+      "trained_at_utc": "2026-12-25T12:44:33Z",
+      "code_commit": "500966dd10a029ab8f5479a143f1bc01cec82a0a",
       "split": {
         "strategy": "stratified_group_kfold",
-        "train_rows": 3160,
-        "test_rows": 790,
+        "train_rows": 4592,
+        "test_rows": 1147,
         "folds": 5,
         "fit_scope": "all_rows_refit",
         "case_aware": true,
         "notes": "Folds are grouped by host so windows from one machine never appear in both train and test. The saved model is refit on all rows after the out-of-fold estimate."
       },
       "metrics": {
-        "test_rows": 3950,
-        "accuracy": 0.9260759493670886,
-        "macro_f1": 0.9210996306308008,
-        "weighted_f1": 0.9256545675386126,
-        "precision_malicious": 0.9276270006958942,
-        "recall_malicious": 0.8763971071663379,
-        "f1_malicious": 0.9012846517917512,
-        "precision_benign": 0.9251890171110226,
-        "recall_benign": 0.9571840263482915,
-        "f1_benign": 0.9409146094698503,
+        "test_rows": 5739,
+        "accuracy": 0.9492943021432305,
+        "macro_f1": 0.9481072391167217,
+        "weighted_f1": 0.9493120807369455,
+        "precision_malicious": 0.9578404610251744,
+        "recall_malicious": 0.9540785498489426,
+        "f1_malicious": 0.955955804449826,
+        "precision_benign": 0.9377559377559378,
+        "recall_benign": 0.9427748044462742,
+        "f1_benign": 0.9402586737836174,
         "confusion_matrix": {
-          "tn": 2325,
-          "fp": 104,
-          "fn": 188,
-          "tp": 1333
+          "tn": 2290,
+          "fp": 139,
+          "fn": 152,
+          "tp": 3158
         },
-        "roc_auc": 0.9746483226864515,
-        "pr_auc": 0.9544122594903343
+        "roc_auc": 0.9877294623500775,
+        "pr_auc": 0.9910814507093673
       },
       "decision_thresholds": {
         "malicious": 80.0,
@@ -124,22 +126,22 @@
         "medium": 55.0,
         "source": "legacy+corroboration",
         "calibration": {
-          "benign_p95_pct": 44.03,
-          "benign_p99_pct": 91.39,
-          "threshold_at_1pct_fpr_pct": 91.39,
-          "recall_at_1pct_fpr": 0.6397,
-          "fpr_at_80_pct": 1.93,
-          "f1_optimal_threshold_pct": 40.5,
-          "f1_at_optimal": 0.9038,
+          "benign_p95_pct": 58.86,
+          "benign_p99_pct": 95.3,
+          "threshold_at_1pct_fpr_pct": 95.3,
+          "recall_at_1pct_fpr": 0.8498,
+          "fpr_at_80_pct": 1.85,
+          "f1_optimal_threshold_pct": 46.0,
+          "f1_at_optimal": 0.9569,
           "note": "A 1%-FPR threshold sits above the malicious score distribution (recall collapses), while the F1-optimal threshold has a high FPR. The deployed gate therefore stays at 80/65/55 and relies on the corroboration policy for precision."
         }
       },
       "benign_out_of_fold": {
-        "p50": 0.022054282948374748,
-        "p90": 0.22285934090614407,
-        "p95": 0.44031594395637497,
-        "p99": 0.9138730025291442,
-        "max": 0.9902888536453247
+        "p50": 0.025658078491687775,
+        "p90": 0.2236380100250255,
+        "p95": 0.588607907295227,
+        "p99": 0.9530462074279779,
+        "max": 0.9987540245056152
       }
     }
   },
@@ -230,9 +232,9 @@
           "antiforensics": 11
         },
         "probabilities": {
-          "malicious": 0.9866
+          "malicious": 0.9026
         },
-        "risk_score": 98.66,
+        "risk_score": 90.26,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
         "raw_verdict": "MALICIOUS",
@@ -643,9 +645,9 @@
           "antiforensics": 4
         },
         "probabilities": {
-          "malicious": 0.9855
+          "malicious": 0.8917
         },
-        "risk_score": 98.55,
+        "risk_score": 89.17,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
         "raw_verdict": "MALICIOUS",
@@ -1039,12 +1041,12 @@
           "antiforensics": 6
         },
         "probabilities": {
-          "malicious": 0.8655
+          "malicious": 0.7689
         },
-        "risk_score": 86.55,
-        "verdict": "MALICIOUS",
-        "threat_level": "CRITICAL",
-        "raw_verdict": "MALICIOUS",
+        "risk_score": 76.89,
+        "verdict": "SUSPICIOUS",
+        "threat_level": "HIGH",
+        "raw_verdict": "SUSPICIOUS",
         "corroborated": true,
         "corroboration_reasons": [
           "PowerShell script blocks=72 (4.8/min)"
@@ -1195,9 +1197,9 @@
         "plugins_present": []
       },
       "case_assessment": {
-        "verdict": "MALICIOUS",
-        "threat_level": "CRITICAL",
-        "reason": "corroborated by eventlog: PowerShell script blocks=72 (4.8/min)",
+        "verdict": "BENIGN",
+        "threat_level": "LOW",
+        "reason": "no engine flagged the capture",
         "context_only": {}
       },
       "engine_match": {
@@ -1297,9 +1299,9 @@
           "antiforensics": 20
         },
         "probabilities": {
-          "malicious": 0.992
+          "malicious": 0.9521
         },
-        "risk_score": 99.2,
+        "risk_score": 95.21,
         "verdict": "MALICIOUS",
         "threat_level": "CRITICAL",
         "raw_verdict": "MALICIOUS",
@@ -1667,12 +1669,12 @@
           "antiforensics": 14
         },
         "probabilities": {
-          "malicious": 0.7087
+          "malicious": 0.8538
         },
-        "risk_score": 70.87,
+        "risk_score": 85.38,
         "verdict": "SUSPICIOUS",
         "threat_level": "HIGH",
-        "raw_verdict": "SUSPICIOUS",
+        "raw_verdict": "MALICIOUS",
         "corroborated": false,
         "corroboration_reasons": [],
         "flag_analysis": {
@@ -1800,7 +1802,7 @@
             "rate_spike_log_ratio": 0.69
           }
         },
-        "policy_adjustment": null,
+        "policy_adjustment": "downgraded from MALICIOUS/CRITICAL: the aggregate score has no concrete artefact (injection, log clear, Defender event or dense script-block logging) and no baseline-rate spike",
         "model_used": "xgboost_eventlog_model.json"
       },
       "memory": {

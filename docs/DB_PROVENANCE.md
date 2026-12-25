@@ -148,10 +148,13 @@ original score and labels it instead of deleting or silently replacing it:
   `holdout_same_machine_suspected`, not `independent`. They are five windows
   from one machine, not a benchmark.
 - Current active-model validation is explicit: Event Log is `validated_oof`
-  (grouped 5-fold by host only), Memory is `failed_test` (grouped OOF is near
-  perfect on MalMem2022, but 0/3 parseable external malicious captures were
-  detected), and Cmdline is `validated_oof` (grouped 5-fold by host/case_id
-  plus a same-dataset held-out host; no external command-line capture yet).
+  (grouped 5-fold by host only; after adding Splunk `attack_data` the grouped
+  OOF ROC AUC is 0.9877, but external Test3 dropped to SUSPICIOUS with a BENIGN
+  case verdict and TestBenign rose to 85.38 SUSPICIOUS), Memory is `failed_test`
+  (grouped OOF is near perfect on MalMem2022, but 0/3 parseable external
+  malicious captures were detected), and Cmdline is `validated_oof` (grouped
+  5-fold by host/case_id plus a same-dataset held-out host; no external
+  command-line capture yet).
 - In the UI, a validated model's `validation_note` is shown as a neutral
   "Validation scope" caveat, while `unvalidated`/`failed_test` notes remain
   amber validation warnings. Verdict-policy adjustments (such as the Event Log

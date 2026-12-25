@@ -9,10 +9,20 @@ python -X utf8 -c "import json; d=json.load(open('data/results/test_samples_resu
 ```
 
 Under the corroboration policy the case should be BENIGN (only Event Log
-SUSPICIOUS, no concrete artefact). After the Atomic-EVTX retrain the Event Log
-engine scores 0.7087 (was 0.9240) and still shows SUSPICIOUS/HIGH; that is a
-separate data-coverage issue. Fix only with benign same-host Event Log windows;
-do not move the gate.
+SUSPICIOUS, no concrete artefact). After the Splunk `attack_data` retrain the
+Event Log engine scores 0.8538 SUSPICIOUS/HIGH (up from 0.7087; 0.9240 before
+Atomic-EVTX), because Splunk adds attack-only rows and no benign examples. That
+is a data-coverage issue. Fix only with benign same-host Event Log windows; do
+not move the gate or tune against TestBenign.
+
+## "Test3 is malicious but the case verdict is BENIGN"
+
+After the Splunk `attack_data` retrain the Event Log engine scores Test3
+0.7689 SUSPICIOUS/HIGH (previously 0.8655 MALICIOUS), even though its
+`flag_analysis` finds dense PowerShell script blocks. `assess_case` returns
+BENIGN when no engine is MALICIOUS and fewer than two engines are SUSPICIOUS,
+and Memory is unavailable for Test3. This is an honest external regression of
+the attack-only retrain; do not special-case the capture or lower the gate.
 
 ## "MOMO is not in the Event Log training hosts, so why call it same-machine?"
 

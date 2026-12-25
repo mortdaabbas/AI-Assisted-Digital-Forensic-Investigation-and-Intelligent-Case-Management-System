@@ -14,7 +14,7 @@ python scripts\verify_exports.py
 |---|---|---|---|
 | `data/results/memory_training_data.csv.gz` | `scripts/build_malmem_dataset.py` | `E:/AI-dataset/MalMem2022.csv` | 58,596 rows; 8 identifiers + 55 features |
 | `data/results/cmdline_training_data.csv.gz` | `scripts/build_cerberus_cmdline_dataset.py` | `E:/AI-dataset/cerberus-trace-main.zip` (`NLME.csv` + `NLME EVTX.zip`) | 20,956 rows; 10 columns |
-| `data/results/eventlog_training_data.csv.gz` | `scripts/export_atomic_red_results.py` | Event Log pipelines (`scripts/build_*`, `scripts/process_eventlog_dataset.py`) | 3,950 rows; 40 columns |
+| `data/results/eventlog_training_data.csv.gz` | `scripts/export_atomic_red_results.py` | Event Log pipelines (`scripts/build_*`, `scripts/process_eventlog_dataset.py`), including `E:/AI-dataset/attack_data-master.zip` read in place | 5,739 rows; 40 columns |
 
 ## Memory
 
@@ -36,6 +36,18 @@ capture_id, source, source_file, image, process_guid, event_time_utc`.
 No synthetic command lines or rendered scripts are generated. Commands that
 appear under both labels in the source keep their original event labels; the
 manifest records how many there are.
+
+## Event Log
+
+`scripts/process_eventlog_dataset.py` combines Windows-APT 2025 (488 rows),
+Atomic Red Team (8), Atomic-EVTX (1,128), AInception SL300 v7/v10 (2,326) and
+Splunk `attack_data` (1,789 attack rows), for 5,739 rows (3,310 malicious /
+2,429 benign). Splunk `attack_data-master.zip` is read in place by
+`scripts/build_splunk_attack_data_eventlog.py`: XML, legacy key=value and JSONL
+Windows logs are counted per `(capture folder, host)`; non-Windows channels and
+explicit negative-control captures are excluded; baseline is unavailable (zero)
+and `window_minutes` is the observed event span. No raw evidence is extracted
+or copies of archive members are written.
 
 ## Manifest and checks
 
