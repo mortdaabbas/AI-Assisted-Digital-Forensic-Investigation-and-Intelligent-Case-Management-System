@@ -35,10 +35,19 @@ import { useAppStore, type BooleanSettingKey } from "@/store/app";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
 import { Pill, StatusDot } from "@/components/ui/Badge";
 import { RequirementsPanel } from "@/components/RequirementsPanel";
+import { UpdateInstallDialog } from "@/components/UpdateInstallDialog";
 import { useRequirementCheck } from "@/lib/requirements";
 import { formatDateTime, formatNumber, relativeTime, truncateMiddle } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { DataPackCheck, SyncStatus, UpdateChannelPreference } from "@/types";
+
+interface UpdateDialogRequest {
+  requestedChannel: UpdateChannelPreference;
+  effectiveChannel: "stable" | "beta";
+  currentVersion: string;
+  version: string | null;
+  releaseNotes: string | null;
+}
 
 const SETTING_META: Array<{
   key: BooleanSettingKey;
@@ -140,7 +149,7 @@ export function Settings() {
   const [workspaceMessage, setWorkspaceMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [updateResult, setUpdateResult] = useState<SyncStatus | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
-  const [installing, setInstalling] = useState(false);
+  const [updateDialog, setUpdateDialog] = useState<UpdateDialogRequest | null>(null);
   const [installMessage, setInstallMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [packPath, setPackPath] = useState<string | null>(null);
   const [packCheck, setPackCheck] = useState<DataPackCheck | null>(null);
@@ -249,20 +258,36 @@ export function Settings() {
     }
   };
 
-  const installUpdate = async () => {
-    const confirmed = window.confirm(
-      `Install the signed ${effectiveUpdateChannel} application update now?\n\nThe app will download the verified release from GitHub and restart. Data packs and evidence are not uploaded. Save any running jobs first.`,
-    );
-    if (!confirmed) return;
-    setInstalling(true);
+  const installUpdate = () => {
+    if (preview || !updateInfo?.update_available) return;
     setInstallMessage(null);
-    try {
-      await api.installUpdate(settings.updateChannel);
-      setInstallMessage({ tone: "ok", text: "Signed update installed. The app will restart if the updater did not already relaunch it." });
-    } catch (error) {
-      setInstallMessage({ tone: "error", text: error instanceof Error ? error.message : String(error) });
-    } finally {
-      setInstalling(false);
+    setUpdateDialog({
+      requestedChannel: settings.updateChannel,
+      effectiveChannel: effectiveUpdateChannel,
+      currentVersion: appVersion,
+      version: updateInfo.latest_app_version ?? null,
+      releaseNotes: updateInfo.release_notes ?? null,
+    });
+  };
+
+  const closeUpdateDialog = (result: {
+    stage: string;
+    message: string;
+    error: string | null;
+  }) => {
+    setUpdateDialog(null);
+    if (result.stage === "completed") {
+      setInstallMessage({
+        tone: "ok",
+        text:
+          result.message ||
+          "Signed update installed. The app will restart if the updater did not already relaunch it.",
+      });
+    } else if (result.stage === "failed") {
+      setInstallMessage({
+        tone: "error",
+        text: result.error || result.message || "The update did not complete. Nothing was installed.",
+      });
     }
   };
 
@@ -618,9 +643,14 @@ export function Settings() {
                       {checkUpdates.isPending ? "Checking…" : "Check for updates"}
                     </button>
                     {updateInfo?.update_available && (
-                      <button type="button" className="btn btn-gold !py-1.5 !text-[11px]" onClick={() => void installUpdate()} disabled={installing || preview}>
-                        {installing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                        {installing ? "Installing…" : "Install update…"}
+                      <button
+                        type="button"
+                        className="btn btn-gold !py-1.5 !text-[11px]"
+                        onClick={installUpdate}
+                        disabled={updateDialog !== null || preview}
+                      >
+                        {updateDialog !== null ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                        {updateDialog !== null ? "Installing…" : "Install update…"}
                       </button>
                     )}
                   </div>
@@ -824,6 +854,17 @@ export function Settings() {
           </Reveal>
         </div>
       </div>
+
+      {updateDialog && (
+        <UpdateInstallDialog
+          channel={updateDialog.effectiveChannel}
+          requestedChannel={updateDialog.requestedChannel}
+          currentVersion={updateDialog.currentVersion}
+          version={updateDialog.version}
+          releaseNotes={updateDialog.releaseNotes}
+          onClose={closeUpdateDialog}
+        />
+      )}
     </div>
   );
 }

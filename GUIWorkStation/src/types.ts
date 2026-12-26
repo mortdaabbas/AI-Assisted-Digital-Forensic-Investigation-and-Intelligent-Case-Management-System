@@ -337,6 +337,27 @@ export interface SyncStatus {
   release_notes?: string | null;
 }
 
+export interface UpdateProgressEvent {
+  stage: string;
+  channel: string;
+  endpoint?: string | null;
+  current_version?: string | null;
+  version?: string | null;
+  target?: string | null;
+  download_url?: string | null;
+  file_name?: string | null;
+  published_at?: string | null;
+  release_notes?: string | null;
+  bytes_downloaded?: number;
+  content_length?: number | null;
+  percent?: number | null;
+  speed_bytes_per_sec?: number;
+  eta_seconds?: number | null;
+  elapsed_seconds?: number;
+  message?: string;
+  error?: string | null;
+}
+
 export interface ScanSession {
   id?: number;
   scan_id: string;

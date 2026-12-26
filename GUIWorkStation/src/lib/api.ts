@@ -13,6 +13,7 @@ import type {
   SysmonStatus,
   TableData,
   UpdateChannelPreference,
+  UpdateProgressEvent,
 } from "@/types";
 
 declare global {
@@ -204,6 +205,13 @@ export const api = {
     if (!isTauriRuntime()) return () => undefined;
     const { listen } = await import("@tauri-apps/api/event");
     const unlisten = await listen<SyncStatus>("sync:status", (event) => handler(event.payload));
+    return unlisten;
+  },
+
+  async subscribeUpdateEvents(handler: (event: UpdateProgressEvent) => void): Promise<() => void> {
+    if (!isTauriRuntime()) return () => undefined;
+    const { listen } = await import("@tauri-apps/api/event");
+    const unlisten = await listen<UpdateProgressEvent>("update:progress", (event) => handler(event.payload));
     return unlisten;
   },
 
