@@ -2,7 +2,9 @@
 
 Current real sources (read in place, never copied or extracted to disk):
 
-* Memory: ``E:/AI-dataset/MalMem2022.csv`` -> ``memory_training_data.csv.gz``
+* Memory: ``E:/AI-dataset/MalMem2022.csv`` plus real Volatility 3 feature rows
+  derived from ``E:/AI-dataset/newmemorydataset`` raw dumps
+  (``data/new_memory_dump_features.csv``) -> ``memory_training_data.csv.gz``
   55 source features + Class/Category/case_id/capture_id/file/filename/
   source_file/label identifiers.
 * Command line: ``E:/AI-dataset/cerberus-trace-main.zip`` (NLME EVTX + CSV)

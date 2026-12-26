@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-25T13:57:08Z",
+  "generated_at_utc": "2026-12-26T12:28:45Z",
   "generator": "scripts/export_training_datasets.py",
   "raw_source_root": "E:\\AI-dataset",
   "output_directory": "E:\\AI-test\\data\\results",
@@ -12,11 +12,11 @@
       "filename": "memory_training_data.csv.gz",
       "source_path": "E:\\AI-dataset\\MalMem2022.csv",
       "source_root": "E:\\AI-dataset",
-      "export_timestamp_utc": "2026-12-25T13:57:05Z",
-      "row_count": 58596,
+      "export_timestamp_utc": "2026-12-26T12:28:43Z",
+      "row_count": 58611,
       "label_counts": {
-        "0": 29298,
-        "1": 29298
+        "1": 29309,
+        "0": 29302
       },
       "columns": [
         "Class",
@@ -151,7 +151,7 @@
         "label"
       ],
       "empty_cells": {
-        "total": 0,
+        "total": 90,
         "per_column": {
           "Class": 0,
           "Category": 0,
@@ -194,17 +194,17 @@
           "psxview.not_in_pslist": 0,
           "psxview.not_in_eprocess_pool": 0,
           "psxview.not_in_ethread_pool": 0,
-          "psxview.not_in_pspcid_list": 0,
+          "psxview.not_in_pspcid_list": 15,
           "psxview.not_in_csrss_handles": 0,
-          "psxview.not_in_session": 0,
-          "psxview.not_in_deskthrd": 0,
+          "psxview.not_in_session": 15,
+          "psxview.not_in_deskthrd": 15,
           "psxview.not_in_pslist_false_avg": 0,
           "psxview.not_in_eprocess_pool_false_avg": 0,
           "psxview.not_in_ethread_pool_false_avg": 0,
-          "psxview.not_in_pspcid_list_false_avg": 0,
+          "psxview.not_in_pspcid_list_false_avg": 15,
           "psxview.not_in_csrss_handles_false_avg": 0,
-          "psxview.not_in_session_false_avg": 0,
-          "psxview.not_in_deskthrd_false_avg": 0,
+          "psxview.not_in_session_false_avg": 15,
+          "psxview.not_in_deskthrd_false_avg": 15,
           "modules.nmodules": 0,
           "svcscan.nservices": 0,
           "svcscan.kernel_drivers": 0,
@@ -218,20 +218,40 @@
           "callbacks.ngeneric": 0
         }
       },
-      "sha256": "50ead011da7e815b4c511bfd39d0873dd7c641b3f52422a6fb7759553370ee37",
-      "size_bytes": 4678957,
+      "sha256": "dad794dddfa376c2e3394a8ba4697f21614fbc15f9e17bd31429888ab1ecaee3",
+      "size_bytes": 4893516,
       "label_normalization": "Class: 'Benign' -> 0, 'Malware' -> 1. Other values raise.",
       "notes": [
         "Source: MalMem2022.csv (CIC-MalMem-2022 feature table). Labels are the source Class column: 'Benign' -> 0, 'Malware' -> 1; no other values exist.",
         "All 55 source features are exported with empty cells counted; no feature is imputed, fabricated or silently dropped.",
         "Malware case_id/capture_id strip the trailing '-<chunk>.raw' suffix from the raw Filename so chunks of one dump share a split group; file and filename keep the raw Filename.",
         "Benign source rows only carry the literal Filename 'Benign'. To provide grouped splits without inventing raw dump names, benign rows (including exact feature duplicates) receive case_id/capture_id/file = 'benign-<sha1(feature values)[:12]>'; filename keeps the literal 'Benign'.",
-        "Source rows: 58,596; capture/case groups: 32,137; benign groups: 29,231; malware groups: 2,906.",
+        "Source rows: 58,611; capture/case groups: 32,152; benign groups: 29,235; malware groups: 2,917.",
+        "Real raw-dump rows added from Volatility 3 plugin extraction: 15. Sources: Vedaang raw dumps (4 benign + 7 ransomware, labels from source folder) and Zenodo Memory Forensics Attack Simulation Dataset attack-only dumps (label=1); converted by scripts/build_new_memory_dump_features.py with the 49-feature MemoryParser contract. Truncated/corrupt and incomplete dumps are excluded, not imputed.",
         "The deployed MemoryParser model contract selects 49 of these 55 features; six Volatility-2-only psxview columns remain in the table for provenance and are excluded from the Volatility-3 model."
       ],
-      "capture_groups": 32137,
-      "benign_groups": 29231,
-      "malware_groups": 2906
+      "capture_groups": 32152,
+      "benign_groups": 29235,
+      "malware_groups": 2917,
+      "additional_sources": [
+        "newmemorydataset/10.raw",
+        "newmemorydataset/4.raw",
+        "newmemorydataset/5.raw",
+        "newmemorydataset/AsyncRAT_Win10.mem",
+        "newmemorydataset/ColbaltStrike_memdump.mem",
+        "newmemorydataset/GandCrab.raw",
+        "newmemorydataset/Jigsaw1.raw",
+        "newmemorydataset/Jigsaw2.raw",
+        "newmemorydataset/MasonRATmemdump.mem",
+        "newmemorydataset/ViraLock.raw",
+        "newmemorydataset/WannaCry2.raw",
+        "newmemorydataset/attack2_process_Injection.mem",
+        "newmemorydataset/base.raw",
+        "newmemorydataset/blue_howl.raw",
+        "newmemorydataset/cerber.raw"
+      ],
+      "additional_rows": 15,
+      "additional_feature_source": "data\\new_memory_dump_features.csv"
     },
     {
       "dataset": "cmdline_training_data",

@@ -115,17 +115,40 @@ physically MOMO (see the same-machine note).
 ## Memory
 
 Export: `data/results/memory_training_data.csv.gz` built by
-`scripts/build_malmem_dataset.py` from `E:\AI-dataset\MalMem2022.csv`.
+`scripts/build_malmem_dataset.py` from `E:\AI-dataset\MalMem2022.csv` plus
+`data/new_memory_dump_features.csv` (15 real Volatility 3 feature rows built by
+`scripts/build_new_memory_dump_features.py` from plugin JSON extracted from
+raw dumps in `E:\AI-dataset\newmemorydataset`; raw dumps are read in place and
+never copied/committed).
 
-- 58,596 rows: `Benign` 29,298 -> label 0, `Malware` 29,298 -> label 1.
+- 58,611 rows: label 0 = 29,302 (29,298 MalMem2022 + 4 Vedaang benign dumps),
+  label 1 = 29,309 (29,298 MalMem2022 + 7 Vedaang ransomware dumps + 4 Zenodo
+  attack-only dumps: AsyncRAT, attack2_process_Injection,
+  ColbaltStrike_memdump, MasonRATmemdump).
 - 63 columns: `Class, Category, case_id, capture_id, file, filename,
-  source_file, label` + all 55 source features. No empty cells.
-- Malware `case_id`/`capture_id` strip trailing `-<chunk>.raw` from `Filename`
-  (2,906 cases, 28,345 files; most cases have 10 chunks).
-- Benign rows have literal `Filename='Benign'`; `case_id`/`capture_id`/`file`
-  use deterministic `benign-<sha1(feature values)[:12]>` grouping IDs (exact
-  duplicate-feature rows share a group), while `filename` keeps `Benign`.
-  Total groups: 32,137.
+  source_file, label` + all 55 source features. The six Volatility-2-only
+  psxview columns are empty for the 15 new Volatility 3 rows (not imputed) and
+  are excluded from the 49-feature model contract.
+- Malware MalMem2022 `case_id`/`capture_id` strip trailing `-<chunk>.raw` from
+  `Filename` (2,906 cases, 28,345 files; most cases have 10 chunks). Each new
+  raw dump is its own group `newmem_<dump stem>` with the original filename in
+  `file`/`filename` and `newmemorydataset/<dump>` in `source_file`.
+- MalMem2022 benign rows have literal `Filename='Benign'`;
+  `case_id`/`capture_id`/`file` use deterministic
+  `benign-<sha1(feature values)[:12]>` grouping IDs (exact duplicate-feature
+  rows share a group), while `filename` keeps `Benign`. Total groups: 32,152
+  (29,235 benign groups, 2,917 malware groups).
+- New raw-dump sources: 11 Vedaang dumps (`10/4/5/base.raw` benign;
+  `blue_howl/cerber/GandCrab/Jigsaw1/Jigsaw2/ViraLock/WannaCry2.raw`
+  ransomware; labels from the source folder) and 4 usable Zenodo
+  `10.5281/zenodo.23575239` attack dumps (all label=1).
+- Excluded honestly, not imputed: `Win10_Unknown.mem.gz` is locally truncated
+  (gzip EOF after 24,117,248 decompressed bytes);
+  `CobaltStrike_Injection_2.mem.gz` has only `windows.pslist` complete (1/9
+  plugins; the 6.7 GB decompressed gzip image takes ~64 min per plugin), so
+  it has no full feature row yet; `Benign-Memory-CSVs.zip` (135 benign rows)
+  lacks handles/psxview; the Zenodo `*_features.csv` tables use
+  CAPE/static/dynamic schemas; `RATLab-W11_*` is synthetic and excluded.
 - Full deployed contract: `MemoryParser.MODEL_FULL_FEATURE_NAMES` (49 of 55;
   six Volatility-2-only `psxview.not_in_pspcid_list/session/deskthrd[_false_avg]`
   columns stay in the CSV for provenance but are not model inputs).

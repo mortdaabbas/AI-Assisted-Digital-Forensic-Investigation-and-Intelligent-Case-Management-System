@@ -2,21 +2,21 @@
   "schema_version": 1,
   "engine": "memory",
   "provenance_source": "training_run",
-  "generated_at_utc": "2026-12-25T13:57:32Z",
-  "code_commit": "eb29f6b6e1dbc612f6614d9e91ad7fd7f5cfb5fc",
+  "generated_at_utc": "2026-12-26T12:29:17Z",
+  "code_commit": "f72ca32d85078746d92aea670e09016676dcc472",
   "model": {
     "path": "backend/app/models/xgboost_memory_full_model.json",
-    "sha256": "33e0a2d4b4400dd0299ee88da38f6928e9623748c67a21e683a1daadfe89d346",
-    "trained_at_utc": "2026-12-25T13:57:32Z"
+    "sha256": "478b07969b4957db536f4ab56958c9c5d002473bfc92a989e7e70f4368513cf7",
+    "trained_at_utc": "2026-12-26T12:29:17Z"
   },
   "dataset": {
     "name": "memory_training_data",
     "path": "data/results/memory_training_data.csv.gz",
-    "sha256": "50ead011da7e815b4c511bfd39d0873dd7c641b3f52422a6fb7759553370ee37",
-    "rows": 58596,
+    "sha256": "dad794dddfa376c2e3394a8ba4697f21614fbc15f9e17bd31429888ab1ecaee3",
+    "rows": 58611,
     "label_counts": {
-      "0": 29298,
-      "1": 29298
+      "0": 29302,
+      "1": 29309
     }
   },
   "features": {
@@ -76,8 +76,8 @@
   },
   "split": {
     "strategy": "stratified_group_kfold_plus_holdout",
-    "train_rows": 46877,
-    "test_rows": 11719,
+    "train_rows": 46889,
+    "test_rows": 11722,
     "folds": 5,
     "fit_scope": "all_rows_refit",
     "case_aware": true,
@@ -95,37 +95,38 @@
     "n_jobs": -1
   },
   "metrics": {
-    "test_rows": 58596,
-    "accuracy": 0.9997269438186906,
-    "macro_f1": 0.9997269438158277,
-    "weighted_f1": 0.9997269438158278,
-    "precision_malicious": 0.9998293049296736,
-    "recall_malicious": 0.9996245477506998,
-    "f1_malicious": 0.9997269158559481,
-    "precision_benign": 0.9996246246246246,
-    "recall_benign": 0.9998293398866817,
-    "f1_benign": 0.9997269717757074,
+    "test_rows": 58611,
+    "accuracy": 0.9996417054819061,
+    "macro_f1": 0.9996417054819061,
+    "weighted_f1": 0.9996417054819061,
+    "precision_malicious": 0.9997611084567606,
+    "recall_malicious": 0.9995223310246,
+    "f1_malicious": 0.9996417054819061,
+    "precision_benign": 0.9995223310246,
+    "recall_benign": 0.9997611084567606,
+    "f1_benign": 0.9996417054819061,
     "confusion_matrix": {
-      "tn": 29293,
-      "fp": 5,
-      "fn": 11,
-      "tp": 29287
+      "tn": 29295,
+      "fp": 7,
+      "fn": 14,
+      "tp": 29295
     },
-    "roc_auc": 0.9999977311722937,
-    "pr_auc": 0.9999976764275113
+    "roc_auc": 0.9999977480527941,
+    "pr_auc": 0.9999976939920865
   },
   "seed": 42,
-  "notes": "Metrics are grouped out-of-fold by case_id/capture_id; the saved model is refit on all rows. The held-out fold-1 test metrics are stored in extra.heldout_test. Real MalMem2022.csv rows only; no imputation or synthetic rows.",
+  "notes": "Metrics are grouped out-of-fold by case_id/capture_id; the saved model is refit on all rows. The held-out fold-1 test metrics are stored in extra.heldout_test. Real MalMem2022.csv rows plus real Volatility 3 feature rows extracted from Vedaang and Zenodo raw dumps; no imputation or synthetic rows.",
   "extra": {
-    "dataset_source": "MalMem2022.csv (CIC-MalMem-2022)",
+    "dataset_source": "MalMem2022.csv (CIC-MalMem-2022) + real Volatility 3 feature rows from Vedaang and Zenodo raw memory dumps",
+    "additional_real_dump_rows": 15,
     "group_column": "case_id",
     "fold_records": [
       {
         "fold": 1,
-        "train_rows": 46877,
-        "test_rows": 11719,
-        "train_groups": 25711,
-        "test_groups": 6426,
+        "train_rows": 46889,
+        "test_rows": 11722,
+        "train_groups": 25723,
+        "test_groups": 6429,
         "test_labels": [
           0,
           1
@@ -133,10 +134,10 @@
       },
       {
         "fold": 2,
-        "train_rows": 46877,
-        "test_rows": 11719,
-        "train_groups": 25710,
-        "test_groups": 6427,
+        "train_rows": 46889,
+        "test_rows": 11722,
+        "train_groups": 25722,
+        "test_groups": 6430,
         "test_labels": [
           0,
           1
@@ -144,10 +145,10 @@
       },
       {
         "fold": 3,
-        "train_rows": 46876,
-        "test_rows": 11720,
-        "train_groups": 25709,
-        "test_groups": 6428,
+        "train_rows": 46889,
+        "test_rows": 11722,
+        "train_groups": 25722,
+        "test_groups": 6430,
         "test_labels": [
           0,
           1
@@ -155,10 +156,10 @@
       },
       {
         "fold": 4,
-        "train_rows": 46877,
-        "test_rows": 11719,
-        "train_groups": 25709,
-        "test_groups": 6428,
+        "train_rows": 46889,
+        "test_rows": 11722,
+        "train_groups": 25721,
+        "test_groups": 6431,
         "test_labels": [
           0,
           1
@@ -166,10 +167,10 @@
       },
       {
         "fold": 5,
-        "train_rows": 46877,
-        "test_rows": 11719,
-        "train_groups": 25709,
-        "test_groups": 6428,
+        "train_rows": 46888,
+        "test_rows": 11723,
+        "train_groups": 25720,
+        "test_groups": 6432,
         "test_labels": [
           0,
           1
@@ -178,10 +179,10 @@
     ],
     "heldout_test": {
       "fold": 1,
-      "rows": 11719,
-      "groups": 6426,
+      "rows": 11722,
+      "groups": 6429,
       "metrics": {
-        "test_rows": 11719,
+        "test_rows": 11722,
         "accuracy": 1.0,
         "macro_f1": 1.0,
         "weighted_f1": 1.0,
@@ -195,15 +196,15 @@
           "tn": 5860,
           "fp": 0,
           "fn": 0,
-          "tp": 5859
+          "tp": 5862
         },
-        "roc_auc": 0.9999999999999999,
-        "pr_auc": 1.0
+        "roc_auc": 1.0,
+        "pr_auc": 0.9999999999999999
       },
       "operating_points": {
         "probability_50": {
           "threshold": 0.5,
-          "tp": 5859,
+          "tp": 5862,
           "fp": 0,
           "fn": 0,
           "tn": 5860,
@@ -212,11 +213,11 @@
         },
         "probability_80": {
           "threshold": 0.8,
-          "tp": 5859,
+          "tp": 5861,
           "fp": 0,
-          "fn": 0,
+          "fn": 1,
           "tn": 5860,
-          "recall_malicious": 1.0,
+          "recall_malicious": 0.9998,
           "fpr_benign": 0.0
         }
       }
@@ -224,64 +225,68 @@
     "oof_operating_points": {
       "probability_50": {
         "threshold": 0.5,
-        "tp": 29287,
-        "fp": 5,
-        "fn": 11,
-        "tn": 29293,
-        "recall_malicious": 0.9996,
+        "tp": 29295,
+        "fp": 7,
+        "fn": 14,
+        "tn": 29295,
+        "recall_malicious": 0.9995,
         "fpr_benign": 0.0002
       },
       "probability_80": {
         "threshold": 0.8,
-        "tp": 29277,
+        "tp": 29288,
         "fp": 5,
         "fn": 21,
-        "tn": 29293,
+        "tn": 29297,
         "recall_malicious": 0.9993,
         "fpr_benign": 0.0002
       }
     },
     "feature_gain": {
-      "svcscan.shared_process_services": 10304.2568359375,
-      "svcscan.nservices": 3596.965087890625,
-      "svcscan.kernel_drivers": 225.18472290039062,
-      "svcscan.process_services": 38.30836868286133,
-      "ldrmodules.not_in_mem_avg": 18.783281326293945,
-      "handles.avg_handles_per_proc": 11.907421112060547,
-      "pslist.avg_handlers": 9.611822128295898,
-      "handles.ndesktop": 8.805843353271484,
-      "callbacks.ncallbacks": 8.651904106140137,
-      "psxview.not_in_ethread_pool_false_avg": 8.136832237243652,
-      "ldrmodules.not_in_load_avg": 7.108273983001709,
-      "pslist.nproc": 4.932258129119873,
-      "malfind.commitCharge": 4.925477027893066,
-      "dlllist.avg_dlls_per_proc": 4.67732048034668,
-      "handles.nhandles": 4.586527347564697,
-      "psxview.not_in_ethread_pool": 4.38152551651001,
-      "handles.nsection": 3.1658554077148438,
-      "ldrmodules.not_in_init_avg": 3.0460541248321533,
-      "psxview.not_in_csrss_handles": 2.9331037998199463,
-      "handles.ntimer": 2.8373165130615234,
-      "psxview.not_in_pslist_false_avg": 2.808969259262085,
-      "psxview.not_in_pslist": 2.6046390533447266,
-      "handles.nsemaphore": 2.519148111343384,
-      "pslist.avg_threads": 2.5055530071258545,
-      "malfind.ninjections": 2.403207302093506,
-      "handles.nevent": 1.9330998659133911,
-      "ldrmodules.not_in_load": 1.7032119035720825,
-      "svcscan.nactive": 1.6223320960998535,
-      "ldrmodules.not_in_mem": 1.5875226259231567,
-      "handles.nthread": 1.5360090732574463,
-      "dlllist.ndlls": 1.4873807430267334,
-      "psxview.not_in_csrss_handles_false_avg": 1.2890313863754272,
-      "malfind.uniqueInjections": 1.0025148391723633,
-      "handles.nkey": 0.9273847937583923,
-      "pslist.nppid": 0.8921992182731628,
-      "handles.nfile": 0.8666065335273743,
-      "handles.nmutant": 0.7246660590171814,
-      "malfind.protection": 0.5590385794639587,
-      "ldrmodules.not_in_init": 0.5451600551605225,
-      "handles.ndirectory": 0.48843511939048767
+      "svcscan.shared_process_services": 5582.546875,
+      "svcscan.nservices": 3711.60400390625,
+      "svcscan.kernel_drivers": 112.67498779296875,
+      "svcscan.process_services": 26.46565055847168,
+      "ldrmodules.not_in_mem_avg": 23.1193790435791,
+      "handles.avg_handles_per_proc": 14.082099914550781,
+      "handles.ndesktop": 9.100632667541504,
+      "callbacks.ncallbacks": 8.142762184143066,
+      "ldrmodules.not_in_load_avg": 7.739591598510742,
+      "pslist.avg_handlers": 7.105001449584961,
+      "malfind.ninjections": 6.072387218475342,
+      "pslist.nprocs64bit": 5.120554447174072,
+      "psxview.not_in_csrss_handles_false_avg": 4.962635517120361,
+      "psxview.not_in_ethread_pool_false_avg": 4.693207740783691,
+      "modules.nmodules": 4.533468246459961,
+      "malfind.commitCharge": 4.475745677947998,
+      "handles.nhandles": 4.008726119995117,
+      "pslist.nproc": 3.8915607929229736,
+      "handles.nsection": 3.399280548095703,
+      "handles.nsemaphore": 3.0912911891937256,
+      "psxview.not_in_csrss_handles": 3.0655853748321533,
+      "ldrmodules.not_in_init_avg": 2.739013910293579,
+      "handles.ntimer": 2.6897504329681396,
+      "dlllist.avg_dlls_per_proc": 2.667989730834961,
+      "pslist.avg_threads": 2.4881093502044678,
+      "psxview.not_in_pslist_false_avg": 2.4090237617492676,
+      "svcscan.nactive": 2.0453805923461914,
+      "handles.nfile": 1.9510934352874756,
+      "ldrmodules.not_in_mem": 1.9169365167617798,
+      "ldrmodules.not_in_load": 1.6593691110610962,
+      "handles.nevent": 1.5643199682235718,
+      "psxview.not_in_pslist": 1.4768115282058716,
+      "handles.nthread": 1.4448254108428955,
+      "malfind.uniqueInjections": 1.2623815536499023,
+      "psxview.not_in_ethread_pool": 1.2381259202957153,
+      "dlllist.ndlls": 1.0896437168121338,
+      "pslist.nppid": 0.9662194848060608,
+      "psxview.not_in_eprocess_pool_false_avg": 0.8801700472831726,
+      "handles.nport": 0.8303720951080322,
+      "handles.nkey": 0.7902216911315918,
+      "malfind.protection": 0.7884312272071838,
+      "ldrmodules.not_in_init": 0.7442148327827454,
+      "handles.nmutant": 0.4737582802772522,
+      "handles.ndirectory": 0.4450647830963135
     },
     "source_feature_count": 55,
     "model_feature_count": 49

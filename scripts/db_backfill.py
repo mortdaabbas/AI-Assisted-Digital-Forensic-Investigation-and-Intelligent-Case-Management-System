@@ -70,10 +70,12 @@ MODEL_VALIDATION = {
     ),
     "memory": (
         "failed_test",
-        "Grouped 5-fold out-of-fold ROC AUC 1.0000 on MalMem2022 (case_id "
-        "groups), but external Test1/Test2/Test4 all scored BENIGN: 0/3 "
-        "parseable malicious captures detected (Test3 could not be parsed) "
-        "with 33 of 49 model features clamped. External validation still fails.",
+        "Grouped 5-fold out-of-fold ROC AUC 1.0000 on 58,611 real rows "
+        "(MalMem2022 + 15 Volatility-3 rows extracted from Vedaang/Zenodo raw "
+        "dumps; case_id groups). External Test1/Test2/Test4 previously scored "
+        "BENIGN (0/3 parseable malicious captures detected; Test3 could not be "
+        "parsed). Those external captures were not re-scored after the retrain, "
+        "so validation status remains failed_test.",
     ),
     "cmdline": (
         "validated_oof",
@@ -148,11 +150,19 @@ DATASET_REGISTRY: list[dict] = [
         "engine": "memory",
         "path": "MalMem2022.csv",
         "kind": "csv",
-        "origin": "MalMem2022.csv",
-        "estimated_rows": 58596,
+        "origin": (
+            "MalMem2022.csv + Volatility 3 feature rows extracted from "
+            "newmemorydataset raw dumps (Vedaang 4 benign / 7 ransomware; "
+            "Zenodo attack-only dumps)"
+        ),
+        "origin_display": (
+            "MalMem2022.csv + Volatility 3 features from Vedaang/Zenodo raw dumps"
+        ),
+        "estimated_rows": 58611,
         "note": (
-            "CIC-MalMem-2022 feature table (55 features); grouped by "
-            "case_id/capture_id, with deterministic benign group IDs."
+            "CIC-MalMem-2022 feature table plus 15 real raw-dump feature rows "
+            "(55 features); grouped by case_id/capture_id, with deterministic "
+            "benign group IDs for MalMem2022 benign rows."
         ),
     },
     {

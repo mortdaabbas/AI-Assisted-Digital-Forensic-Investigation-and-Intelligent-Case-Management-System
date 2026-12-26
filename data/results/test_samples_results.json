@@ -61,19 +61,19 @@
       },
       "xgboost_memory_model.json": {
         "present": true,
-        "sha256": "eea86584b94be4816e77eef5fd160307f089d38970f7d339600777dd8383689a"
+        "sha256": "9eb13c4109028d9bc3e03666e6b9f37b866930a5fb6b311d4fdb419fa1227708"
       },
       "memory_feature_stats.json": {
         "present": true,
-        "sha256": "5bca9e89463ca0164cf2a84d42865259abeabfd997bfe21d5e097d599efe6896"
+        "sha256": "bd4400910ad071b234b3a0d55c076662ee6338943cc7cfd9fa7f1d1f965d4680"
       },
       "xgboost_memory_full_model.json": {
         "present": true,
-        "sha256": "33e0a2d4b4400dd0299ee88da38f6928e9623748c67a21e683a1daadfe89d346"
+        "sha256": "478b07969b4957db536f4ab56958c9c5d002473bfc92a989e7e70f4368513cf7"
       },
       "memory_feature_stats_full.json": {
         "present": true,
-        "sha256": "cdccafdbb4c888cc398a92aefad657673194a8466f0935a3e3cc05f395bae7ad"
+        "sha256": "c1ea2d67d3623012045a6ee4536988274442369dfcab8ff518940c207179292d"
       }
     },
     "memory": {
@@ -1956,5 +1956,11 @@
         "memory": true
       }
     }
+  },
+  "audit_correction": {
+    "corrected_at_utc": "2026-12-26T12:30:33+00:00",
+    "reason": "The original audit hashed the partial memory model, but the engine loads xgboost_memory_full_model.json when it is present. The audit now hashes both memory pairs and names the selected one.",
+    "previous_model_audit_sha256": "73bc123c1442c4e7e4e2c5830a1fd09c02c6f0cf09b773503e07ee0aa4e8825f",
+    "new_model_audit_sha256": "fbfdfffd0fbf188e81cbc0599a8eca8b963094ee4eded0a86b90d3b9bd111231"
   }
 }

@@ -38,16 +38,32 @@ class ExportManifestTests(unittest.TestCase):
     def test_memory_export_manifest_matches_real_source(self) -> None:
         entry = self.entries["memory_training_data"]
         self.assertTrue(entry["source_path"].lower().endswith("malmem2022.csv"))
-        self.assertEqual(entry["row_count"], 58596)
-        self.assertEqual(entry["label_counts"], {"0": 29298, "1": 29298})
+        self.assertEqual(entry["row_count"], 58611)
+        self.assertEqual(entry["label_counts"], {"0": 29302, "1": 29309})
         self.assertEqual(len(entry["columns"]), 63)
         self.assertEqual(len(entry["feature_columns"]), 55)
         self.assertEqual(entry["identifier_columns"], [
             "Class", "Category", "case_id", "capture_id", "file", "filename",
             "source_file", "label",
         ])
+        self.assertEqual(entry["additional_rows"], 15)
         self.assertGreater(entry["capture_groups"], 1000)
         self.assertGreater(entry["malware_groups"], 1000)
+
+    def test_new_memory_dump_feature_table_matches_real_sources(self) -> None:
+        import pandas as pd
+
+        path = PROJECT_ROOT / "data" / "new_memory_dump_features.csv"
+        self.assertTrue(path.is_file())
+        frame = pd.read_csv(path)
+        self.assertEqual(len(frame), 15)
+        self.assertEqual(int((frame["label"] == 0).sum()), 4)
+        self.assertEqual(int((frame["label"] == 1).sum()), 11)
+        self.assertEqual(int(frame["case_id"].nunique()), 15)
+        self.assertTrue(set(frame["Category"]) == {"Vedaang", "Zenodo"})
+        self.assertFalse(frame["source_file"].duplicated().any())
+        self.assertIn("newmem_MasonRATmemdump", set(frame["case_id"]))
+        self.assertIn("newmem_ColbaltStrike_memdump", set(frame["case_id"]))
 
     def test_cmdline_export_manifest_matches_real_source(self) -> None:
         entry = self.entries["cmdline_training_data"]
@@ -98,7 +114,7 @@ class ModelManifestTests(unittest.TestCase):
                 manifest = load_json(MODELS / filename)
                 self.assertEqual(manifest["engine"], "memory")
                 self.assertEqual(manifest["dataset"]["name"], "memory_training_data")
-                self.assertEqual(manifest["dataset"]["rows"], 58596)
+                self.assertEqual(manifest["dataset"]["rows"], 58611)
                 self.assertEqual(manifest["model"]["path"], f"backend/app/models/{model_file}")
                 self.assertEqual(manifest["features"]["schema_version"], schema)
                 self.assertEqual(len(manifest["features"]["names"]), feature_count)
@@ -108,6 +124,7 @@ class ModelManifestTests(unittest.TestCase):
                 self.assertEqual(split["fit_scope"], "all_rows_refit")
                 self.assertEqual(manifest["extra"]["group_column"], "case_id")
                 self.assertEqual(manifest["extra"]["source_feature_count"], 55)
+                self.assertEqual(manifest["extra"]["additional_real_dump_rows"], 15)
                 self.assertGreater(manifest["metrics"]["roc_auc"], 0.99)
                 heldout = manifest["extra"]["heldout_test"]
                 self.assertEqual(heldout["fold"], 1)

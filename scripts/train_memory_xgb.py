@@ -191,11 +191,18 @@ def train_schema(
         notes=(
             "Metrics are grouped out-of-fold by case_id/capture_id; the saved "
             "model is refit on all rows. The held-out fold-1 test metrics are "
-            "stored in extra.heldout_test. Real MalMem2022.csv rows only; no "
-            "imputation or synthetic rows."
+            "stored in extra.heldout_test. Real MalMem2022.csv rows plus real "
+            "Volatility 3 feature rows extracted from Vedaang and Zenodo raw "
+            "dumps; no imputation or synthetic rows."
         ),
         extra={
-            "dataset_source": "MalMem2022.csv (CIC-MalMem-2022)",
+            "dataset_source": (
+                "MalMem2022.csv (CIC-MalMem-2022) + real Volatility 3 feature "
+                "rows from Vedaang and Zenodo raw memory dumps"
+            ),
+            "additional_real_dump_rows": int(
+                (frame["source_file"].astype(str) != "MalMem2022.csv").sum()
+            ),
             "group_column": "case_id",
             "fold_records": fold_records,
             "heldout_test": {

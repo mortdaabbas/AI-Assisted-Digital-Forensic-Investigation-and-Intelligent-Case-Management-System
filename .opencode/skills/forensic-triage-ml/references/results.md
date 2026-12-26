@@ -98,22 +98,29 @@ cross-host estimate; no external command-line capture has been scored.
 
 ## Memory
 
-Dataset: 58,596 real MalMem2022 rows (29,298 malicious / 29,298 benign), 55
-source features, 32,137 `case_id` groups. Models: full 49 features (preferred,
+Dataset: 58,611 real rows — 58,596 MalMem2022 rows plus 15 real Volatility 3
+feature rows extracted from Vedaang (4 benign / 7 ransomware) and Zenodo (4
+attack-only) raw dumps — 29,309 malicious / 29,302 benign, 55 source features,
+32,152 `case_id` groups. Models: full 49 features (preferred,
 `xgboost_memory_full_model.json`), partial 10 features
 (`xgboost_memory_model.json`), plus `memory_feature_stats*.json`.
 
 | Schema | Grouped OOF ROC AUC | OOF accuracy | Held-out fold-1 groups | Fold-1 ROC AUC |
 |---|---|---|---|---|
-| Full 49 | 1.0000 | 0.9997 | 6,426 (11,719 rows) | 1.0000 |
-| Partial 10 | 1.0000 | 0.9985 | 6,426 (11,719 rows) | 1.0000 |
+| Full 49 | 1.0000 | 0.9996 | 6,429 (11,722 rows) | 1.0000 |
+| Partial 10 | 1.0000 | 0.9983 | 6,429 (11,722 rows) | 1.0000 |
 
 Both saved models are refit on all rows after validation. The near-perfect
 in-dataset scores reflect the real MalMem2022 release (features strongly
-separate the curated classes); they do not transfer automatically to external
-dumps.
+separate the curated classes); adding 15 real raw-dump rows barely changes
+the grouped OOF and does not prove cross-dataset transfer.
 
-External captures after the retrain:
+External captures were **not re-scored** after this retrain (the external
+capture folder is not present on this machine); the table below is the previous
+scoring and is kept only as historical evidence. Validation status therefore
+stays `failed_test`.
+
+External captures before this retrain (historical, not re-scored):
 
 | Capture | Label | Memory probability | Verdict |
 |---|---|---|---|
@@ -124,9 +131,13 @@ External captures after the retrain:
 | TestBenign | benign | 0.1722 | BENIGN |
 
 Validation status stays `failed_test`: 0 of 3 parseable malicious captures
-detected, and 33 of 49 model features were clamped on each parseable capture
-(6 Volatility-2-only columns missing). Test3's dump needs re-acquisition. Do not
-clear `failed_test` without new external results.
+were detected in the last external run, and 33 of 49 model features were clamped
+on each parseable capture (6 Volatility-2-only columns missing). Test3's dump
+needs re-acquisition. The 15 new Vedaang/Zenodo raw-dump rows are training data
+only, not an independent external test, and do not clear `failed_test`.
+`CobaltStrike_Injection_2.mem.gz` remains incomplete (1/9 plugins) and is
+excluded from this training table rather than imputed; `Win10_Unknown.mem.gz`
+is truncated and excluded.
 
 ## Engine flags
 
