@@ -624,10 +624,22 @@ export function Settings() {
                     {updateInfo && (
                       <div className={cn("mt-3 flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[10.5px] leading-relaxed", updateInfo.update_available ? "border-bronze-300/25 bg-bronze-400/[0.07] text-bronze-100" : "border-mint-400/15 bg-mint-400/[0.04] text-mist-300")}>
                         {updateInfo.update_available ? <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" /> : <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />}
-                        <span>
+                        <span className="min-w-0 flex-1">
                           {updateInfo.message}
                           {updateInfo.latest_app_version && updateInfo.update_available ? ` Latest version: ${updateInfo.latest_app_version}.` : ""}
                         </span>
+                        {updateInfo.update_available && (
+                          <button
+                            type="button"
+                            className="btn btn-gold shrink-0 !px-2 !py-1 !text-[10px]"
+                            onClick={installUpdate}
+                            disabled={updateDialog !== null || preview}
+                            title={preview ? "Updates can only be installed in the desktop app" : "Open the signed update install window"}
+                          >
+                            {updateDialog !== null ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                            {updateDialog !== null ? "Installing…" : "Install update"}
+                          </button>
+                        )}
                       </div>
                     )}
                     {(updateError || checkUpdates.isError) && (
@@ -663,69 +675,91 @@ export function Settings() {
                 )}
               </div>
 
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
-                      <Download className="h-3.5 w-3.5 text-bronze-300" /> Code / EXE channel
+              <div className="mt-3 grid gap-2.5">
+                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[11.5px] font-semibold text-mist-100">
+                      <Download className="h-3.5 w-3.5 shrink-0 text-bronze-300" /> Code / EXE channel
                     </div>
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-bronze-300">{effectiveUpdateChannel}</span>
+                    <span className="rounded-md border border-bronze-300/20 bg-bronze-400/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-bronze-300">
+                      {effectiveUpdateChannel}
+                    </span>
                   </div>
-                  <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-400">
                     Tauri v2 signed updater from GitHub Releases with separate stable (latest) and beta (prerelease)
                     manifests. Verifies the publisher signature before install; only installed after explicit confirmation.
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
-                      <Database className="h-3.5 w-3.5 text-pulse-300" /> Sync Data Pack channel
+                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[11.5px] font-semibold text-mist-100">
+                      <Database className="h-3.5 w-3.5 shrink-0 text-pulse-300" /> Sync Data Pack channel
                     </div>
                     <button
                       type="button"
-                      className="btn !py-1 !text-[10px]"
+                      className="btn shrink-0 !px-2.5 !py-1.5 !text-[10.5px]"
                       onClick={() => void checkPack()}
                       disabled={packBusy || packInstalling || preview}
                       title={preview ? "Data packs are verified in the desktop app" : "Select and verify a signed Sync Data Pack (.zip) without installing it"}
                     >
-                      {packBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShieldCheck className="h-3 w-3" />}
+                      {packBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
                       {packBusy ? "Verifying…" : "Check data pack…"}
                     </button>
                   </div>
-                  <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-400">
                     Separate signed Sync Data Packs (minisign/Ed25519 + per-file SHA-256) update the DB snapshot and JSON
                     model/result files atomically with rollback after explicit confirmation. Data packs are never executed
                     as code.
                   </p>
-                  {packPath && <div className="mt-2 break-all font-mono text-[9.5px] leading-relaxed text-mist-500">Selected: {packPath}</div>}
+                  {packPath && (
+                    <div className="mt-2.5 rounded-lg border border-white/6 bg-ink-950/35 px-2.5 py-2">
+                      <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Selected data pack</div>
+                      <div className="mt-1 break-all font-mono text-[10px] leading-relaxed text-mist-300">{packPath}</div>
+                    </div>
+                  )}
                   {packCheck && (
-                    <div className="mt-2 rounded-lg border border-mint-400/20 bg-mint-400/[0.04] px-2.5 py-2 text-[10px] leading-relaxed text-mist-300">
+                    <div className="mt-2.5 rounded-lg border border-mint-400/20 bg-mint-400/[0.04] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-300">
                       <div className="flex items-center gap-1.5 font-semibold text-mint-200">
-                        <CheckCircle2 className="h-3 w-3" /> Signature & hashes verified offline
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Signature & hashes verified offline
                       </div>
-                      <div className="mt-1 font-mono text-[9.5px] text-mist-400">
-                        pack {packCheck.pack_version} · {packCheck.file_count} files · {formatNumber(packCheck.total_bytes)} bytes · sha256 {truncateMiddle(packCheck.manifest_sha256, 12, 6)}
+                      <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
+                        <div className="min-w-0 rounded-md border border-white/6 bg-ink-950/30 px-2.5 py-1.5">
+                          <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">Pack version</div>
+                          <div className="mt-0.5 break-all font-mono text-[10px] text-mist-200">{packCheck.pack_version}</div>
+                        </div>
+                        <div className="min-w-0 rounded-md border border-white/6 bg-ink-950/30 px-2.5 py-1.5">
+                          <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">Contents</div>
+                          <div className="mt-0.5 font-mono text-[10px] text-mist-200">
+                            {formatNumber(packCheck.file_count)} files · {formatNumber(packCheck.total_bytes)} bytes
+                          </div>
+                        </div>
+                        <div className="min-w-0 rounded-md border border-white/6 bg-ink-950/30 px-2.5 py-1.5">
+                          <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">Manifest SHA-256</div>
+                          <div className="mt-0.5 font-mono text-[10px] text-mist-200" title={packCheck.manifest_sha256}>
+                            {truncateMiddle(packCheck.manifest_sha256, 16, 8)}
+                          </div>
+                        </div>
                       </div>
-                      <div className="mt-1 text-mist-400">{packCheck.note}</div>
+                      {packCheck.note && <div className="mt-2 text-mist-400">{packCheck.note}</div>}
                       <button
                         type="button"
-                        className="btn btn-gold mt-2 !py-1.5 !text-[10.5px]"
+                        className="btn btn-gold mt-2.5 !py-1.5 !text-[10.5px]"
                         onClick={() => void installPack()}
                         disabled={packInstalling}
                       >
-                        {packInstalling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                        {packInstalling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                         {packInstalling ? "Installing…" : "Install verified pack…"}
                       </button>
                     </div>
                   )}
                   {packError && (
-                    <div className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-coral-200">
-                      <XCircle className="mt-0.5 h-3 w-3 shrink-0" /> {packError}
+                    <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-coral-400/20 bg-coral-500/[0.07] px-2.5 py-2 text-[10.5px] leading-relaxed text-coral-200">
+                      <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {packError}
                     </div>
                   )}
                   {packMessage && (
-                    <div className={cn("mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed", packMessage.tone === "ok" ? "text-mint-200" : "text-coral-200")}>
-                      {packMessage.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" /> : <XCircle className="mt-0.5 h-3 w-3 shrink-0" />}
+                    <div className={cn("mt-2.5 flex items-start gap-1.5 rounded-lg border px-2.5 py-2 text-[10.5px] leading-relaxed", packMessage.tone === "ok" ? "border-mint-400/20 bg-mint-400/[0.05] text-mint-200" : "border-coral-400/20 bg-coral-500/[0.07] text-coral-200")}>
+                      {packMessage.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
                       {packMessage.text}
                     </div>
                   )}
