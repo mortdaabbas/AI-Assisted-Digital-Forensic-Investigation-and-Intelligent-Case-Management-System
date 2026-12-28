@@ -319,7 +319,7 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.15.2 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (14 files / 77 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (14 files / 79 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while

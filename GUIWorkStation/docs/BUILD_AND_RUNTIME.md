@@ -24,7 +24,7 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (14 files / 77 tests)
+npm run test         # Vitest (14 files / 79 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
@@ -344,7 +344,7 @@ engine status lines, counts and messages emitted by the engine.
 
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
-Vitest 14 files / 77 tests, `npm run build`), engine suite (175 tests),
+Vitest 14 files / 79 tests, `npm run build`), engine suite (175 tests),
 release-script suite (16 tests), Rust `cargo test --lib` (34 tests), frozen
 one-folder sidecar build and `--capabilities` probe (including the curated
 memory plugin catalog summary), release build and

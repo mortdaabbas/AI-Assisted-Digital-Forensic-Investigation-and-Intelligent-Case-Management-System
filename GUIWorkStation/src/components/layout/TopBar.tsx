@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Menu,
   RefreshCw,
@@ -21,7 +21,7 @@ import { relativeTime } from "@/lib/format";
 import { currentChangelog } from "@/lib/changelog";
 import { StatusDot } from "@/components/ui/Badge";
 import { UpdateInstallDialog } from "@/components/UpdateInstallDialog";
-import type { UpdateChannelPreference } from "@/types";
+import type { SyncStatus, UpdateChannelPreference } from "@/types";
 
 const TITLES: Array<{ test: (path: string) => boolean; title: string; eyebrow: string }> = [
   { test: (p) => p === "/", title: "Dashboard", eyebrow: "Command center · Investigation overview" },
@@ -50,6 +50,7 @@ interface TopBarUpdateDialog {
 
 export function TopBar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { data } = useBootstrap();
   const setPaletteOpen = useAppStore((state) => state.setPaletteOpen);
   const setMobileNavOpen = useAppStore((state) => state.setMobileNavOpen);
@@ -73,15 +74,37 @@ export function TopBar() {
   const effectiveUpdateChannel: "stable" | "beta" =
     updateChannel === "auto" ? autoUpdateChannel : updateChannel;
 
-  const openUpdateInstall = () => {
-    if (preview || !updateInfo?.update_available) return;
+  const openInstallDialogFor = (status: SyncStatus) => {
+    if (preview || !status.update_available) return;
     setInstallMessage(null);
     setInstallDialog({
       requestedChannel: updateChannel,
       effectiveChannel: effectiveUpdateChannel,
       currentVersion: data?.app.version || "",
-      version: updateInfo.latest_app_version ?? null,
-      releaseNotes: updateInfo.release_notes ?? null,
+      version: status.latest_app_version ?? null,
+      releaseNotes: status.release_notes ?? null,
+    });
+  };
+
+  const openUpdateInstall = () => {
+    if (updateInfo) openInstallDialogFor(updateInfo);
+  };
+
+  const openUpdateFlow = () => {
+    setChangelogOpen(false);
+    if (preview) {
+      navigate("/settings");
+      return;
+    }
+    if (updateInfo?.update_available) {
+      openInstallDialogFor(updateInfo);
+      return;
+    }
+    manualCheck.current = true;
+    checkUpdates.mutate(updateChannel, {
+      onSuccess: (result) => {
+        if (result.update_available) openInstallDialogFor(result);
+      },
     });
   };
 
@@ -257,13 +280,18 @@ export function TopBar() {
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-white/6 bg-white/[0.02] px-4 py-2 text-[10px] text-mist-500">
                 <span className="truncate font-mono">Signed build {versionFull}</span>
-                <Link
-                  to="/settings"
-                  onClick={() => setChangelogOpen(false)}
-                  className="shrink-0 font-semibold text-bronze-200 transition hover:text-bronze-100"
+                <button
+                  type="button"
+                  onClick={openUpdateFlow}
+                  disabled={checkUpdates.isPending}
+                  className="shrink-0 font-semibold text-bronze-200 transition hover:text-bronze-100 disabled:opacity-50"
                 >
-                  Update settings
-                </Link>
+                  {checkUpdates.isPending
+                    ? "Checking for updates…"
+                    : updateInfo?.update_available
+                      ? "Install update"
+                      : "Check for updates"}
+                </button>
               </div>
             </div>
           )}
