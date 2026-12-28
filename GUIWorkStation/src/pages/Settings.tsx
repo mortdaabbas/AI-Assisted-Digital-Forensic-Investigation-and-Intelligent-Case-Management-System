@@ -371,12 +371,14 @@ export function Settings() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        eyebrow="System · Workstation configuration"
+        eyebrow="System"
         title="Settings"
-        description="Workspace location, local sync, signed application updates, accessibility preferences, Discord Rich Presence and diagnostics. Machine evidence stays on this computer; only explicit update checks contact GitHub."
+        description="Workspace, updates, appearance, and diagnostics."
         actions={
           <>
-            <Pill tone={preview ? "bronze" : "mint"} icon={<Lock className="h-3 w-3" />}>{preview ? "preview snapshot" : "offline desktop"}</Pill>
+            {preview && (
+              <Pill tone="bronze" icon={<Eye className="h-3 w-3" />}>Preview snapshot</Pill>
+            )}
             <Pill tone="slate">v{data?.app.display_version || "1.1.2beta"}</Pill>
           </>
         }
@@ -401,14 +403,13 @@ export function Settings() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <HardDrive className="h-4 w-4 text-pulse-300" />
-                  <h2 className="text-sm font-semibold text-mist-50">Project workspace & integrated database</h2>
+                  <h2 className="text-sm font-semibold text-mist-50">Workspace</h2>
                 </div>
                 <span className="font-mono text-[10px] text-mist-500">mode: {data?.workspace.mode || "—"}</span>
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-mist-400">
-                The workstation keeps its own clean integrated database and syncs a clean snapshot of the selected project
-                folder's case database, model metadata and result metadata. Workstation scans, labels, candidates and the
-                audit chain are preserved; the project's raw evidence is never modified.
+                Syncs the project database, model metadata, and results into the local workstation database without
+                modifying source evidence.
               </p>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -478,15 +479,14 @@ export function Settings() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Settings2 className="h-4 w-4 text-bronze-300" />
-                  <h2 className="text-sm font-semibold text-mist-50">Appearance, accessibility & workflow</h2>
+                  <h2 className="text-sm font-semibold text-mist-50">Appearance & workflow</h2>
                 </div>
                 <button type="button" className="btn btn-ghost !py-1.5 !text-[11px]" onClick={resetPreferences}>
                   <RotateCcw className="h-3 w-3" /> Reset preferences
                 </button>
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-mist-400">
-                Stored locally in this app's webview profile. The operating system reduced-motion preference is always
-                respected in addition to this setting.
+                Stored locally. System reduced-motion settings always apply.
               </p>
               <div className="mt-4 space-y-2">
                 {SETTING_META.map((item) => {
@@ -542,7 +542,7 @@ export function Settings() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <RefreshCw className="h-4 w-4 text-pulse-300" />
-                  <h2 className="text-sm font-semibold text-mist-50">Local sync & application updates</h2>
+                  <h2 className="text-sm font-semibold text-mist-50">Sync & updates</h2>
                 </div>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-mist-500">
                   <StatusDot tone={sync?.state === "error" ? "coral" : sync?.state === "syncing" ? "amber" : "mint"} pulse={sync?.state === "syncing"} />
@@ -583,11 +583,11 @@ export function Settings() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-[12px] font-semibold text-mist-100">
-                      <CloudDownload className="h-3.5 w-3.5 text-bronze-300" /> Signed app updates (GitHub Releases)
+                      <CloudDownload className="h-3.5 w-3.5 text-bronze-300" /> Signed updates
                     </div>
                     <div className="mt-1 text-[10.5px] leading-relaxed text-mist-400">
-                      Checks the selected GitHub Releases channel for a newer signed AI-Assisted Digital Forensic Investigation and Intelligent Case Management System build. Installation always waits for
-                      your confirmation and verifies the signature before running the installer.
+                      Checks the selected GitHub Releases channel. Installation requires explicit confirmation and
+                      signature verification.
                     </div>
                     <div className="mt-3 rounded-lg border border-white/6 bg-ink-950/35 p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -679,21 +679,20 @@ export function Settings() {
                 <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11.5px] font-semibold text-mist-100">
-                      <Download className="h-3.5 w-3.5 shrink-0 text-bronze-300" /> Code / EXE channel
+                      <Download className="h-3.5 w-3.5 shrink-0 text-bronze-300" /> Update channel
                     </div>
                     <span className="rounded-md border border-bronze-300/20 bg-bronze-400/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-bronze-300">
                       {effectiveUpdateChannel}
                     </span>
                   </div>
                   <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-400">
-                    Tauri v2 signed updater from GitHub Releases with separate stable (latest) and beta (prerelease)
-                    manifests. Verifies the publisher signature before install; only installed after explicit confirmation.
+                    Signed releases on the stable or beta channel. Publisher signature verified before installation.
                   </p>
                 </div>
                 <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11.5px] font-semibold text-mist-100">
-                      <Database className="h-3.5 w-3.5 shrink-0 text-pulse-300" /> Sync Data Pack channel
+                      <Database className="h-3.5 w-3.5 shrink-0 text-pulse-300" /> Sync Data Pack
                     </div>
                     <button
                       type="button"
@@ -707,9 +706,8 @@ export function Settings() {
                     </button>
                   </div>
                   <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-400">
-                    Separate signed Sync Data Packs (minisign/Ed25519 + per-file SHA-256) update the DB snapshot and JSON
-                    model/result files atomically with rollback after explicit confirmation. Data packs are never executed
-                    as code.
+                    Signed database, model, and result snapshots verified offline before an atomic install. Data packs
+                    are never executed as code.
                   </p>
                   {packPath && (
                     <div className="mt-2.5 rounded-lg border border-white/6 bg-ink-950/35 px-2.5 py-2">

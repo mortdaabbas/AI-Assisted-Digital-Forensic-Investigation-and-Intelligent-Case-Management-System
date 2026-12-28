@@ -11,6 +11,7 @@
       "Includes all new training/retrain work on main: Memory models #18/#19 retrained on 58,611 real rows (MalMem2022 plus Volatility-3-extracted dump rows; 49-feature full and 10-feature partial; validation remains failed_test — external captures were not re-scored after retrain, 0/3 parseable malicious captures detected before it), Command Line retrained on real MalMem2022, Cerberus Trace NLME and attack_data-only rows, and Event Log retrained with Splunk attack_data plus OTRF Security-Datasets rows. Event Log and Command Line remain validated_oof; thresholds stay 80 MALICIOUS / 65-55 SUSPICIOUS.",
       "Frozen forensic-engine sidecar capability probe now reports the parsed Volatility 3 plugin catalog (discovered/available/missing/gated) and the PyInstaller spec bundles the new curated plugin registry.",
       "Setup now shows this release's changelog on a dedicated What's new page, and the GitHub release notes and signed updater manifest publish the same changelog instead of release-asset boilerplate.",
+      "Cleaned up Settings: removed the offline desktop badge and rewrote verbose section descriptions and headings into concise labels.",
       "Version bumped to 1.1.2beta (1.1.2-beta.1); signed beta-channel update from 1.1.1-beta.1."
     ]
   },
