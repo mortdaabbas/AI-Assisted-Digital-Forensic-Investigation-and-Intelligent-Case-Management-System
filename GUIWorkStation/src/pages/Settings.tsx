@@ -373,7 +373,7 @@ export function Settings() {
       <SectionHeader
         eyebrow="System"
         title="Settings"
-        description="Workspace, updates, appearance, and diagnostics."
+        description="Application configuration."
         actions={
           <>
             {preview && (
