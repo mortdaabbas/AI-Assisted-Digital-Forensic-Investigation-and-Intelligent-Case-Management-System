@@ -104,6 +104,15 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
   "memory_requires_volatility": true,
   "read_only": true,
   "xgboost_version": "…",
+  "memory_plugins": {
+    "discovered": false,
+    "catalog_parsed": false,
+    "discovered_count": 0,
+    "profiles": {},
+    "optional_plugins": [],
+    "gated_plugins": [],
+    "error": "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
+  },
   "reasons": [
     "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
   ],
@@ -123,15 +132,30 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
 - `wevtutil`/`powershell` are probed on Windows only.
 - Volatility 3 lookup: `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) if it is an
   existing file, otherwise `vol`, `vol.py`, `vol3`, `volatility3` on `PATH`
-  and the `Scripts` folder next to the interpreter (`.py` tools are invoked
-  with the same interpreter). The Rust host exports the path selected in the
-  Welcome pre-flight gate, Settings, or Machine Test as
-  `FORENSIC_VOLATILITY_BIN` for capability probes and machine scans.
+  and the `Scripts` folder next to the interpreter. Both `.exe` and `.py`
+  entrypoints are accepted; a `.py` entrypoint is launched with a real Python
+  interpreter (`FORENSIC_VOLATILITY_PYTHON` in packaged builds, otherwise the
+  interpreter next to the file, the project `.venv`, or `python`/`python3` on
+  `PATH`). The Rust host exports the path selected in the Welcome pre-flight
+  gate, Settings, or Machine Test as `FORENSIC_VOLATILITY_BIN` for capability
+  probes and machine scans.
 - When a Volatility executable is resolved, the probe runs `<tool> --help` and
   requires a `Volatility 3 …` response. Only then is `volatility_available`
   true and `volatility_version` set (for example
-  `Volatility 3 Framework 2.28.2`). A tool that cannot start is reported as
-  unavailable with the reason.
+  `Volatility 3 Framework 2.28.2`). The same `--help` output is parsed into
+  the curated plugin availability contract (`memory_plugins`):
+  - `discovered_count` is the number of normalized plugin module paths
+    returned by `vol --help`; `discovered`/`catalog_parsed` are true only when
+    a non-empty catalog was parsed.
+  - `profiles.fast` and `profiles.full` list their required curated plugins
+    with `available`/`missing_plugins` and the schema/feature count
+    (`memory-partial-v1` / 10, `memory-full-v1` / 49).
+  - `optional_plugins` lists the selectable deep-diagnostic allow-list with
+    availability; `gated_plugins` lists YARA plugins that are never selected
+    automatically (`requires_config: true`, `selectable: false`).
+  - `error` explains why the catalog was not parsed (Volatility unavailable,
+    probe failed, or `--help` listed no plugins). A tool that cannot start is
+    reported as unavailable with the reason.
 - Every unavailable capability is explained in `reasons`; nothing is reported
   as available unless it actually is.
 
@@ -141,7 +165,9 @@ fail; optional tooling such as Volatility 3 is reported honestly without
 blocking non-memory workflows. Browser preview does not probe the host.
 
 `scripts/build_sidecar.py` probes its freshly frozen binary the same way and
-fails unless `read_only: true`.
+fails unless `read_only: true` and the curated `memory_plugins` catalog
+summary is present. Its printed `memory_plugin_catalog` summary includes the
+discovered count and fast/full profile availability/missing plugins.
 
 ---
 
@@ -210,9 +236,18 @@ a fabricated verdict.
   "channels": ["Security", "System", "Application"],
   "scan_cmdline": true,
   "memory_dump_path": "D:\\dumps\\host.raw",
-  "volatility_path": "C:\\Tools\\volatility3\\vol.exe"
+  "volatility_path": "C:\\Tools\\volatility3\\vol.exe",
+  "memory_profile": "fast",
+  "memory_optional_plugins": ["windows.netscan"],
+  "memory_timeout_seconds": 900
 }
 ```
+
+`memory_profile` is `fast` (default) or `full`. `memory_optional_plugins` is
+validated against the curated optional allow-list (gated YARA plugins and
+unknown names are rejected with an explicit job error);
+`memory_timeout_seconds` is clamped to 30–3600 seconds per plugin (the UI
+offers 5–30 minutes).
 
 Flow (`engine/machine_scan.py`):
 
@@ -224,8 +259,52 @@ Flow (`engine/machine_scan.py`):
 3. Command lines (optional): non-modifying PowerShell/CIM enumeration (process /
    command line / parent), scored with the cmdline model.
 4. Memory (optional): only when a dump path exists **and** Volatility 3 is
-   available. Partial extraction is flagged honestly. No dump or no
-   Volatility downloads/captures memory itself.
+   available. The engine probes `vol --help` once for version and plugin
+   catalog, then runs only the curated allow-list for the selected profile:
+   - **Fast** (`memory-partial-v1`, 10 features): `windows.info` (always-first
+     sanity plugin, no features), `windows.pslist`, `windows.malfind`.
+   - **Full** (`memory-full-v1`, 49 features): `windows.info` plus all nine
+     scoring families (`windows.pslist` 5, `windows.dlllist` 2,
+     `windows.handles` 13, `windows.ldrmodules` 6, `windows.malfind` 4,
+     `windows.psxview` 8, `windows.modules` 1, `windows.svcscan` 7,
+     `windows.callbacks` 3).
+   - **Optional deep plugins** (selected separately, not model inputs):
+     `windows.psscan`, `windows.pstree`, `windows.cmdline`, `windows.netscan`,
+     `windows.netstat`, `windows.privileges`, `windows.modscan`,
+     `windows.driverscan`, `windows.mutantscan`, `windows.svclist`,
+     `windows.vadinfo`, `windows.filescan`. `windows.netscan` additionally
+     produces eight informative network features reported separately and
+     explicitly excluded from the 49 model inputs.
+   - **Gated plugins**: `windows.yarascan` and `windows.vadyarascan` are shown
+     in the catalog but never selected automatically because they require
+     analyst-supplied YARA rules.
+
+   Each plugin runs in an isolated Volatility subprocess with stdout/stderr
+   redirected to bounded temporary files, an output-size cap, a configurable
+   per-plugin timeout, 10-second elapsed heartbeats, and process-tree
+   termination on timeout or cap violation. Every successful plugin writes
+   `memory_<plugin>.vol.json`; the feature document `memory_features.json`
+   records `feature_schema`, `feature_names`, `features`, `plugin_statuses`,
+   `coverage` (`plugin_completeness`, `model_feature_completeness`,
+   completed/skipped plugin lists) and optional `netscan_features`.
+   - If any required profile plugin is missing from the Volatility catalog or
+     fails (error, timeout, output cap, empty `windows.info`/`windows.pslist`),
+     the memory source is reported as unavailable with the exact plugin name
+     and the image is not scored.
+   - If an optional plugin is unavailable or fails, the scan continues with an
+     explicit warning and incomplete coverage for that optional plugin; the
+     required profile's model feature vector is unaffected and missing values
+     are never silently zero-filled.
+   - The 49-feature model is selected only when its required feature set
+     matches exactly (`memory-full-v1`), and the 10-feature partial model only
+     for the fast schema; if no active model matches, features are recorded
+     with an explicit "not scored" warning. Model validation warnings (for
+     example the active memory model's `failed_test` status) are included in
+     the memory block's `warnings`.
+
+   No dump or no Volatility downloads/captures memory itself. Registry
+   dumping, `dumpfiles`, `hashdumps` and YARA scans without explicit
+   rules/inputs are never run.
 5. Every artifact written into the scan directory is recorded with its
    SHA-256 and size.
 
@@ -285,7 +364,7 @@ Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
 '{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
 ```
 
-Full engine unit tests (154 tests):
+Full engine unit tests (175 tests):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v

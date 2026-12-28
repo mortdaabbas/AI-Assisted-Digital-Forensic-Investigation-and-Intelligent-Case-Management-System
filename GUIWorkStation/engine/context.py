@@ -540,14 +540,24 @@ def _to_float(value: Any) -> float | None:
 
 
 def find_memory_model(
-    ctx: JobContext, models: list[dict[str, Any]], feature_names_present: set[str]
+    ctx: JobContext,
+    models: list[dict[str, Any]],
+    feature_names_present: set[str],
+    *,
+    require_exact: bool = False,
 ) -> tuple[dict[str, Any], xgb.XGBClassifier, list[str], Path] | None:
     for model in models:
         artifact = ctx.resolve_path(model.get("path"))
         if artifact is None or not artifact.is_file():
             continue
         booster, required, path = ctx.load_model(model)
-        if required and all(name in feature_names_present for name in required):
+        if not required:
+            continue
+        if require_exact:
+            if set(required) == feature_names_present:
+                return model, booster, required, path
+            continue
+        if all(name in feature_names_present for name in required):
             return model, booster, required, path
     return None
 

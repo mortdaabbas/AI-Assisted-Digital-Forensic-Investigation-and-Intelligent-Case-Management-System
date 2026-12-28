@@ -9,7 +9,7 @@
 | Rust | stable, ≥ 1.94 | `Cargo.toml` declares `rust-version = "1.94"`. Windows MSVC linker required for `tauri build`. |
 | WebView2 | Evergreen | Provided by Windows 10/11; required by Tauri. |
 | PyInstaller | 6.22.3 | Only needed to freeze the engine sidecar. |
-| Volatility 3 | optional | Only needed to score existing memory images during Machine Test (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`, or an executable path selected in the Welcome pre-flight gate, Settings, or Machine Test). The capability probe runs `--help` to verify the executable and report its version. |
+| Volatility 3 | optional | Only needed to score existing memory images during Machine Test (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`, or an executable `.exe`/`.py` path selected in the Welcome pre-flight gate, Settings, or Machine Test). A `.py` entrypoint requires a real Python interpreter (`FORENSIC_VOLATILITY_PYTHON` in packaged builds). The capability probe runs `--help` to verify the executable, report its version and parse the installed plugin catalog; Machine Test only runs the curated allow-list (Fast 10-feature profile or Full 49-feature profile, plus separately selected optional deep plugins). |
 | Windows host tools | optional | `wevtutil` (event logs) and PowerShell/CIM (command lines) shipped with Windows. |
 
 No Python virtual environment is required for a packaged EXE (the frozen
@@ -24,7 +24,7 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (12 files / 61 tests)
+npm run test         # Vitest (14 files / 77 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
@@ -72,7 +72,7 @@ state with elapsed seconds.
 | Audit chain and foreign keys | Required data check | Warns (integrity must still be `ok`); review Audit & Health after entry |
 | `wevtutil` (event log export) | Optional | Shown honestly; does not block |
 | PowerShell/CIM (command-line scan) | Optional | Shown honestly; does not block |
-| Volatility 3 (`vol.exe` / `vol.py`) | Optional | Shown honestly; Browse/Use path/Clear lets the analyst select a local executable |
+| Volatility 3 (`vol.exe` / `vol.py`) | Optional | Shown honestly with version and curated plugin/profile availability; Browse/Use path/Clear lets the analyst select a local `.exe` or `.py` entrypoint |
 
 While any required check is loading or failing, the Enter Workstation button is
 disabled and the `Enter` key shortcut is ignored. Selecting a Volatility path
@@ -203,7 +203,7 @@ npx tauri build --bundles nsis --ci
 
 Artifacts produced under `src-tauri/target/release/bundle/`:
 
-- `nsis/AI-Assisted Digital Forensic Investigation and Intelligent Case Management System_1.1.0-beta.1_x64-setup.exe` and its updater
+- `nsis/AI-Assisted Digital Forensic Investigation and Intelligent Case Management System_1.1.2-beta.1_x64-setup.exe` and its updater
   signature `...-setup.exe.sig` (generated because `createUpdaterArtifacts` is
   `true`; Tauri signs the NSIS installer with the updater key).
 - MSI is also declared as a target in `tauri.conf.json`, but the release
@@ -287,7 +287,8 @@ override falls back to the committed application ID.
 | `FORENSIC_WORKSPACE` | Rust `state.rs` | Initial workspace root used when no workspace has been stored in `ws_meta` yet (must be an existing directory; once the app stores a workspace, that stored value wins). Also detects a project via ancestor search for `data/cases.db` / `cases.db`. |
 | `FORENSIC_PYTHON` | Rust `jobs.rs` | Preferred Python interpreter path for the development sidecar fallback (used if the file exists). Otherwise `.venv` under the project/workspace/app-data dirs, then `python`/`python3` on `PATH`. |
 | `FORENSIC_ENGINE_BIN` | Rust `jobs.rs` | Explicit path to a frozen engine binary. Used first if the file exists (overrides bundled resource discovery). |
-| `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) | Python `capabilities.py` / `machine_scan.py` | Explicit path to a Volatility binary or `.py` entrypoint. Used if the file exists; otherwise searches `vol`, `vol.py`, `vol3`, `volatility3` on `PATH` and next to the Python interpreter. Selecting a local executable path in the Welcome pre-flight gate, Settings, or Machine Test stores it in preferences and passes it to the capability probe and scan as this setting. |
+| `FORENSIC_VOLATILITY_BIN` (or `VOLATILITY_BIN`) | Python `capabilities.py` / `machine_scan.py` | Explicit path to a Volatility `.exe` or `.py` entrypoint. Used if the file exists; otherwise searches `vol`, `vol.py`, `vol3`, `volatility3` on `PATH` and next to the Python interpreter. Selecting a local executable path in the Welcome pre-flight gate, Settings, or Machine Test stores it in preferences and passes it to the capability probe and scan as this setting. |
+| `FORENSIC_VOLATILITY_PYTHON` | Python `capabilities.py` / `machine_scan.py` | Optional real Python interpreter used to launch a `.py` Volatility entrypoint (especially in packaged builds where the sidecar's embedded interpreter is not a general Python runtime). When unset, the engine tries the interpreter next to the `.py` file, the project `.venv`, and `python`/`python3` on `PATH`. |
 | `SOURCE_DATE_EPOCH` | `.github/scripts/build_data_pack.py`, `.github/scripts/build_sbom.py` | Fixes generated timestamps (`created_at`, SBOM metadata timestamp) for deterministic/reproducible release outputs. CI sets it from the last commit time. |
 | `PYTHONHASHSEED`, `PYINSTALLER_CONFIG_DIR` | `scripts/build_sidecar.py` | Set to `0` / a temp config directory for hash-stable, isolated PyInstaller builds. |
 
@@ -307,7 +308,7 @@ as GitHub secrets and documented in
 | `<app_data>/sync/` | Temporary `VACUUM INTO` snapshots used by local sync (removed after commit/failure). |
 | `<app_data>/data-packs/pack-<version>-<manifest-hash>/` | Verified, extracted Sync Data Pack workspace used as the synced database root. |
 | Bundled `resources/seed.db` | Clean seed copied to `workstation.db` on first launch. |
-| `<workspace>/evidence/machine_scans/<scan_id>/` | Machine Test evidence artefacts (`eventlog_features.json`, `cmdline_scored.json`, `scan_report.json`, etc.) with recorded SHA-256. |
+| `<workspace>/evidence/machine_scans/<scan_id>/` | Machine Test evidence artefacts (`eventlog_features.json`, `cmdline_scored.json`, `memory_<plugin>.vol.json` per successful Volatility plugin, `memory_features.json`, `scan_report.json`, etc.) with recorded SHA-256. |
 | `<workspace>/datasets/<engine>_staged_v<N>.csv` + `.manifest.json` | Immutable analyst-labelled dataset versions written with `create_new`. |
 | `<workspace>/candidates/<candidate_id>/` | Candidate model and provenance manifest produced by Training Studio. Never active models. |
 | Selected workspace root | Project folder containing `data/cases.db` (or a folder containing `cases.db`); the source database is opened during sync without modifying it. |
@@ -327,12 +328,14 @@ engine status lines, counts and messages emitted by the engine.
 | Job fails with `xgboost is not installed` / `backend_available: false` | Install the pinned engine requirements for the interpreter the app uses (or rebuild the frozen sidecar). Machine Test will honestly report unavailable engines. |
 | Welcome pre-flight blocks entry | One or more required checks failed (Administrator privileges, bundled Python engine sidecar, XGBoost, python-evtx, host safety guard, or SQLite `integrity_check` did not report `ok`). Fix the issue shown in the pre-flight panel and click Recheck; for a damaged installation, rebuild/reinstall the desktop app (probe commands are in [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md)). |
 | Welcome pre-flight shows optional tooling unavailable | `wevtutil`, PowerShell/CIM or Volatility 3 were not detected. These are optional and do not block entry; for memory scoring, use Browse in the pre-flight panel or Settings to select a local `vol.exe`/`vol.py`, or set `FORENSIC_VOLATILITY_BIN`. |
-| Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected at the selected path. Install it, choose its `vol.exe`/`vol.py` path in the Welcome pre-flight gate, Settings, or Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
+| Machine Test shows memory unavailable | Volatility 3 (`vol`) is not installed/detected at the selected path, the `.py` entrypoint needs a real Python interpreter (`FORENSIC_VOLATILITY_PYTHON`), a required curated plugin is missing from the installed Volatility build (the message names the exact plugin), or a required plugin failed/timed out/exceeded its output cap. Install/point to a complete Volatility 3 build, choose its `.exe`/`.py` path in the Welcome pre-flight gate, Settings, or Machine Test, or set `FORENSIC_VOLATILITY_BIN`; a missing dump is also reported as unavailable. |
+| Memory profile says "missing plugins" or optional deep plugin is skipped | The selected Volatility build's `--help` catalog lacks one or more required plugins for that profile (missing names are listed). Optional deep plugins that are unavailable or fail are reported as warnings with incomplete coverage; the model vector for the selected profile is still produced only when all required profile plugins succeed. |
 | Event channel fails with access denied | `wevtutil` cannot read the requested channel without rights even though the app itself requires an Administrator token (for example a channel protected by additional ACLs or a missing service). The source is listed in `unavailable_sources`; nothing is modified to gain access. A missing channel such as Sysmon is also listed honestly as unavailable; the separate optional `Install Sysmon` action in Machine Test is never triggered automatically. |
 | Optional Sysmon installation fails | The dialog shows the exact failure (network/redirect/host check, archive bounds, Microsoft Authenticode signature check, installer exit or post-install service/driver/channel verification) and appends `sysmon_install_failed` to the audit log. No retry is silent, nothing is executed when signature verification fails, and an existing Sysmon installation is never overwritten. Declining keeps scans non-modifying and reports the channel as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
-| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (the signed beta manifest for `1.1.0-beta.1` is published on the rolling `beta` prerelease and versioned `v1.1.0-beta.1` prerelease; the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` manifest at the stable endpoint). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.1.0-beta.1`. |
+| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (the signed beta manifest for `1.1.2-beta.1` is published on the rolling `beta` prerelease and versioned `v1.1.2-beta.1` prerelease; the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` manifest at the stable endpoint). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.1.2-beta.1`. |
+| Update install progress window reports failure | The window reports the real failure from the updater event stream (for example manifest fetch failure, download interruption, signature verification failure or installer handoff failure) and never simulates progress. Nothing is installed when download or signature verification fails; check network access, channel selection and the release manifest, then retry. The window cannot be closed while an install is active. |
 | `npm run dev` buttons are disabled | Browser preview is a static snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
 
 ---
@@ -341,9 +344,10 @@ engine status lines, counts and messages emitted by the engine.
 
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
-Vitest 12 files / 61 tests, `npm run build`), engine suite (154 tests),
-release-script suite (16 tests), Rust `cargo test --lib` (32 tests), frozen
-one-folder sidecar build and `--capabilities` probe, release build and
+Vitest 14 files / 77 tests, `npm run build`), engine suite (175 tests),
+release-script suite (16 tests), Rust `cargo test --lib` (34 tests), frozen
+one-folder sidecar build and `--capabilities` probe (including the curated
+memory plugin catalog summary), release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting
 a local Volatility 3 executable), and the custom NSIS installer/uninstaller in
@@ -351,18 +355,19 @@ interactive, passive, silent, `/UPDATE` and `/DELETEAPPDATA` modes (including
 the real maintenance/reinstall page and progress fill).
 
 The production updater keypair exists outside the repository and all three
-GitHub Actions signing secrets are configured. The following still require a
-release environment or real evidence and are **not** claimed as verified
-locally:
+GitHub Actions signing secrets are configured. Live memory-dump scoring was
+exercised locally against `D:\AsyncRAT_Win10.mem` in fast and full profiles
+with Volatility 3 Framework 2.28.2 (see
+[DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md) for the
+observed results and honest validation warnings). The following still require
+a release environment or were not exercised end-to-end and are **not** claimed
+as verified locally:
 
-- Live memory-dump scoring against a real memory image: Volatility 3 Framework
-  2.28.2 was detected and validated by the capability probe at a local
-  executable path, but no full memory image was available to score.
 - Real end-to-end installation of a newer auto-update: the signed beta
-  `latest.json` feed publishes `1.1.0-beta.1` from the immutable
-  `v1.1.0-beta.1` prerelease, and the installed `1.0.0-beta.1` build's live
+  `latest.json` feed publishes `1.1.2-beta.1` from the immutable
+  `v1.1.2-beta.1` prerelease, and the installed `1.0.0-beta.1` build's live
   update check was verified against the earlier manifest. Downloading and
-  installing the newer signed `1.1.0-beta.1` build locally was not exercised;
+  installing the newer signed `1.1.2-beta.1` build locally was not exercised;
   the post-release VM checklist covers that path.
 - End-to-end Sysmon installation on a host: intentionally not executed during
   local verification because it requires accepting Microsoft's license terms

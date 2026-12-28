@@ -256,6 +256,16 @@ export const api = {
       evtx_available: false,
       volatility_available: false,
       volatility_version: null,
+      memory_plugins: {
+        discovered: false,
+        catalog_parsed: false,
+        discovered_count: 0,
+        profiles: {},
+        optional_plugins: [],
+        gated_plugins: [],
+        error:
+          "Browser preview is a static snapshot. Volatility plugin availability is probed only in the desktop app.",
+      },
       wevtutil_available: false,
       powershell_available: false,
       memory_requires_volatility: true,

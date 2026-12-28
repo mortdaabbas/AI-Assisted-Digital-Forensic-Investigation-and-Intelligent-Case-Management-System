@@ -35,6 +35,8 @@ from support import (
 import machine_scan
 from capabilities import _volatility_binary
 from context import (
+    MEMORY_FULL_FEATURES,
+    MEMORY_FULL_SCHEMA,
     MEMORY_PARTIAL_FEATURES,
     MEMORY_PARTIAL_SCHEMA,
     JobError,
@@ -56,6 +58,7 @@ from machine_scan import (
     _partial_memory_features,
     _run_volatility,
     _safe_name,
+    _terminate_process_tree,
     _write_artifact,
     run_machine_scan,
 )
@@ -83,6 +86,136 @@ HIDDEN_COMMAND = (
 
 def utc_iso(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+class FakeVolatilityProcess:
+    """Minimal Popen stand-in that writes canned bytes into redirected files."""
+
+    def __init__(
+        self,
+        command: list[str],
+        kwargs: dict,
+        stdout: bytes,
+        stderr: bytes,
+        returncode: int,
+        *,
+        delay: float = 0.0,
+        never: bool = False,
+        pid: int | None = None,
+    ):
+        self.command = list(command)
+        self.kwargs = kwargs
+        self.pid = pid
+        self.delay = delay
+        self.never = never
+        self.returncode = returncode
+        self.killed = False
+        self.wait_calls: list[float | None] = []
+        self._started = time.monotonic()
+        if stdout:
+            kwargs["stdout"].write(stdout)
+        if stderr:
+            kwargs["stderr"].write(stderr)
+        try:
+            kwargs["stdout"].flush()
+            kwargs["stderr"].flush()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def poll(self):
+        if self.never:
+            return None
+        if self.returncode is None:
+            return None
+        if time.monotonic() - self._started < self.delay:
+            return None
+        return self.returncode
+
+    def kill(self):
+        self.killed = True
+        self.never = False
+        self.returncode = -9
+
+    def wait(self, timeout=None):
+        self.wait_calls.append(timeout)
+        return self.returncode
+
+
+class FakeVolatilityPopen:
+    """Factory patched over machine_scan.subprocess.Popen for plugin runs."""
+
+    def __init__(
+        self,
+        responder,
+        *,
+        delay: float = 0.0,
+        never: bool = False,
+        pid: int | None = None,
+    ):
+        self.responder = responder
+        self.delay = delay
+        self.never = never
+        self.pid = pid
+        self.instances: list[FakeVolatilityProcess] = []
+
+    def __call__(self, command, **kwargs):
+        response = self.responder(command) if callable(self.responder) else self.responder
+        if isinstance(response, Exception):
+            raise response
+        if isinstance(response, tuple):
+            stdout, stderr, returncode = response
+        else:
+            stdout, stderr, returncode = response, b"", 0
+        process = FakeVolatilityProcess(
+            list(command),
+            kwargs,
+            stdout,
+            stderr,
+            returncode,
+            delay=self.delay,
+            never=self.never,
+            pid=self.pid,
+        )
+        self.instances.append(process)
+        return process
+
+
+def plugin_responder(responses: dict[str, bytes | tuple[bytes, bytes, int] | Exception]):
+    """Respond to Volatility plugin commands based on the final plugin token."""
+
+    def respond(command):
+        plugin = command[-1]
+        if plugin not in responses:
+            raise AssertionError(f"unexpected plugin {plugin}")
+        return responses[plugin]
+
+    return respond
+
+
+ALL_CURATED_WINDOWS_PLUGINS = [
+    "windows.info",
+    "windows.pslist",
+    "windows.malfind",
+    "windows.dlllist",
+    "windows.handles",
+    "windows.ldrmodules",
+    "windows.psxview",
+    "windows.modules",
+    "windows.svcscan",
+    "windows.callbacks",
+    "windows.psscan",
+    "windows.pstree",
+    "windows.cmdline",
+    "windows.netscan",
+    "windows.netstat",
+    "windows.privileges",
+    "windows.modscan",
+    "windows.driverscan",
+    "windows.mutantscan",
+    "windows.svclist",
+    "windows.vadinfo",
+    "windows.filescan",
+]
 
 
 def make_canned_eventlog_features(*, window_minutes: float = 10.0) -> dict:
@@ -366,49 +499,54 @@ class UtilityTests(unittest.TestCase):
         self.assertEqual(ps_only["malfind.ninjections"], 0.0)
 
     def test_run_volatility_output_shapes_and_errors(self):
-        completed = lambda stdout, stderr=b"", code=0: SimpleNamespace(  # noqa: E731
-            returncode=code, stdout=stdout, stderr=stderr
-        )
-        with mock.patch.object(machine_scan.subprocess, "run", return_value=completed(b'{"PID": 4}')) as run:
+        fake = FakeVolatilityPopen(b'{"PID": 4}')
+        with mock.patch.object(machine_scan.subprocess, "Popen", side_effect=fake):
             self.assertEqual(
                 _run_volatility("vol.exe", [], Path("dump.raw"), "windows.pslist", timeout=12),
                 [{"PID": 4}],
             )
-        args, kwargs = run.call_args
+        process = fake.instances[0]
         self.assertEqual(
-            args[0],
+            process.command,
             ["vol.exe", "-f", "dump.raw", "-r", "json", "windows.pslist"],
         )
-        self.assertEqual(kwargs, {"capture_output": True, "timeout": 12, "check": False})
+        self.assertEqual(process.kwargs["stdin"], machine_scan.subprocess.DEVNULL)
+        self.assertNotIn("capture_output", process.kwargs)
+        if os.name == "nt":
+            self.assertEqual(
+                process.kwargs["creationflags"],
+                getattr(machine_scan.subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+            )
+        else:
+            self.assertTrue(process.kwargs["start_new_session"])
 
         with mock.patch.object(
             machine_scan.subprocess,
-            "run",
-            return_value=completed(b'[{"PID": 1}, "skip", {"PID": 2}]'),
+            "Popen",
+            side_effect=FakeVolatilityPopen(b'[{"PID": 1}, "skip", {"PID": 2}]'),
         ):
             self.assertEqual(_run_volatility("vol.exe", [], Path("d"), "p"), [{"PID": 1}, {"PID": 2}])
 
-        with mock.patch.object(
-            machine_scan.subprocess,
-            "run",
-            return_value=completed(b'{"PID": 1}\n{"PID": 2}\n\n'),
-        ) as run:
+        line_fake = FakeVolatilityPopen(b'{"PID": 1}\n{"PID": 2}\n\n')
+        with mock.patch.object(machine_scan.subprocess, "Popen", side_effect=line_fake):
             self.assertEqual(
                 _run_volatility("vol.exe", ["vol.py"], Path("d"), "p"),
                 [{"PID": 1}, {"PID": 2}],
             )
             self.assertEqual(
-                run.call_args[0][0],
+                line_fake.instances[0].command,
                 ["vol.exe", "vol.py", "-f", "d", "-r", "json", "p"],
             )
 
-        with mock.patch.object(machine_scan.subprocess, "run", return_value=completed(b"")):
+        with mock.patch.object(
+            machine_scan.subprocess, "Popen", side_effect=FakeVolatilityPopen(b"")
+        ):
             self.assertEqual(_run_volatility("vol.exe", [], Path("d"), "p"), [])
 
         with mock.patch.object(
             machine_scan.subprocess,
-            "run",
-            return_value=completed(b"", b"invalid image", 1),
+            "Popen",
+            side_effect=FakeVolatilityPopen((b"", b"invalid image", 1)),
         ):
             with self.assertRaises(RuntimeError) as context:
                 _run_volatility("vol.exe", [], Path("d"), "p")
@@ -416,8 +554,8 @@ class UtilityTests(unittest.TestCase):
 
         with mock.patch.object(
             machine_scan.subprocess,
-            "run",
-            return_value=completed(b"", b"", 3),
+            "Popen",
+            side_effect=FakeVolatilityPopen((b"", b"", 3)),
         ):
             with self.assertRaises(RuntimeError) as context:
                 _run_volatility("vol.exe", [], Path("d"), "p")
@@ -425,29 +563,16 @@ class UtilityTests(unittest.TestCase):
 
         with mock.patch.object(
             machine_scan.subprocess,
-            "run",
-            return_value=completed(b"not json at all\n"),
+            "Popen",
+            side_effect=FakeVolatilityPopen(b"not json at all\n"),
         ):
             with self.assertRaises(ValueError) as context:
                 _run_volatility("vol.exe", [], Path("d"), "p")
             self.assertIn("did not emit JSON", str(context.exception))
 
-        with mock.patch.object(
-            machine_scan.subprocess,
-            "run",
-            side_effect=machine_scan.subprocess.TimeoutExpired(["vol.exe"], 12),
-        ):
-            with self.assertRaises(RuntimeError) as context:
-                _run_volatility("vol.exe", [], Path("d"), "windows.pslist", timeout=12)
-            self.assertIn("timed out after 12 seconds", str(context.exception))
-
         beats: list[tuple[float, int]] = []
-
-        def slow_run(command, **kwargs):
-            time.sleep(0.16)
-            return completed(b'{"PID": 4}')
-
-        with mock.patch.object(machine_scan.subprocess, "run", side_effect=slow_run):
+        slow_fake = FakeVolatilityPopen(b'{"PID": 4}', delay=0.16)
+        with mock.patch.object(machine_scan.subprocess, "Popen", side_effect=slow_fake):
             rows = _run_volatility(
                 "vol.exe",
                 [],
@@ -461,6 +586,74 @@ class UtilityTests(unittest.TestCase):
         self.assertGreaterEqual(len(beats), 1)
         self.assertEqual(beats[0][1], 5)
         self.assertGreater(beats[0][0], 0.0)
+
+    def test_run_volatility_timeout_output_cap_and_tree_cleanup(self):
+        timed_fake = FakeVolatilityPopen(b"", never=True)
+        with mock.patch.object(machine_scan.subprocess, "Popen", side_effect=timed_fake):
+            with self.assertRaises(RuntimeError) as context:
+                _run_volatility(
+                    "vol.exe", [], Path("d"), "windows.pslist", timeout=0.05
+                )
+        self.assertIn("timed out after 0.05 seconds", str(context.exception))
+        timed_process = timed_fake.instances[0]
+        self.assertTrue(timed_process.killed)
+        self.assertTrue(timed_process.wait_calls)
+
+        # Use a still-running process so the cap must terminate it rather than
+        # only rejecting the output after a normal exit.
+        cap_fake = FakeVolatilityPopen((b"x" * 64, b"", None), never=True)
+        with mock.patch.object(machine_scan.subprocess, "Popen", side_effect=cap_fake):
+            with self.assertRaises(RuntimeError) as context:
+                _run_volatility(
+                    "vol.exe",
+                    [],
+                    Path("d"),
+                    "windows.malfind",
+                    timeout=5,
+                    max_output_bytes=16,
+                )
+        self.assertIn("exceeded the 16-byte output cap", str(context.exception))
+        self.assertIn("windows.malfind", str(context.exception))
+        self.assertTrue(cap_fake.instances[0].killed)
+
+        stderr_cap_fake = FakeVolatilityPopen((b"", b"e" * 64, None), never=True)
+        with mock.patch.object(machine_scan.subprocess, "Popen", side_effect=stderr_cap_fake):
+            with self.assertRaises(RuntimeError) as context:
+                _run_volatility(
+                    "vol.exe", [], Path("d"), "windows.pslist", timeout=5, max_output_bytes=16
+                )
+        self.assertIn("output cap", str(context.exception))
+        self.assertTrue(stderr_cap_fake.instances[0].killed)
+
+        tree_process = FakeVolatilityProcess(
+            ["vol.exe"], {"stdout": SimpleNamespace(write=lambda _: None, flush=lambda: None),
+                          "stderr": SimpleNamespace(write=lambda _: None, flush=lambda: None)},
+            b"", b"", None, never=True, pid=4321,
+        )
+        with mock.patch.object(machine_scan.os, "name", "nt"), mock.patch.object(
+            machine_scan.subprocess, "run", return_value=SimpleNamespace(returncode=0)
+        ) as taskkill:
+            _terminate_process_tree(tree_process, timeout=4.0)
+        self.assertEqual(
+            taskkill.call_args.args[0],
+            ["taskkill", "/PID", "4321", "/T", "/F"],
+        )
+        self.assertEqual(taskkill.call_args.kwargs["timeout"], 4.0)
+        self.assertTrue(tree_process.killed)
+
+        posix_process = FakeVolatilityProcess(
+            ["vol.exe"], {"stdout": SimpleNamespace(write=lambda _: None, flush=lambda: None),
+                          "stderr": SimpleNamespace(write=lambda _: None, flush=lambda: None)},
+            b"", b"", None, never=True, pid=4321,
+        )
+        with mock.patch.object(machine_scan.os, "name", "posix"), mock.patch.object(
+            machine_scan.os, "getpgid", return_value=4321, create=True
+        ), mock.patch.object(machine_scan.os, "killpg", create=True) as killpg:
+            _terminate_process_tree(posix_process, timeout=1.0)
+        killpg.assert_called_once_with(
+            4321, getattr(machine_scan.signal, "SIGKILL", machine_scan.signal.SIGTERM)
+        )
+        self.assertTrue(posix_process.killed)
 
     def test_write_artifact_hashes_and_logs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1452,10 +1645,22 @@ class CmdlineScanTests(MachineScanFixture):
 
 
 class MemoryScanTests(MachineScanFixture):
-    def test_mocked_volatility_pslist_malfind_and_scoring(self):
+    @staticmethod
+    def _probe_patch(plugins=None):
+        return mock.patch.object(
+            machine_scan,
+            "_volatility_probe",
+            return_value=(
+                "Volatility 3 Framework 2.28.2",
+                list(plugins if plugins is not None else ALL_CURATED_WINDOWS_PLUGINS),
+            ),
+        )
+
+    def test_mocked_volatility_info_pslist_malfind_and_scoring(self):
         dump = self.workspace / "dumps" / "memory.raw"
         dump.parent.mkdir(parents=True, exist_ok=True)
         dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        info = [{"Variable": "Kernel Base", "Value": "0xf8000000"}]
         pslist = [
             {"PID": 4, "PPID": 0, "Threads": 10, "Handles": 50},
             {"PID": 100, "PPID": 4, "Threads": 15, "Handles": 80},
@@ -1467,21 +1672,16 @@ class MemoryScanTests(MachineScanFixture):
             {"PID": 300, "CommitCharge": 1024, "Protection": "PAGE_EXECUTE_READWRITE"},
         ]
         vol_path = "C:/tools/vol.exe"
-        commands: list[list[str]] = []
+        fake = FakeVolatilityPopen(
+            plugin_responder({
+                "windows.info": json.dumps(info).encode("utf-8"),
+                "windows.pslist": json.dumps(pslist).encode("utf-8"),
+                "windows.malfind": "\n".join(json.dumps(row) for row in malfind).encode("utf-8"),
+            })
+        )
 
-        def fake_run(command, **kwargs):
-            commands.append(list(command))
-            plugin = command[-1]
-            if plugin == "windows.pslist":
-                stdout = json.dumps(pslist).encode("utf-8")
-            elif plugin == "windows.malfind":
-                stdout = "\n".join(json.dumps(row) for row in malfind).encode("utf-8")
-            else:
-                raise AssertionError(f"unexpected plugin {plugin}")
-            return SimpleNamespace(returncode=0, stdout=stdout, stderr=b"")
-
-        with mock.patch.object(machine_scan, "_volatility_binary", return_value=(vol_path, [])) as resolver, mock.patch.object(
-            machine_scan.subprocess, "run", side_effect=fake_run
+        with mock.patch.object(machine_scan, "_volatility_binary", return_value=(vol_path, [])) as resolver, self._probe_patch(), mock.patch.object(
+            machine_scan.subprocess, "Popen", side_effect=fake
         ):
             result, emitter, _ctx = self.run_scan(
                 {
@@ -1493,10 +1693,14 @@ class MemoryScanTests(MachineScanFixture):
         resolver.assert_called_once_with(r"C:\Custom\vol.exe")
 
         dump_resolved = dump.resolve()
-        self.assertEqual(commands, [
-            [vol_path, "-f", str(dump_resolved), "-r", "json", "windows.pslist"],
-            [vol_path, "-f", str(dump_resolved), "-r", "json", "windows.malfind"],
-        ])
+        self.assertEqual(
+            [process.command for process in fake.instances],
+            [
+                [vol_path, "-f", str(dump_resolved), "-r", "json", "windows.info"],
+                [vol_path, "-f", str(dump_resolved), "-r", "json", "windows.pslist"],
+                [vol_path, "-f", str(dump_resolved), "-r", "json", "windows.malfind"],
+            ],
+        )
         evidence_dir = Path(result["evidence_dir"])
         expected_features = {
             "pslist.nproc": 3.0,
@@ -1514,7 +1718,9 @@ class MemoryScanTests(MachineScanFixture):
         self.assertTrue(memory["available"])
         self.assertTrue(memory["requested"])
         self.assertIsNone(memory["reason"])
+        self.assertEqual(memory["memory_profile"], "fast")
         self.assertEqual(memory["feature_schema"], MEMORY_PARTIAL_SCHEMA)
+        self.assertEqual(memory["feature_names"], MEMORY_PARTIAL_FEATURES)
         self.assertEqual(set(memory["features"]), set(MEMORY_PARTIAL_FEATURES))
         for name, expected in expected_features.items():
             self.assertAlmostEqual(memory["features"][name], expected, places=6, msg=name)
@@ -1522,7 +1728,14 @@ class MemoryScanTests(MachineScanFixture):
         self.assertEqual(memory["malfind_regions"], 3)
         self.assertEqual(memory["injected_processes"], 2)
         self.assertEqual(memory["memory_dump_path"], str(dump_resolved))
-        self.assertEqual(memory["volatility_plugins"], ["windows.pslist", "windows.malfind"])
+        self.assertEqual(
+            memory["volatility_plugins"],
+            ["windows.info", "windows.pslist", "windows.malfind"],
+        )
+        self.assertEqual(
+            memory["feature_plugins"], ["windows.pslist", "windows.malfind"]
+        )
+        self.assertEqual(memory["volatility_version"], "Volatility 3 Framework 2.28.2")
         self.assertEqual(memory["feature_completeness"], 1.0)
         self.assertEqual(memory["thresholds"], THRESHOLD_RECORD)
         self.assertEqual(memory["model"]["version"], "memory-test-partial")
@@ -1544,26 +1757,68 @@ class MemoryScanTests(MachineScanFixture):
         self.assertEqual(memory["evidence"]["model_features"], memory["features"])
         self.assertEqual(result["model_meta"], {"memory": "memory-test-partial"})
 
+        statuses = {item["name"]: item for item in memory["plugin_statuses"]}
+        self.assertEqual(list(statuses), ["windows.info", "windows.pslist", "windows.malfind"])
+        for name, rows in (("windows.info", 1), ("windows.pslist", 3), ("windows.malfind", 3)):
+            self.assertEqual(statuses[name]["status"], "success")
+            self.assertTrue(statuses[name]["required"])
+            self.assertEqual(statuses[name]["rows"], rows)
+            self.assertIsNone(statuses[name]["error"])
+            self.assertGreaterEqual(statuses[name]["elapsed_seconds"], 0.0)
+        coverage = memory["coverage"]
+        self.assertEqual(coverage["profile"], "fast")
+        self.assertEqual(
+            coverage["required_plugins"],
+            ["windows.info", "windows.pslist", "windows.malfind"],
+        )
+        self.assertEqual(coverage["completed_required_plugins"], coverage["required_plugins"])
+        self.assertEqual(coverage["optional_plugins_requested"], [])
+        self.assertEqual(coverage["completed_optional_plugins"], [])
+        self.assertEqual(coverage["skipped_optional_plugins"], [])
+        self.assertEqual(coverage["plugin_completeness"], 1.0)
+        self.assertEqual(coverage["model_feature_completeness"], 1.0)
+        self.assertEqual(coverage["catalog_discovered_count"], len(ALL_CURATED_WINDOWS_PLUGINS))
+        self.assertEqual(memory["memory_catalog"], {
+            "discovered_count": len(ALL_CURATED_WINDOWS_PLUGINS),
+            "catalog_parsed": True,
+        })
+        self.assertIsNone(memory["netscan_features"])
+        self.assertEqual(memory["optional_plugins_requested"], [])
+        self.assertEqual(memory["optional_plugins_completed"], [])
+        self.assertEqual(memory["optional_plugins_skipped"], [])
+
+        info_disk = json.loads((evidence_dir / "memory_info.vol.json").read_text(encoding="utf-8"))
+        self.assertEqual(info_disk, {"plugin": "windows.info", "rows": info})
         pslist_disk = json.loads((evidence_dir / "memory_pslist.vol.json").read_text(encoding="utf-8"))
         self.assertEqual(pslist_disk, {"plugin": "windows.pslist", "rows": pslist})
         malfind_disk = json.loads((evidence_dir / "memory_malfind.vol.json").read_text(encoding="utf-8"))
         self.assertEqual(malfind_disk, {"plugin": "windows.malfind", "rows": malfind})
         features_disk = json.loads((evidence_dir / "memory_features.json").read_text(encoding="utf-8"))
         self.assertEqual(features_disk["schema"], MEMORY_PARTIAL_SCHEMA)
+        self.assertEqual(features_disk["memory_profile"], "fast")
         self.assertEqual(features_disk["processes_scanned"], 3)
         self.assertEqual(features_disk["malfind_regions"], 3)
+        self.assertEqual(features_disk["feature_names"], MEMORY_PARTIAL_FEATURES)
+        self.assertEqual(features_disk["coverage"], coverage)
+        self.assertEqual(len(features_disk["plugin_statuses"]), 3)
         for name in MEMORY_PARTIAL_FEATURES:
             self.assertAlmostEqual(features_disk["features"][name], expected_features[name], places=6)
         self.assertEqual([item["name"] for item in result["artifacts"]], [
+            "memory_info.vol.json",
             "memory_pslist.vol.json",
             "memory_malfind.vol.json",
             "memory_features.json",
             "scan_report.json",
         ])
         kinds = {item["name"]: (item["kind"], item["engine"]) for item in result["artifacts"]}
+        self.assertEqual(kinds["memory_info.vol.json"], ("volatility", "memory"))
         self.assertEqual(kinds["memory_pslist.vol.json"], ("volatility", "memory"))
         self.assertEqual(kinds["memory_malfind.vol.json"], ("volatility", "memory"))
         self.assertEqual(kinds["memory_features.json"], ("features", "memory"))
+        artifact_hashes = {item["name"]: item["sha256"] for item in result["artifacts"]}
+        for name in ("windows.info", "windows.pslist", "windows.malfind"):
+            status = statuses[name]
+            self.assertEqual(status["sha256"], artifact_hashes[status["artifact"]])
         self.assert_all_artifacts_hashed(result)
         self.assert_report_consistent(result)
         self.assertEqual(result["unavailable_sources"], [])
@@ -1582,54 +1837,492 @@ class MemoryScanTests(MachineScanFixture):
         self.assertIn("memory", result["summary"])
         self.assertTrue(all(event["job_id"] == "machine-memory" for event in emitter.events))
 
-    def test_volatility_failures_are_reported_without_memory_artifacts(self):
+    def test_full_memory_profile_produces_49_features_and_scores(self):
+        dump = self.workspace / "dumps" / "full.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        info = [{"Variable": "Kernel Base", "Value": "0xf8000000"}]
+        rows: dict[str, list[dict]] = {
+            "windows.info": info,
+            "windows.pslist": [
+                {"PID": 4, "PPID": 0, "Threads": 4, "Handles": 10, "Wow64": False},
+                {"PID": 100, "PPID": 4, "Threads": 8, "Handles": 20, "Wow64": True},
+            ],
+            "windows.dlllist": [
+                {"PID": 4, "Name": "ntdll.dll"},
+                {"PID": 4, "Name": "kernel32.dll"},
+                {"PID": 100, "Name": "ntdll.dll"},
+            ],
+            "windows.handles": [
+                {"PID": 4, "Type": "File"},
+                {"PID": 4, "Type": "File"},
+                {"PID": 100, "Type": "Mutant"},
+                {"PID": 100, "Type": "Event"},
+                {"PID": 100, "Type": "Thread"},
+                {"PID": 100, "Type": "Key"},
+                {"PID": 100, "Type": "ALPC Port"},
+                {"PID": 100, "Type": "Section"},
+                {"PID": 100, "Type": "Directory"},
+            ],
+            "windows.ldrmodules": [
+                {"PID": 4, "InLoad": True, "InInit": True, "InMem": False},
+                {"PID": 100, "InLoad": False, "InInit": False, "InMem": True},
+            ],
+            "windows.malfind": [
+                {"PID": 100, "CommitCharge": 2048, "Protection": "PAGE_EXECUTE_READWRITE"},
+                {"PID": 100, "CommitCharge": 1024, "Protection": "PAGE_EXECUTE_READ"},
+            ],
+            "windows.psxview": [
+                {"PID": 4, "pslist": True, "psscan": True, "thrdscan": True, "csrss": True},
+                {"PID": 100, "pslist": True, "psscan": False, "thrdscan": False, "csrss": False},
+            ],
+            "windows.modules": [{"Name": name} for name in ("ntoskrnl", "hal", "win32k", "tcpip", "ntfs")],
+            "windows.svcscan": [
+                {"Type": "SERVICE_KERNEL_DRIVER", "State": "SERVICE_RUNNING"},
+                {"Type": "SERVICE_FILE_SYSTEM_DRIVER", "State": "SERVICE_STOPPED"},
+                {"Type": "SERVICE_WIN32_OWN_PROCESS", "State": "SERVICE_RUNNING"},
+                {"Type": "SERVICE_WIN32_SHARE_PROCESS", "State": "SERVICE_RUNNING"},
+                {"Type": "SERVICE_WIN32_OWN_PROCESS | SERVICE_INTERACTIVE_PROCESS", "State": "SERVICE_STOPPED"},
+            ],
+            "windows.callbacks": [
+                {"Module": "ntoskrnl.exe", "Type": "GenericKernelCallback"},
+                {"Module": None, "Type": "ObjectCallback"},
+            ],
+        }
+        full_plugins = [
+            "windows.info", "windows.pslist", "windows.malfind", "windows.dlllist",
+            "windows.handles", "windows.ldrmodules", "windows.psxview", "windows.modules",
+            "windows.svcscan", "windows.callbacks",
+        ]
+        fake = FakeVolatilityPopen(
+            plugin_responder({
+                plugin: json.dumps(rows[plugin]).encode("utf-8") for plugin in full_plugins
+            })
+        )
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            full_model_path = train_synthetic_model(
+                root / "memory_full_model.json", MEMORY_FULL_FEATURES
+            )
+            full_db = create_db(
+                root / "full.db",
+                models=[model_row(
+                    40,
+                    "memory",
+                    full_model_path,
+                    version="memory-test-full",
+                    validation_status="validated_oof",
+                )],
+                registry=[{"model_id": 40, "engine": "memory", "role": "default"}],
+            )
+            with mock.patch.object(
+                machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+            ), self._probe_patch(), mock.patch.object(
+                machine_scan.subprocess, "Popen", side_effect=fake
+            ):
+                result, _emitter, _ctx = self.run_scan(
+                    {
+                        "memory_dump_path": str(dump),
+                        "memory_profile": "full",
+                        "memory_timeout_seconds": 900,
+                    },
+                    db_path=full_db,
+                    job_id="machine-memory-full",
+                )
+
+        self.assertEqual([process.command[-1] for process in fake.instances], full_plugins)
+        memory = result["memory"]
+        self.assertTrue(memory["available"])
+        self.assertEqual(memory["memory_profile"], "full")
+        self.assertEqual(memory["feature_schema"], MEMORY_FULL_SCHEMA)
+        self.assertEqual(memory["feature_names"], MEMORY_FULL_FEATURES)
+        self.assertEqual(len(memory["features"]), 49)
+        self.assertEqual(list(memory["features"]), MEMORY_FULL_FEATURES)
+        self.assertEqual(memory["volatility_plugins"], full_plugins)
+        self.assertEqual(memory["feature_plugins"], full_plugins[1:])
+        self.assertEqual(memory["feature_completeness"], 1.0)
+        self.assertEqual(memory["warnings"], [])
+        self.assertEqual(memory["model"]["version"], "memory-test-full")
+        self.assertEqual(result["model_meta"], {"memory": "memory-test-full"})
+        self.assertIsNotNone(memory["verdict"])
+        self.assertIsNotNone(memory["risk_score"])
+        self.assertEqual(memory["evidence"]["feature_count"], 49)
+        self.assertEqual(memory["evidence"]["clamped_features"], [])
+        features = memory["features"]
+        self.assertEqual(features["pslist.nproc"], 2.0)
+        self.assertEqual(features["pslist.nprocs64bit"], 1.0)
+        self.assertEqual(features["pslist.avg_threads"], 6.0)
+        self.assertEqual(features["pslist.avg_handlers"], 15.0)
+        self.assertEqual(features["dlllist.ndlls"], 3.0)
+        self.assertEqual(features["dlllist.avg_dlls_per_proc"], 1.5)
+        self.assertEqual(features["handles.nhandles"], 9.0)
+        self.assertEqual(features["handles.avg_handles_per_proc"], 4.5)
+        self.assertEqual(features["handles.nfile"], 2.0)
+        self.assertEqual(features["handles.nport"], 1.0)
+        self.assertEqual(features["handles.nmutant"], 1.0)
+        self.assertEqual(features["ldrmodules.not_in_load"], 1.0)
+        self.assertEqual(features["ldrmodules.not_in_mem_avg"], 0.5)
+        self.assertEqual(features["malfind.ninjections"], 2.0)
+        self.assertEqual(features["malfind.commitCharge"], 3072.0)
+        self.assertEqual(features["malfind.protection"], 1.0)
+        self.assertEqual(features["malfind.uniqueInjections"], 1.0)
+        self.assertEqual(features["psxview.not_in_pslist"], 0.0)
+        self.assertEqual(features["psxview.not_in_eprocess_pool"], 1.0)
+        self.assertEqual(features["psxview.not_in_ethread_pool_false_avg"], 0.5)
+        self.assertEqual(features["psxview.not_in_csrss_handles"], 1.0)
+        self.assertEqual(features["modules.nmodules"], 5.0)
+        self.assertEqual(features["svcscan.nservices"], 5.0)
+        self.assertEqual(features["svcscan.kernel_drivers"], 1.0)
+        self.assertEqual(features["svcscan.fs_drivers"], 1.0)
+        self.assertEqual(features["svcscan.process_services"], 2.0)
+        self.assertEqual(features["svcscan.shared_process_services"], 1.0)
+        self.assertEqual(features["svcscan.interactive_process_services"], 1.0)
+        self.assertEqual(features["svcscan.nactive"], 3.0)
+        self.assertEqual(features["callbacks.ncallbacks"], 2.0)
+        self.assertEqual(features["callbacks.nanonymous"], 1.0)
+        self.assertEqual(features["callbacks.ngeneric"], 1.0)
+        statuses = memory["plugin_statuses"]
+        self.assertEqual(len(statuses), 10)
+        self.assertTrue(all(item["status"] == "success" for item in statuses))
+        self.assertEqual(len(memory["coverage"]["completed_required_plugins"]), 10)
+        self.assertEqual(memory["coverage"]["plugin_completeness"], 1.0)
+        artifact_names = [item["name"] for item in result["artifacts"]]
+        self.assertEqual(artifact_names, [
+            "memory_info.vol.json",
+            "memory_pslist.vol.json",
+            "memory_malfind.vol.json",
+            "memory_dlllist.vol.json",
+            "memory_handles.vol.json",
+            "memory_ldrmodules.vol.json",
+            "memory_psxview.vol.json",
+            "memory_modules.vol.json",
+            "memory_svcscan.vol.json",
+            "memory_callbacks.vol.json",
+            "memory_features.json",
+            "scan_report.json",
+        ])
+        self.assert_all_artifacts_hashed(result)
+        self.assert_report_consistent(result)
+
+    def test_optional_deep_plugins_report_unavailable_and_netscan_features(self):
+        dump = self.workspace / "dumps" / "optional.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        pslist = [
+            {"PID": 4, "PPID": 0, "Threads": 2, "Handles": 4},
+            {"PID": 100, "PPID": 4, "Threads": 5, "Handles": 10},
+            {"PID": 200, "PPID": 4, "Threads": 8, "Handles": 16},
+        ]
+        info = [{"Variable": "Kernel Base", "Value": "0xf8000000"}]
+        psscan = [{"PID": 4}, {"PID": 100}, {"PID": 200}]
+        netscan = [
+            {"Proto": "TCP", "State": "ESTABLISHED", "ForeignPort": 4444, "PID": 100},
+            {"Proto": "TCPv4", "State": "LISTEN", "ForeignPort": 0, "PID": 4},
+            {"Proto": "UDPv6", "State": "", "ForeignPort": 53, "PID": 200},
+        ]
+        probe_plugins = [
+            "windows.info", "windows.pslist", "windows.malfind",
+            "windows.psscan", "windows.netscan",
+        ]
+        fake = FakeVolatilityPopen(
+            plugin_responder({
+                "windows.info": json.dumps(info).encode(),
+                "windows.pslist": json.dumps(pslist).encode(),
+                "windows.malfind": b"[]",
+                "windows.psscan": json.dumps(psscan).encode(),
+                "windows.netscan": json.dumps(netscan).encode(),
+            })
+        )
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), self._probe_patch(probe_plugins), mock.patch.object(
+            machine_scan.subprocess, "Popen", side_effect=fake
+        ):
+            result, _emitter, _ctx = self.run_scan(
+                {
+                    "memory_dump_path": str(dump),
+                    "memory_profile": "fast",
+                    "memory_optional_plugins": [
+                        "windows.psscan",
+                        "windows.netscan",
+                        "windows.cmdline",
+                        "windows.psscan",
+                    ],
+                }
+            )
+        memory = result["memory"]
+        self.assertTrue(memory["available"])
+        self.assertEqual(memory["feature_schema"], MEMORY_PARTIAL_SCHEMA)
+        self.assertEqual(len(memory["features"]), 10)
+        self.assertEqual(memory["model"]["version"], "memory-test-partial")
+        self.assertEqual(
+            [process.command[-1] for process in fake.instances],
+            ["windows.info", "windows.pslist", "windows.malfind", "windows.psscan", "windows.netscan"],
+        )
+        self.assertEqual(
+            memory["optional_plugins_requested"],
+            ["windows.psscan", "windows.netscan", "windows.cmdline"],
+        )
+        self.assertEqual(memory["optional_plugins_completed"], ["windows.psscan", "windows.netscan"])
+        self.assertEqual(memory["optional_plugins_skipped"], ["windows.cmdline"])
+        statuses = {item["name"]: item for item in memory["plugin_statuses"]}
+        self.assertEqual(statuses["windows.psscan"]["status"], "success")
+        self.assertFalse(statuses["windows.psscan"]["required"])
+        self.assertEqual(statuses["windows.netscan"]["status"], "success")
+        self.assertEqual(statuses["windows.cmdline"]["status"], "unavailable")
+        self.assertFalse(statuses["windows.cmdline"]["required"])
+        self.assertIn("not listed", statuses["windows.cmdline"]["error"])
+        netscan_features = memory["netscan_features"]
+        self.assertEqual(netscan_features, {
+            "netscan.nconns": 3.0,
+            "netscan.nconns_tcp": 2.0,
+            "netscan.nconns_udp": 1.0,
+            "netscan.nconns_listening": 1.0,
+            "netscan.nconns_established": 1.0,
+            "netscan.unique_remote_ports": 3.0,
+            "netscan.suspicious_ports": 1.0,
+            "netscan.avg_conns_per_proc": 1.0,
+        })
+        self.assertNotIn("netscan.nconns", memory["features"])
+        joined_warnings = " ".join(memory["warnings"])
+        self.assertIn("Optional memory plugin windows.cmdline is not available", joined_warnings)
+        self.assertIn("windows.netscan produced informative network features", joined_warnings)
+        self.assertIn("Memory coverage is incomplete", joined_warnings)
+        self.assertIn("windows.cmdline", joined_warnings)
+        coverage = memory["coverage"]
+        self.assertEqual(coverage["optional_plugins_requested"], memory["optional_plugins_requested"])
+        self.assertEqual(coverage["completed_optional_plugins"], ["windows.psscan", "windows.netscan"])
+        self.assertEqual(coverage["skipped_optional_plugins"], ["windows.cmdline"])
+        self.assertEqual(coverage["plugin_completeness"], round(5 / 6, 4))
+        self.assertEqual(coverage["model_feature_completeness"], 1.0)
+        features_disk = json.loads(
+            (Path(result["evidence_dir"]) / "memory_features.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(features_disk["netscan_features"], netscan_features)
+        self.assertIn("Informative only", features_disk["netscan_note"])
+        self.assertEqual(features_disk["schema"], MEMORY_PARTIAL_SCHEMA)
+        artifact_names = [item["name"] for item in result["artifacts"]]
+        self.assertIn("memory_psscan.vol.json", artifact_names)
+        self.assertIn("memory_netscan.vol.json", artifact_names)
+        self.assertNotIn("memory_cmdline.vol.json", artifact_names)
+        self.assert_all_artifacts_hashed(result)
+        self.assert_report_consistent(result)
+
+    def test_optional_plugin_failure_continues_with_explicit_coverage_warning(self):
+        dump = self.workspace / "dumps" / "optional-fail.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        pslist = [{"PID": 4, "PPID": 0, "Threads": 2, "Handles": 4}]
+        probe_plugins = [
+            "windows.info", "windows.pslist", "windows.malfind", "windows.psscan"
+        ]
+        fake = FakeVolatilityPopen(
+            plugin_responder({
+                "windows.info": json.dumps([{"Variable": "Kernel", "Value": "x"}]).encode(),
+                "windows.pslist": json.dumps(pslist).encode(),
+                "windows.malfind": b"[]",
+                "windows.psscan": (b"", b"psscan exploded", 2),
+            })
+        )
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), self._probe_patch(probe_plugins), mock.patch.object(
+            machine_scan.subprocess, "Popen", side_effect=fake
+        ):
+            result, _emitter, _ctx = self.run_scan(
+                {
+                    "memory_dump_path": str(dump),
+                    "memory_optional_plugins": ["windows.psscan"],
+                }
+            )
+        memory = result["memory"]
+        self.assertTrue(memory["available"])
+        self.assertEqual(memory["model"]["version"], "memory-test-partial")
+        self.assertEqual(memory["optional_plugins_completed"], [])
+        self.assertEqual(memory["optional_plugins_skipped"], ["windows.psscan"])
+        statuses = {item["name"]: item for item in memory["plugin_statuses"]}
+        self.assertEqual(statuses["windows.psscan"]["status"], "failed")
+        self.assertIn("psscan exploded", statuses["windows.psscan"]["error"])
+        self.assertIsNone(statuses["windows.psscan"]["artifact"])
+        joined_warnings = " ".join(memory["warnings"])
+        self.assertIn("Optional memory plugin windows.psscan failed", joined_warnings)
+        self.assertIn("Memory coverage is incomplete", joined_warnings)
+        self.assertEqual(memory["coverage"]["plugin_completeness"], 0.75)
+        self.assertEqual(memory["coverage"]["model_feature_completeness"], 1.0)
+        artifact_names = [item["name"] for item in result["artifacts"]]
+        self.assertNotIn("memory_psscan.vol.json", artifact_names)
+        self.assertEqual(artifact_names, [
+            "memory_info.vol.json",
+            "memory_pslist.vol.json",
+            "memory_malfind.vol.json",
+            "memory_features.json",
+            "scan_report.json",
+        ])
+        self.assert_all_artifacts_hashed(result)
+        self.assert_report_consistent(result)
+
+    def test_required_plugin_failures_report_exact_plugin_and_keep_prior_artifacts(self):
         dump = self.workspace / "dumps" / "failure.raw"
         dump.parent.mkdir(parents=True, exist_ok=True)
         dump.write_bytes(b"BROKEN")
-
-        def run_case(first_stdout: bytes, first_code: int, first_stderr: bytes, second_stdout: bytes = b"", second_code: int = 0, second_stderr: bytes = b""):
-            responses = [
-                SimpleNamespace(returncode=first_code, stdout=first_stdout, stderr=first_stderr),
-                SimpleNamespace(returncode=second_code, stdout=second_stdout, stderr=second_stderr),
-            ]
-            calls = 0
-
-            def fake_run(command, **kwargs):
-                nonlocal calls
-                response = responses[calls]
-                calls += 1
-                return response
-
-            with mock.patch.object(machine_scan, "_volatility_binary", return_value=("vol.exe", [])), mock.patch.object(
-                machine_scan.subprocess, "run", side_effect=fake_run
-            ), mock.patch.object(machine_scan.shutil, "which", return_value=None):
-                return self.run_scan({"memory_dump_path": str(dump)})
+        info_ok = json.dumps([{"Variable": "Kernel Base", "Value": "0xf800"}]).encode()
+        pslist_ok = json.dumps([{"PID": 4, "PPID": 0, "Threads": 2, "Handles": 4}]).encode()
 
         scenarios = [
-            ("pslist exits nonzero", b"", 1, b"Invalid memory image", b"", 0, b"", "pslist failed"),
-            ("pslist empty", b"[]", 0, b"", b"", 0, b"", "returned no processes"),
-            ("malfind fails", b'[{"PID": 4}]', 0, b"", b"", 2, b"malfind crashed", "malfind failed"),
+            {
+                "label": "info exits nonzero",
+                "responses": {"windows.info": (b"", b"Invalid memory image", 1)},
+                "plugin": "windows.info",
+                "expected": "Invalid memory image",
+                "artifacts": ["scan_report.json"],
+                "succeeded_before": [],
+            },
+            {
+                "label": "info empty",
+                "responses": {"windows.info": b"[]"},
+                "plugin": "windows.info",
+                "expected": "returned no kernel information",
+                "artifacts": ["scan_report.json"],
+                "succeeded_before": [],
+            },
+            {
+                "label": "pslist exits nonzero",
+                "responses": {
+                    "windows.info": info_ok,
+                    "windows.pslist": (b"", b"Invalid memory image", 1),
+                },
+                "plugin": "windows.pslist",
+                "expected": "Invalid memory image",
+                "artifacts": ["memory_info.vol.json", "scan_report.json"],
+                "succeeded_before": ["windows.info"],
+            },
+            {
+                "label": "pslist empty",
+                "responses": {"windows.info": info_ok, "windows.pslist": b"[]"},
+                "plugin": "windows.pslist",
+                "expected": "returned no processes",
+                "artifacts": ["memory_info.vol.json", "scan_report.json"],
+                "succeeded_before": ["windows.info"],
+            },
+            {
+                "label": "malfind fails",
+                "responses": {
+                    "windows.info": info_ok,
+                    "windows.pslist": pslist_ok,
+                    "windows.malfind": (b"", b"malfind crashed", 2),
+                },
+                "plugin": "windows.malfind",
+                "expected": "malfind crashed",
+                "artifacts": [
+                    "memory_info.vol.json",
+                    "memory_pslist.vol.json",
+                    "scan_report.json",
+                ],
+                "succeeded_before": ["windows.info", "windows.pslist"],
+            },
         ]
-        for label, first_out, first_code, first_err, second_out, second_code, second_err, expected in scenarios:
-            with self.subTest(label=label):
-                result, _emitter, _ctx = run_case(
-                    first_out, first_code, first_err, second_out, second_code, second_err
-                )
+        for scenario in scenarios:
+            with self.subTest(label=scenario["label"]):
+                fake = FakeVolatilityPopen(plugin_responder(scenario["responses"]))
+                with mock.patch.object(
+                    machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+                ), self._probe_patch(), mock.patch.object(
+                    machine_scan.subprocess, "Popen", side_effect=fake
+                ):
+                    result, _emitter, _ctx = self.run_scan({"memory_dump_path": str(dump)})
                 memory = result["memory"]
                 self.assertFalse(memory["available"])
                 self.assertTrue(memory["requested"])
-                self.assertIn("Volatility windows.", memory["reason"])
-                self.assertIn(expected, memory["reason"])
-                if expected == "pslist failed":
-                    self.assertIn("Invalid memory image", memory["reason"])
-                if expected == "malfind failed":
-                    self.assertIn("malfind crashed", memory["reason"])
+                plugin = scenario["plugin"]
+                self.assertIn(f"Volatility {plugin} failed on the provided image", memory["reason"])
+                self.assertIn(scenario["expected"], memory["reason"])
+                if scenario["expected"] in {"returned no kernel information", "returned no processes"}:
+                    self.assertIn("the image could not be scored", memory["reason"])
                 self.assertEqual(result["unavailable_sources"][0]["source"], "memory")
+                self.assertEqual(memory["memory_profile"], "fast")
+                self.assertEqual(memory["volatility_plugins"], scenario["succeeded_before"])
+                statuses = memory["plugin_statuses"]
+                failed = statuses[-1]
+                self.assertEqual(failed["name"], plugin)
+                self.assertEqual(failed["status"], "failed")
+                self.assertTrue(failed["required"])
+                self.assertIn(scenario["expected"], failed["error"])
+                self.assertEqual(
+                    [item["name"] for item in statuses[:-1]],
+                    scenario["succeeded_before"],
+                )
+                self.assertEqual(
+                    [item["name"] for item in statuses if item["status"] == "success"],
+                    scenario["succeeded_before"],
+                )
                 evidence_dir = Path(result["evidence_dir"])
-                self.assertEqual(sorted(path.name for path in evidence_dir.iterdir()), ["scan_report.json"])
-                self.assertEqual([item["name"] for item in result["artifacts"]], ["scan_report.json"])
+                self.assertEqual(
+                    sorted(path.name for path in evidence_dir.iterdir()),
+                    sorted(scenario["artifacts"]),
+                )
+                self.assertEqual(
+                    [item["name"] for item in result["artifacts"]],
+                    scenario["artifacts"],
+                )
+                self.assertNotIn("memory_features.json", scenario["artifacts"])
                 self.assertIsNone(result["combined"]["verdict"])
+                self.assert_all_artifacts_hashed(result)
                 self.assert_report_consistent(result)
+
+    def test_missing_required_plugin_is_reported_before_running_image(self):
+        dump = self.workspace / "dumps" / "catalog.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), self._probe_patch(["windows.info", "windows.pslist"]), mock.patch.object(
+            machine_scan.subprocess,
+            "Popen",
+            side_effect=AssertionError("Popen must not run when required plugins are missing"),
+        ):
+            result, _emitter, _ctx = self.run_scan({"memory_dump_path": str(dump)})
+        memory = result["memory"]
+        self.assertFalse(memory["available"])
+        self.assertIn("windows.malfind", memory["reason"])
+        self.assertEqual(memory["missing_required_plugins"], ["windows.malfind"])
+        self.assertEqual(memory["feature_plugins"], ["windows.pslist", "windows.malfind"])
+        self.assertEqual(memory["coverage"]["plugin_completeness"], 0.0)
+        self.assertEqual(memory["coverage"]["model_feature_completeness"], 0.0)
+        statuses = {item["name"]: item for item in memory["plugin_statuses"]}
+        self.assertEqual(statuses["windows.malfind"]["status"], "unavailable")
+        self.assertTrue(statuses["windows.malfind"]["required"])
+        self.assertEqual(memory["memory_catalog"]["discovered_count"], 2)
+        self.assertEqual(
+            [item["name"] for item in result["artifacts"]], ["scan_report.json"]
+        )
+        self.assertEqual(result["unavailable_sources"][0]["source"], "memory")
+        self.assert_report_consistent(result)
+
+    def test_probe_failure_is_reported_before_running_image(self):
+        dump = self.workspace / "dumps" / "probe-fail.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW-MEMORY-IMAGE")
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), mock.patch.object(
+            machine_scan,
+            "_volatility_probe",
+            side_effect=RuntimeError("catalog unavailable"),
+        ), mock.patch.object(
+            machine_scan.subprocess,
+            "Popen",
+            side_effect=AssertionError("Popen must not run when the probe fails"),
+        ):
+            result, _emitter, _ctx = self.run_scan({"memory_dump_path": str(dump)})
+        memory = result["memory"]
+        self.assertFalse(memory["available"])
+        self.assertIn("could not list its plugins", memory["reason"])
+        self.assertIn("catalog unavailable", memory["reason"])
+        self.assertEqual(
+            [item["name"] for item in result["artifacts"]], ["scan_report.json"]
+        )
+        self.assertEqual(result["unavailable_sources"][0]["source"], "memory")
+        self.assert_report_consistent(result)
 
     def test_memory_python_script_error_and_configurable_timeout_are_reported(self):
         dump = self.workspace / "dumps" / "timeout.raw"
@@ -1647,21 +2340,54 @@ class MemoryScanTests(MachineScanFixture):
 
         calls: list[dict] = []
 
-        def timeout_run(command, **kwargs):
-            calls.append(dict(kwargs))
-            raise machine_scan.subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+        def fake_run(vol_path, vol_prefix, dump_path, plugin, timeout=300, **kwargs):
+            calls.append({"plugin": plugin, "timeout": timeout, "kwargs": kwargs})
+            if plugin == "windows.info":
+                return [{"Variable": "Kernel", "Value": "x"}]
+            if plugin == "windows.pslist":
+                return [{"PID": 4, "PPID": 0, "Threads": 2, "Handles": 4}]
+            if plugin == "windows.malfind":
+                return []
+            raise AssertionError(f"unexpected plugin {plugin}")
 
         with mock.patch.object(
             machine_scan, "_volatility_binary", return_value=("vol.exe", [])
-        ), mock.patch.object(machine_scan.subprocess, "run", side_effect=timeout_run):
+        ), self._probe_patch(), mock.patch.object(
+            machine_scan, "_run_volatility", side_effect=fake_run
+        ):
             result, _emitter, _ctx = self.run_scan(
                 {"memory_dump_path": str(dump), "memory_timeout_seconds": 900}
             )
-        self.assertEqual(calls[0]["timeout"], 900)
+        self.assertEqual(
+            [call["plugin"] for call in calls],
+            ["windows.info", "windows.pslist", "windows.malfind"],
+        )
+        self.assertEqual([call["timeout"] for call in calls], [900, 900, 900])
+        self.assertTrue(all(callable(call["kwargs"].get("heartbeat")) for call in calls))
+        self.assertTrue(result["memory"]["available"])
+        self.assertEqual(result["memory"]["model"]["version"], "memory-test-partial")
+
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), self._probe_patch(), mock.patch.object(
+            machine_scan,
+            "_run_volatility",
+            side_effect=RuntimeError(
+                "timed out after 900 seconds waiting for Volatility; the image may be "
+                "large or symbol resolution may be slow. The image was not scored."
+            ),
+        ):
+            result, _emitter, _ctx = self.run_scan(
+                {"memory_dump_path": str(dump), "memory_timeout_seconds": 900}
+            )
         memory = result["memory"]
         self.assertFalse(memory["available"])
+        self.assertIn("Volatility windows.info failed", memory["reason"])
         self.assertIn("timed out after 900 seconds", memory["reason"])
         self.assertEqual(result["unavailable_sources"][0]["source"], "memory")
+        self.assertEqual(
+            [item["name"] for item in result["artifacts"]], ["scan_report.json"]
+        )
 
     def test_memory_without_matching_active_model_is_unscored_but_recorded(self):
         dump = self.workspace / "dumps" / "nomodel.raw"
@@ -1669,14 +2395,17 @@ class MemoryScanTests(MachineScanFixture):
         dump.write_bytes(b"RAW")
         pslist = [{"PID": 4, "PPID": 0, "Threads": 2, "Handles": 3}]
         empty_db = create_db(self.workspace / "empty-registry.db")
-
-        def fake_run(command, **kwargs):
-            plugin = command[-1]
-            stdout = json.dumps(pslist).encode() if plugin == "windows.pslist" else b"[]"
-            return SimpleNamespace(returncode=0, stdout=stdout, stderr=b"")
-
-        with mock.patch.object(machine_scan, "_volatility_binary", return_value=("vol.exe", [])), mock.patch.object(
-            machine_scan.subprocess, "run", side_effect=fake_run
+        fake = FakeVolatilityPopen(
+            plugin_responder({
+                "windows.info": b'[{"Variable":"Kernel","Value":"x"}]',
+                "windows.pslist": json.dumps(pslist).encode(),
+                "windows.malfind": b"[]",
+            })
+        )
+        with mock.patch.object(
+            machine_scan, "_volatility_binary", return_value=("vol.exe", [])
+        ), self._probe_patch(), mock.patch.object(
+            machine_scan.subprocess, "Popen", side_effect=fake
         ):
             result, _emitter, _ctx = self.run_scan(
                 {"memory_dump_path": str(dump)}, db_path=empty_db
@@ -1689,18 +2418,51 @@ class MemoryScanTests(MachineScanFixture):
         self.assertEqual(memory["malfind_regions"], 0)
         self.assertEqual(memory["injected_processes"], 0)
         self.assertTrue(
-            any("No active Memory model matches" in warning for warning in memory["warnings"])
+            any(
+                "No active Memory model matches the 10-feature partial (pslist+malfind) schema" in warning
+                for warning in memory["warnings"]
+            )
         )
         self.assertIn("the capture was not scored", memory["summary"])
         self.assertEqual(memory["flags"], [])
         self.assertEqual(result["model_meta"], {})
         self.assertEqual([item["name"] for item in result["artifacts"]], [
+            "memory_info.vol.json",
             "memory_pslist.vol.json",
             "memory_malfind.vol.json",
             "memory_features.json",
             "scan_report.json",
         ])
+        self.assert_all_artifacts_hashed(result)
         self.assert_report_consistent(result)
+
+    def test_invalid_memory_profile_and_optional_plugins_are_rejected(self):
+        dump = self.workspace / "dumps" / "invalid.raw"
+        dump.parent.mkdir(parents=True, exist_ok=True)
+        dump.write_bytes(b"RAW")
+        cases = [
+            (
+                {"memory_dump_path": str(dump), "memory_profile": "slow"},
+                "Unsupported memory plugin profile",
+            ),
+            (
+                {"memory_dump_path": str(dump), "memory_optional_plugins": ["windows.pslist"]},
+                "Unsupported optional memory plugin",
+            ),
+            (
+                {"memory_dump_path": str(dump), "memory_optional_plugins": ["windows.yarascan"]},
+                "Unsupported optional memory plugin",
+            ),
+            (
+                {"memory_dump_path": str(dump), "memory_optional_plugins": "windows.netscan"},
+                "must be a JSON list",
+            ),
+        ]
+        for payload, expected in cases:
+            with self.subTest(payload=payload):
+                with self.assertRaises(JobError) as context:
+                    self.run_scan(payload)
+                self.assertIn(expected, str(context.exception))
 
 
 if __name__ == "__main__":

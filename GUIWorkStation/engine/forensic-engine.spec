@@ -22,6 +22,7 @@ hiddenimports = [
     "context",
     "features",
     "machine_scan",
+    "memory_plugins",
     "scoring",
     "taxonomy",
     "train",

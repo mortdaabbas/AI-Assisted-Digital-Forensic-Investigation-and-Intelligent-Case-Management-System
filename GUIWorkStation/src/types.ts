@@ -435,6 +435,63 @@ export interface DataPackCheck {
   note: string;
 }
 
+export interface MemoryPluginInfo {
+  name: string;
+  label: string;
+  purpose?: string;
+  feature_prefix?: string;
+  tier?: string;
+  required?: boolean;
+  available: boolean;
+  selectable?: boolean;
+  requires_config?: boolean;
+}
+
+export interface MemoryPluginProfile {
+  label: string;
+  description: string;
+  schema: string;
+  feature_count: number;
+  available: boolean;
+  missing_plugins: string[];
+  plugins: MemoryPluginInfo[];
+}
+
+export interface MemoryPluginCatalogSummary {
+  discovered: boolean;
+  catalog_parsed: boolean;
+  discovered_count: number;
+  profiles: Record<string, MemoryPluginProfile>;
+  optional_plugins: MemoryPluginInfo[];
+  gated_plugins: MemoryPluginInfo[];
+  error?: string | null;
+}
+
+export interface MemoryPluginStatus {
+  name: string;
+  label?: string;
+  tier?: string;
+  required?: boolean;
+  status: string;
+  rows?: number | null;
+  elapsed_seconds?: number | null;
+  artifact?: string | null;
+  sha256?: string | null;
+  error?: string | null;
+}
+
+export interface MemoryCoverage {
+  profile?: string;
+  required_plugins?: string[];
+  completed_required_plugins?: string[];
+  optional_plugins_requested?: string[];
+  completed_optional_plugins?: string[];
+  skipped_optional_plugins?: string[];
+  plugin_completeness?: number;
+  model_feature_completeness?: number;
+  catalog_discovered_count?: number;
+}
+
 export interface MachineCapabilities {
   preview?: boolean;
   platform?: string;
@@ -445,6 +502,7 @@ export interface MachineCapabilities {
   volatility_available: boolean;
   volatility_version?: string | null;
   xgboost_version?: string | null;
+  memory_plugins?: MemoryPluginCatalogSummary;
   wevtutil_available: boolean;
   powershell_available: boolean;
   memory_requires_volatility: boolean;

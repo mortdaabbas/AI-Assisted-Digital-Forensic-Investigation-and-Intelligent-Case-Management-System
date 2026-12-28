@@ -17,17 +17,20 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
-import threading
+import tempfile
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
-from capabilities import _volatility_binary
+from capabilities import _volatility_binary, _volatility_probe
 from context import (
+    MEMORY_FULL_FEATURES,
+    MEMORY_FULL_SCHEMA,
     MEMORY_PARTIAL_FEATURES,
     MEMORY_PARTIAL_SCHEMA,
     MODEL_FEATURES,
@@ -44,6 +47,18 @@ from context import (
     _to_float,
 )
 from features import THRESHOLD_RECORD, derive_model_features, verdict_for
+from memory_plugins import (
+    DEFAULT_MAX_OUTPUT_BYTES,
+    MEMORY_PLUGIN_CATALOG,
+    MEMORY_PLUGIN_PROFILES,
+    compute_full_features,
+    compute_netscan_features,
+    compute_partial_features,
+    normalize_optional_plugins,
+    normalize_plugin_profile,
+    plugin_catalog_summary,
+    selected_plugin_names,
+)
 from taxonomy import FAMILIES, SIGNALS, event_signals, event_to_family
 
 CMD_THRESHOLDS = {"malicious": 80.0, "suspicious": 55.0}
@@ -768,6 +783,44 @@ def _acquire_cmdline(
 # ---------------------------------------------------------------------------
 # Memory image acquisition (optional Volatility 3, non-modifying)
 # ---------------------------------------------------------------------------
+def _terminate_process_tree(process: Any, *, timeout: float = 10.0) -> None:
+    """Best-effort tree kill for a timed-out or over-cap Volatility process."""
+    try:
+        if process.poll() is not None:
+            return
+    except Exception:  # noqa: BLE001 - cleanup must not mask the plugin failure
+        pass
+    pid = getattr(process, "pid", None)
+    if os.name == "nt" and pid is not None:
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    elif pid is not None:
+        try:
+            os.killpg(os.getpgid(int(pid)), getattr(signal, "SIGKILL", signal.SIGTERM))
+        except (OSError, ProcessLookupError, PermissionError, ValueError):
+            pass
+    try:
+        if process.poll() is None:
+            process.kill()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        process.wait(timeout=timeout)
+    except Exception:  # noqa: BLE001
+        try:
+            process.wait(timeout=2)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _run_volatility(
     vol_path: str,
     vol_prefix: list[str],
@@ -777,54 +830,100 @@ def _run_volatility(
     *,
     heartbeat: Callable[[float, int], None] | None = None,
     heartbeat_interval: float = 10.0,
+    max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
 ) -> list[dict[str, Any]]:
+    """Run one Volatility plugin in an isolated process with capped output.
+
+    stdout/stderr are redirected to temporary files instead of pipes so a
+    chatty plugin cannot deadlock the runner or exhaust memory through an
+    unbounded pipe buffer.  Timeout and output-cap violations terminate the
+    whole process tree (``taskkill /T /F`` on Windows, process group kill on
+    POSIX) before raising.
+    """
     command = [vol_path, *vol_prefix, "-f", str(dump_path), "-r", "json", plugin]
-    outcome: dict[str, Any] = {}
+    output_limit = max(1, int(max_output_bytes))
+    interval = max(0.01, float(heartbeat_interval))
 
-    def _invoke() -> None:
+    with tempfile.TemporaryDirectory(prefix="forensic-vol-") as directory:
+        temp_dir = Path(directory)
+        stdout_path = temp_dir / "stdout.bin"
+        stderr_path = temp_dir / "stderr.bin"
+        process: Any = None
+        returncode: int | None = None
         try:
-            outcome["completed"] = subprocess.run(
-                command, capture_output=True, timeout=timeout, check=False
-            )
-        except Exception as error:  # noqa: BLE001 - re-raised on the calling thread
-            outcome["error"] = error
-
-    worker = threading.Thread(target=_invoke, name="volatility-plugin", daemon=True)
-    started = time.monotonic()
-    worker.start()
-    if heartbeat is None:
-        worker.join()
-    else:
-        interval = max(0.05, float(heartbeat_interval))
-        next_heartbeat = started + interval
-        while worker.is_alive():
-            remaining = next_heartbeat - time.monotonic()
-            worker.join(timeout=min(0.5, max(0.01, remaining)))
-            if not worker.is_alive():
-                break
-            now = time.monotonic()
-            if now >= next_heartbeat:
+            with stdout_path.open("wb") as stdout_file, stderr_path.open("wb") as stderr_file:
+                popen_kwargs: dict[str, Any] = {
+                    "stdin": subprocess.DEVNULL,
+                    "stdout": stdout_file,
+                    "stderr": stderr_file,
+                }
+                if os.name == "nt":
+                    popen_kwargs["creationflags"] = getattr(
+                        subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+                    )
+                else:
+                    popen_kwargs["start_new_session"] = True
+                process = subprocess.Popen(command, **popen_kwargs)
+                started = time.monotonic()
+                next_heartbeat = started + interval
+                while True:
+                    code = process.poll()
+                    try:
+                        out_size = stdout_path.stat().st_size
+                        err_size = stderr_path.stat().st_size
+                    except OSError:
+                        out_size = err_size = 0
+                    if out_size > output_limit or err_size > output_limit:
+                        _terminate_process_tree(process)
+                        raise RuntimeError(
+                            f"Volatility {plugin} exceeded the {output_limit}-byte output cap; "
+                            "the plugin was stopped and no result was scored."
+                        )
+                    if code is not None:
+                        returncode = code
+                        break
+                    now = time.monotonic()
+                    if now - started >= timeout:
+                        _terminate_process_tree(process)
+                        raise RuntimeError(
+                            f"timed out after {timeout} seconds waiting for Volatility; the image may be "
+                            "large or symbol resolution may be slow. The image was not scored."
+                        )
+                    if heartbeat is not None and now >= next_heartbeat:
+                        try:
+                            heartbeat(now - started, timeout)
+                        except Exception:  # noqa: BLE001 - progress reporting must not abort parsing
+                            pass
+                        next_heartbeat = now + interval
+                    sleep_for = 0.05
+                    if heartbeat is not None:
+                        sleep_for = min(sleep_for, max(0.005, next_heartbeat - time.monotonic()))
+                    time.sleep(sleep_for)
+                returncode = process.wait()
+        finally:
+            if process is not None:
                 try:
-                    heartbeat(now - started, timeout)
-                except Exception:  # noqa: BLE001 - progress reporting must not abort parsing
+                    if process.poll() is None:
+                        _terminate_process_tree(process)
+                except Exception:  # noqa: BLE001
                     pass
-                next_heartbeat = now + interval
-        worker.join()
 
-    if "error" in outcome:
-        error = outcome["error"]
-        if isinstance(error, subprocess.TimeoutExpired):
+        try:
+            stdout_raw = stdout_path.read_bytes()
+            stderr_raw = stderr_path.read_bytes()
+        except OSError:
+            stdout_raw = stderr_raw = b""
+        if len(stdout_raw) > output_limit or len(stderr_raw) > output_limit:
             raise RuntimeError(
-                f"timed out after {timeout} seconds waiting for Volatility; the image may be "
-                "large or symbol resolution may be slow. The image was not scored."
-            ) from error
-        raise error
-    completed = outcome["completed"]
-    stdout = _decode_output(completed.stdout)
-    stderr = _decode_output(completed.stderr)
-    if completed.returncode != 0:
+                f"Volatility {plugin} exceeded the {output_limit}-byte output cap; "
+                "the plugin was stopped and no result was scored."
+            )
+
+    stdout = _decode_output(stdout_raw)
+    stderr = _decode_output(stderr_raw)
+    if returncode != 0:
         raise RuntimeError(
-            (stderr.strip() or stdout.strip() or f"vol exited with code {completed.returncode}")[:400]
+            (stderr.strip() or stdout.strip() or f"vol exited with code {returncode}")[:400]
         )
     text = stdout.strip()
     if not text:
@@ -888,34 +987,8 @@ def _ci_number(value: Any) -> float:
 def _partial_memory_features(
     pslist: list[Mapping[str, Any]], malfind: list[Mapping[str, Any]]
 ) -> dict[str, float]:
-    """Mirror of the pslist+malfind partial vector in backend memory_parser."""
-    pids = [_ci_int(row, "PID", "Pid") for row in pslist]
-    ppids = [_ci_int(row, "PPID", "Ppid") for row in pslist]
-    threads = [_ci_number(_ci(row, "Threads", "ThreadCount")) for row in pslist]
-    handles = [_ci_number(_ci(row, "Handles", "HandleCount")) for row in pslist]
-    nproc = len(pslist)
-    mean = (lambda values: sum(values) / len(values) if values else None)
-
-    protections = [str(_ci(row, "Protection", default="") or "").upper() for row in malfind]
-    charges = [_ci_number(_ci(row, "CommitCharge")) for row in malfind]
-    injections = float(len(malfind))
-    avg_threads = mean(threads)
-    avg_handlers = mean(handles)
-    values = {
-        "pslist.nproc": float(nproc),
-        "pslist.nppid": float(len({ppid for ppid in ppids if ppid >= 0})),
-        "pslist.avg_threads": avg_threads if avg_threads is not None else 0.0,
-        "pslist.avg_handlers": avg_handlers if avg_handlers is not None else 0.0,
-        "handles.nhandles": float(sum(handles)),
-        "handles.avg_handles_per_proc": avg_handlers if avg_handlers is not None else 0.0,
-        "malfind.ninjections": injections,
-        "malfind.commitCharge": float(sum(charges)),
-        "malfind.protection": float(sum("EXECUTE_READWRITE" in item for item in protections)),
-        "malfind.uniqueInjections": float(
-            len({_ci_int(row, "PID", "Pid") for row in malfind})
-        ),
-    }
-    return {name: float(values[name]) for name in MEMORY_PARTIAL_FEATURES}
+    """Compute the pslist+malfind partial vector (10 features)."""
+    return compute_partial_features(pslist, malfind)
 
 
 def _format_image_size(size: int | None) -> str:
@@ -940,11 +1013,31 @@ def _acquire_memory(
     unavailable: list[dict[str, str]],
     volatility_path: str | None = None,
     timeout: int = 300,
+    profile: str = "fast",
+    optional_plugins: Sequence[str] = (),
 ) -> dict[str, Any]:
-    def fail(reason: str, *, requested: bool = True) -> dict[str, Any]:
+    profile = normalize_plugin_profile(profile)
+    warnings: list[str] = []
+    plugin_statuses: list[dict[str, Any]] = []
+    executed_plugins: list[str] = []
+
+    def fail(
+        reason: str,
+        *,
+        requested: bool = True,
+        details: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
         if requested:
             unavailable.append({"source": "memory", "reason": reason})
-        return {"available": False, "requested": requested, "reason": reason}
+        block: dict[str, Any] = {
+            "available": False,
+            "requested": requested,
+            "reason": reason,
+            "memory_profile": profile,
+        }
+        if details:
+            block.update(details)
+        return block
 
     raw = (dump_value or "").strip()
     if not raw:
@@ -972,111 +1065,310 @@ def _acquire_memory(
             "and is reported as an unavailable source rather than scored or treated as benign."
         )
 
+    # Probe the plugin catalog once before touching the image. This catches
+    # builds that lack curated plugins (or a gated/experimental install) without
+    # silently guessing feature values.
+    try:
+        volatility_version, discovered_plugins = _volatility_probe(vol_path, vol_prefix)
+    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
+        return fail(
+            "Volatility 3 could not list its plugins before parsing the image: "
+            f"{error}"
+        )
+    catalog = plugin_catalog_summary(discovered_plugins)
+    discovered = {name.lower() for name in discovered_plugins}
+    profile_plugins = tuple(MEMORY_PLUGIN_PROFILES[profile]["plugins"])
+    missing_required = [name for name in profile_plugins if name not in discovered]
+    if missing_required:
+        for name in missing_required:
+            spec = MEMORY_PLUGIN_CATALOG[name]
+            plugin_statuses.append({
+                "name": name,
+                "label": spec.label,
+                "tier": spec.tier,
+                "required": True,
+                "status": "unavailable",
+                "rows": None,
+                "elapsed_seconds": None,
+                "artifact": None,
+                "sha256": None,
+                "error": "plugin not listed by Volatility 3 --help",
+            })
+        ctx.emit.log(
+            "Required Volatility plugin(s) not available in this Volatility 3 build: "
+            f"{', '.join(missing_required)}",
+            "warn",
+        )
+        return fail(
+            "Required Volatility plugin(s) not available in this Volatility 3 build: "
+            f"{', '.join(missing_required)}. The memory image was not parsed or scored.",
+            details={
+                "memory_dump_path": str(dump_path),
+                "volatility_version": volatility_version,
+                "missing_required_plugins": missing_required,
+                "feature_plugins": [name for name in profile_plugins if name != "windows.info"],
+                "plugin_statuses": list(plugin_statuses),
+                "coverage": {
+                    "profile": profile,
+                    "required_plugins": list(profile_plugins),
+                    "completed_required_plugins": [],
+                    "optional_plugins_requested": [],
+                    "completed_optional_plugins": [],
+                    "skipped_optional_plugins": [],
+                    "plugin_completeness": 0.0,
+                    "model_feature_completeness": 0.0,
+                    "catalog_discovered_count": catalog["discovered_count"],
+                },
+                "memory_catalog": {
+                    "discovered_count": catalog["discovered_count"],
+                    "catalog_parsed": catalog["catalog_parsed"],
+                },
+            },
+        )
+
+    requested_optional: list[str] = []
+    scheduled_optional: list[str] = []
+    for value in optional_plugins:
+        name = str(value).strip().lower()
+        if not name or name in profile_plugins or name in requested_optional:
+            continue
+        requested_optional.append(name)
+        if name not in discovered:
+            spec = MEMORY_PLUGIN_CATALOG.get(name)
+            plugin_statuses.append({
+                "name": name,
+                "label": spec.label if spec else name,
+                "tier": spec.tier if spec else "optional",
+                "required": False,
+                "status": "unavailable",
+                "rows": None,
+                "elapsed_seconds": None,
+                "artifact": None,
+                "sha256": None,
+                "error": "plugin not listed by Volatility 3 --help",
+            })
+            warnings.append(
+                f"Optional memory plugin {name} is not available in this Volatility 3 build; "
+                "skipped (coverage is incomplete for that plugin)."
+            )
+            continue
+        scheduled_optional.append(name)
+
     try:
         image_size = dump_path.stat().st_size
     except OSError:
         image_size = None
     size_note = _format_image_size(image_size)
 
-    def run_plugin(plugin: str, stage: float) -> list[dict[str, Any]]:
+    plugin_rows: dict[str, list[dict[str, Any]]] = {}
+    scheduled = list(profile_plugins) + scheduled_optional
+    total_scheduled = max(1, len(scheduled))
+
+    for index, plugin in enumerate(scheduled):
+        spec = MEMORY_PLUGIN_CATALOG[plugin]
+        is_required = plugin in profile_plugins
+        stage = 0.60 + 0.26 * (index / total_scheduled)
         ctx.emit.phase(
             "memory",
-            f"Parsing the existing memory image with Volatility {plugin} ({size_note}, timeout {timeout}s)",
+            f"Parsing the existing memory image with Volatility {plugin} "
+            f"({size_note}, timeout {timeout}s)",
             stage,
         )
         ctx.emit.log(
-            f"Volatility {plugin} starting · image {size_note} · timeout {timeout}s. "
-            "Standalone one-file builds may show a 0% CPU launcher process while a worker child does the work."
+            f"Volatility {plugin} starting \u2192 image {size_note} \u2192 timeout {timeout}s "
+            f"(profile {profile}). Standalone one-file builds may show a 0% CPU launcher "
+            "process while a worker child does the work."
         )
 
-        def heartbeat(elapsed: float, limit: int) -> None:
+        def heartbeat(elapsed: float, limit: int, *, _plugin: str = plugin, _stage: float = stage) -> None:
             seconds = int(elapsed)
             ctx.emit.log(
-                f"Volatility {plugin} still running ({seconds}s elapsed; timeout {limit}s)",
+                f"Volatility {_plugin} still running ({seconds}s elapsed; timeout {limit}s)",
                 "info",
             )
             ctx.emit.progress(
-                stage,
-                f"Volatility {plugin} running · {seconds}s elapsed (timeout {limit}s)",
+                _stage,
+                f"Volatility {_plugin} running \u2192 {seconds}s elapsed (timeout {limit}s)",
             )
 
         started_plugin = time.monotonic()
-        rows = _run_volatility(
-            vol_path,
-            vol_prefix,
-            dump_path,
-            plugin,
-            timeout=timeout,
-            heartbeat=heartbeat,
+        try:
+            rows = _run_volatility(
+                vol_path,
+                vol_prefix,
+                dump_path,
+                plugin,
+                timeout=timeout,
+                heartbeat=heartbeat,
+                max_output_bytes=spec.max_output_bytes,
+            )
+            elapsed_plugin = round(time.monotonic() - started_plugin, 2)
+            if plugin == "windows.info" and not rows:
+                raise RuntimeError("returned no kernel information")
+            if plugin == "windows.pslist" and not rows:
+                raise RuntimeError("returned no processes")
+        except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
+            elapsed_plugin = round(time.monotonic() - started_plugin, 2)
+            detail = str(error)
+            plugin_statuses.append({
+                "name": plugin,
+                "label": spec.label,
+                "tier": spec.tier,
+                "required": is_required,
+                "status": "failed",
+                "rows": None,
+                "elapsed_seconds": elapsed_plugin,
+                "artifact": None,
+                "sha256": None,
+                "error": detail[:400],
+            })
+            if is_required:
+                ctx.emit.log(f"Volatility {plugin} failed: {detail}", "warn")
+                for warning in warnings:
+                    ctx.emit.log(f"Warning: {warning}", "warn")
+                suffix = (
+                    "; the image could not be scored."
+                    if detail in {"returned no processes", "returned no kernel information"}
+                    else ""
+                )
+                return fail(
+                    f"Volatility {plugin} failed on the provided image: {detail}{suffix}",
+                    details={
+                        "memory_dump_path": str(dump_path),
+                        "volatility_version": volatility_version,
+                        "volatility_plugins": list(executed_plugins),
+                        "feature_plugins": [name for name in profile_plugins if name != "windows.info"],
+                        "plugin_statuses": list(plugin_statuses),
+                        "warnings": list(warnings),
+                        "memory_catalog": {
+                            "discovered_count": catalog["discovered_count"],
+                            "catalog_parsed": catalog["catalog_parsed"],
+                        },
+                    },
+                )
+            warnings.append(
+                f"Optional memory plugin {plugin} failed: {detail}. Continuing without its "
+                "diagnostics; requested coverage is incomplete."
+            )
+            ctx.emit.log(f"Volatility {plugin} failed (optional): {detail}", "warn")
+            continue
+
+        record = _write_artifact(
+            ctx,
+            evidence_dir,
+            artifacts,
+            f"memory_{spec.short_name}.vol.json",
+            {"plugin": plugin, "rows": rows},
+            "volatility",
+            engine="memory",
         )
+        plugin_rows[plugin] = rows
+        executed_plugins.append(plugin)
+        plugin_statuses.append({
+            "name": plugin,
+            "label": spec.label,
+            "tier": spec.tier,
+            "required": is_required,
+            "status": "success",
+            "rows": len(rows),
+            "elapsed_seconds": elapsed_plugin,
+            "artifact": record["name"],
+            "sha256": record["sha256"],
+            "error": None,
+        })
         ctx.emit.log(
-            f"Volatility {plugin} finished in {time.monotonic() - started_plugin:.1f}s ({len(rows)} row(s))"
+            f"Volatility {plugin} finished in {elapsed_plugin:.1f}s ({len(rows)} row(s))"
         )
-        return rows
 
-    try:
-        pslist = run_plugin("windows.pslist", 0.66)
-    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
-        return fail(f"Volatility windows.pslist failed on the provided image: {error}")
-    if not pslist:
-        return fail("Volatility windows.pslist returned no processes; the image could not be scored.")
+    pslist = plugin_rows.get("windows.pslist", [])
+    malfind = plugin_rows.get("windows.malfind", [])
+    if profile == "full":
+        features = compute_full_features(plugin_rows)
+        feature_schema = MEMORY_FULL_SCHEMA
+        feature_names = list(MEMORY_FULL_FEATURES)
+        missing_marker = "49-feature full"
+        profile_label = "full"
+    else:
+        features = compute_partial_features(pslist, malfind)
+        feature_schema = MEMORY_PARTIAL_SCHEMA
+        feature_names = list(MEMORY_PARTIAL_FEATURES)
+        missing_marker = "10-feature partial (pslist+malfind)"
+        profile_label = "partial"
+    feature_plugins = [name for name in profile_plugins if name != "windows.info"]
 
-    try:
-        malfind = run_plugin("windows.malfind", 0.74)
-    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
-        return fail(f"Volatility windows.malfind failed on the provided image: {error}")
+    netscan_features: dict[str, float] | None = None
+    if "windows.netscan" in plugin_rows:
+        netscan_features = compute_netscan_features(
+            plugin_rows["windows.netscan"], process_count=len(pslist)
+        )
+        warnings.append(
+            "windows.netscan produced informative network features that are reported separately "
+            "and are not inputs to the 49-feature memory model."
+        )
 
-    _write_artifact(
-        ctx,
-        evidence_dir,
-        artifacts,
-        "memory_pslist.vol.json",
-        {"plugin": "windows.pslist", "rows": pslist},
-        "volatility",
-        engine="memory",
-    )
-    _write_artifact(
-        ctx,
-        evidence_dir,
-        artifacts,
-        "memory_malfind.vol.json",
-        {"plugin": "windows.malfind", "rows": malfind},
-        "volatility",
-        engine="memory",
-    )
-    features = _partial_memory_features(pslist, malfind)
+    completed_required = [name for name in profile_plugins if name in plugin_rows]
+    completed_optional = [name for name in requested_optional if name in plugin_rows]
+    skipped_optional = [name for name in requested_optional if name not in plugin_rows]
+    selected_total = max(1, len(profile_plugins) + len(requested_optional))
+    coverage = {
+        "profile": profile,
+        "required_plugins": list(profile_plugins),
+        "completed_required_plugins": completed_required,
+        "optional_plugins_requested": list(requested_optional),
+        "completed_optional_plugins": completed_optional,
+        "skipped_optional_plugins": skipped_optional,
+        "plugin_completeness": round(len(executed_plugins) / selected_total, 4),
+        "model_feature_completeness": 1.0,
+        "catalog_discovered_count": catalog["discovered_count"],
+    }
+    if skipped_optional:
+        warnings.append(
+            "Memory coverage is incomplete: requested optional plugin(s) "
+            f"{', '.join(skipped_optional)} were skipped (unavailable or failed). The "
+            f"{len(feature_names)}-feature model vector is complete, but the requested deep "
+            "diagnostics are incomplete."
+        )
+
+    features_document: dict[str, Any] = {
+        "schema": feature_schema,
+        "memory_profile": profile,
+        "volatility_version": volatility_version,
+        "feature_names": feature_names,
+        "features": features,
+        "processes_scanned": len(pslist),
+        "malfind_regions": len(malfind),
+        "plugin_statuses": plugin_statuses,
+        "coverage": coverage,
+    }
+    if netscan_features is not None:
+        features_document["netscan_features"] = netscan_features
+        features_document["netscan_note"] = "Informative only; excluded from the 49-feature model inputs."
     _write_artifact(
         ctx,
         evidence_dir,
         artifacts,
         "memory_features.json",
-        {
-            "schema": MEMORY_PARTIAL_SCHEMA,
-            "features": features,
-            "processes_scanned": len(pslist),
-            "malfind_regions": len(malfind),
-        },
+        features_document,
         "features",
         engine="memory",
     )
     ctx.emit.log(
-        f"Memory partial features: {len(pslist)} process(es), {len(malfind)} malfind region(s), "
-        f"{int(features['malfind.uniqueInjections'])} injected PID(s)"
+        f"Memory {profile_label} features: {len(pslist)} process(es), {len(malfind)} malfind "
+        f"region(s), {int(features['malfind.uniqueInjections'])} injected PID(s)"
     )
 
     model_meta: dict[str, Any] | None = None
     score: dict[str, Any] | None = None
-    warnings: list[str] = []
     connection = _connect_readonly(ctx)
     try:
         if connection is None:
             warnings.append("Workstation database is unavailable; no active Memory model could be loaded.")
         else:
             models = ctx.active_models(connection, "memory")
-            found = find_memory_model(ctx, models, set(features.keys()))
+            found = find_memory_model(ctx, models, set(features.keys()), require_exact=True)
             if found is None:
                 warnings.append(
-                    "No active Memory model matches the 10-feature partial (pslist+malfind) schema; "
+                    f"No active Memory model matches the {missing_marker} schema; "
                     "features were recorded but not scored."
                 )
             else:
@@ -1102,7 +1394,7 @@ def _acquire_memory(
     if score is not None:
         summary = (
             f"Parsed {len(pslist)} process(es) and {len(malfind)} malfind region(s) "
-            f"({len(injected_pids)} injected PID(s)); score {score['risk']:.2f} → "
+            f"({len(injected_pids)} injected PID(s)); score {score['risk']:.2f} \u2192 "
             f"{score['verdict']} ({score['threat_level']})."
         )
     else:
@@ -1133,9 +1425,23 @@ def _acquire_memory(
         "malfind_regions": len(malfind),
         "injected_processes": len(injected_pids),
         "features": features,
-        "feature_schema": MEMORY_PARTIAL_SCHEMA,
+        "feature_schema": feature_schema,
+        "feature_names": feature_names,
+        "memory_profile": profile,
         "memory_dump_path": str(dump_path),
-        "volatility_plugins": ["windows.pslist", "windows.malfind"],
+        "volatility_version": volatility_version,
+        "volatility_plugins": list(executed_plugins),
+        "feature_plugins": feature_plugins,
+        "plugin_statuses": plugin_statuses,
+        "coverage": coverage,
+        "optional_plugins_requested": list(requested_optional),
+        "optional_plugins_completed": completed_optional,
+        "optional_plugins_skipped": skipped_optional,
+        "netscan_features": netscan_features,
+        "memory_catalog": {
+            "discovered_count": catalog["discovered_count"],
+            "catalog_parsed": catalog["catalog_parsed"],
+        },
         "feature_completeness": 1.0,
     }
 
@@ -1166,6 +1472,16 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
     except (TypeError, ValueError):
         memory_timeout = 300
     memory_timeout = max(30, min(3600, memory_timeout))
+    try:
+        memory_profile = normalize_plugin_profile(payload.get("memory_profile"))
+    except ValueError as error:
+        raise JobError(str(error)) from error
+    try:
+        memory_optional_plugins = normalize_optional_plugins(
+            payload.get("memory_optional_plugins")
+        )
+    except ValueError as error:
+        raise JobError(str(error)) from error
 
     if not entries and not scan_cmdline and not memory_dump_path:
         raise JobError(
@@ -1223,6 +1539,8 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
         unavailable=unavailable,
         volatility_path=volatility_path,
         timeout=memory_timeout,
+        profile=memory_profile,
+        optional_plugins=memory_optional_plugins,
     )
 
     ctx.emit.phase("combine", "Combining available engine assessments", 0.88)
@@ -1271,6 +1589,7 @@ def run_machine_scan(ctx: JobContext) -> dict[str, Any]:
         "baseline_start": _iso(baseline_start),
         "baseline_end": _iso(baseline_end),
         "channels": [str(entry.get("channel") or entry.get("name") or entry.get("id")) for entry in entries],
+        "memory_profile": memory_profile,
         "combined": combined,
         "verdict": combined["verdict"],
         "threat_level": combined["threat_level"],

@@ -15,7 +15,7 @@ the current environment could not verify, and how to gather local diagnostics.
 | Engine uploads | None. Scans, labels, datasets, reports and workspace contents are never uploaded anywhere. |
 | Machine Test host scope | Windows only for live acquisition. Reads event channels via `wevtutil`, optional command lines via PowerShell/CIM, and only an **existing** memory dump if Volatility 3 is installed. A scan does not capture memory, does not remediate, delete, quarantine, change host configuration or trigger privilege elevation itself (the application requires and verifies Administrator elevation at startup; the Access Denied screen offers an explicit Restart as Administrator action). A channel that is not installed (for example Sysmon) or cannot be read is reported as unavailable rather than simulated. The workstation's own non-modifying PowerShell/CIM helper is excluded from command-line scoring so it cannot flag itself. |
 | Optional Sysmon install | Separate from scans and never triggered automatically. Available on Windows in Machine Test when Sysmon is missing; requires the analyst to accept the Microsoft Sysinternals license terms and confirm in a dialog. Requires network access to `download.sysinternals.com` and the already-elevated desktop process. Downloads the official archive over HTTPS, bounds zip/entry size, extracts only root `Sysmon64.exe`, verifies a valid Microsoft Authenticode signature before execution, refuses to overwrite an existing Sysmon service/driver/channel, installs with the bundled conservative config, verifies the service/driver/channel and appends audit entries (the success response's `audited` flag reports whether the audit append succeeded). It changes the host (resident service + kernel driver, event channel and logs), keeps work files under `<app_data>/sysmon/installs/<install_id>/`, and has no automatic uninstall or rollback path. If the user declines or installation fails/signature verification fails, nothing is silently installed or retried and scans keep reporting the channel honestly. Installed configs other than the conservative bundled profile are not managed or remediated. |
-| Memory scoring | Requires Volatility 3 (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`/`VOLATILITY_BIN`, or a local executable path selected in the Welcome pre-flight gate, Settings, or Machine Test). The capability probe runs `--help` to verify the executable is runnable and reports its version; without it memory is reported as an unavailable source. Volatility 3 Framework 2.28.2 was detected/validated at a local executable path during capability probing, but no full memory image was available, so live memory-dump scoring was exercised only through unit tests/mocks, not against a real dump. |
+| Memory scoring | Requires Volatility 3 (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`/`VOLATILITY_BIN`, or a local `.exe`/`.py` path selected in the Welcome pre-flight gate, Settings, or Machine Test). A `.py` entrypoint needs a real Python interpreter; packaged builds use `FORENSIC_VOLATILITY_PYTHON` when it is not found automatically. The capability probe runs `--help` to verify the executable, report its version, and parse the installed plugins into the curated catalog. Machine Test only runs the curated allow-list: **Fast** = `windows.info` + `windows.pslist` + `windows.malfind` (10-feature partial vector); **Full** = `windows.info` + the nine scoring plugins (`pslist`, `malfind`, `dlllist`, `handles`, `ldrmodules`, `psxview`, `modules`, `svcscan`, `callbacks`; 49-feature vector). Optional deep plugins (for example `windows.netscan`, `windows.psscan`, `windows.cmdline`, `windows.pstree`, `windows.vadinfo`, `windows.filescan`) are selected separately; YARA plugins are listed as gated and never selected because they require analyst-supplied rules. Each plugin runs in an isolated process with the configurable per-plugin timeout (5–30 min), 10-second elapsed heartbeats, an output-size cap and process-tree cleanup on timeout/cap violations. A missing required plugin or a required plugin failure makes memory unavailable and names the exact plugin; optional plugin failures/unavailability continue with explicit warnings and incomplete coverage, never silently zero-filled. Each successful plugin's raw JSON artifact (`memory_<plugin>.vol.json`) and `memory_features.json` are written with SHA-256 hashes. Registry dumping, `dumpfiles`, `hashdumps` and YARA scans without explicit rules/inputs are not run. The active memory models (#18 full 49-feature, #19 partial 10-feature) carry `validation_status: failed_test`: grouped 5-fold out-of-fold ROC AUC 1.0000 on 58,611 real rows, while external Test1/Test2/Test4 previously scored BENIGN (0/3 parseable malicious captures detected; Test3 could not be parsed) and were not re-scored after the retrain. Scoring reports that warning honestly; no validation result is fabricated and no retraining is performed automatically. |
 | Training | Produces candidate models and manifests only. Model promotion is not automatic and the Vault exposes query-only views. |
 | 3D constellation | WebGL-dependent; falls back to a 2D representation and can be disabled in Settings (`disable3d`) or by OS reduced-motion. |
 | Browser preview | `npm run dev` in a normal browser is a metadata-only snapshot. Desktop actions are disabled with explicit messages rather than simulated. |
@@ -36,17 +36,19 @@ including selecting a local Volatility 3 executable.
 
 | Item | Local status | Where verified / needed |
 | --- | --- | --- |
-| Full Rust compile and `cargo test --lib` (including data-pack, optional Sysmon and Discord presence tests) | Executed locally (32 tests) | Local + `.github/workflows/ci.yml` (`rust` job) |
+| Full Rust compile and `cargo test --lib` (including data-pack, optional Sysmon, updater progress and Discord presence tests) | Executed locally (34 tests) | Local + `.github/workflows/ci.yml` (`rust` job) |
 | Optional Sysmon install flow | Rust/Vitest tests cover Microsoft signature validation, official redirect-host allow-list, conservative config guardrails, bounded zip extraction, EULA-gated confirmation, cancel/error/disabled states and API argument wiring; the bundled config's event/field rules were checked against the Sysmon 4.91 schema; the PowerShell Authenticode verification script was checked against the downloaded official Sysmon 15.31.0.0 executable (Valid, Microsoft Windows Publisher); the installed app showed honest not-installed status and the EULA-gated confirmation dialog | Local + CI tests; end-to-end installation on the host is not executed locally because it requires accepting Microsoft's license terms and changing the host, and remains an explicit analyst action |
 | `tauri build --bundles nsis --ci` and installer/updater artifact naming | Executed locally with the production updater key patched in temporarily; committed `tauri.conf.json` restored to placeholder | Local + `release.yml` |
-| PyInstaller freeze (`scripts/build_sidecar.py`) and frozen `forensic-engine.exe` probe | Executed locally with PyInstaller 6.22.3; `--capabilities` verified without Volatility and with a configured local `vol.exe` (detected as Volatility 3 Framework 2.28.2) | Local + `ci.yml` (`engine` job), `release.yml` |
+| PyInstaller freeze (`scripts/build_sidecar.py`) and frozen `forensic-engine.exe` probe | Executed locally with PyInstaller 6.22.3; `--capabilities` verified without Volatility and with a configured local `vol.exe` (detected as Volatility 3 Framework 2.28.2, 192 plugins discovered, Fast/Full profile plugins available, 12 optional and 2 gated plugins listed). The frozen probe reports `memory_plugins` and the build script requires the curated plugin catalog summary | Local + `ci.yml` (`engine` job), `release.yml` |
+| Curated memory plugin hardening | Engine tests cover registry/profile validation, required vs optional plugin failures, output caps, timeout process-tree cleanup, 10/49/netscan feature formulas, catalog parsing and artifacts with SHA-256; frontend tests cover profile/catalog availability and result details; frozen sidecar probe reports the catalog | Local + CI engine/frontend tests |
+| Updater progress window | Rust tests cover progress payload serialization, speed/ETA/percent/file-name helpers and channel endpoints; Vitest covers subscribe-before-install ordering, progress/speed/ETA, indeterminate downloads, stages, changelog/metadata, failure reporting and completion. The desktop window shows only backend `update:progress` events (no simulated progress) | Local + CI tests; end-to-end newer-version install remains a post-release VM check |
 | Startup pre-flight gate | Unit/component tests pass; rebuilt release EXE verified elevated and non-elevated (Access Denied), showed the "Starting engine..." progress state with entry disabled, then all required checks ready and entry enabled, and accepted a local Volatility 3 path (optional check ready, version shown, preference persisted) | Local + CI frontend tests |
 | Discord Rich Presence | Rust/Vitest tests cover allow-listed tokens, generic copy, logo asset serialization, route/job-phase mapping and the default/toggle setting; local IPC handshake (connect, set activity with the `forensic_detective_logo` large image, clear activity, close) verified against the running Discord desktop client using the committed public application ID | Local + CI tests |
 | `Cargo.lock` and SBOM input | `Cargo.lock` is committed and updated with dependency changes; `build_sbom.py --require-cargo-lock` reads it after the build. | Local + `release.yml` |
-| Live Volatility 3 memory-dump scoring | Capability detection verified against local `vol.exe` (2.28.2); no full memory image was available, so dump parsing/scoring was not executed | Requires a machine with Volatility 3 and a real memory image |
-| End-to-end signed installer download/verify/install | Installer and updater `.sig` generated locally on the `1.0.0-beta.1` build (trusted comment binds asset name and version `1.0.0-beta.1`); the signed beta `latest.json` feed now advertises `1.1.0-beta.1` from the versioned `v1.1.0-beta.1` prerelease, while the legacy `1.0beta` release retains the earlier `1.0.0-beta.1` manifest, and the installed `1.0.0-beta.1` build's live update check was verified against that earlier manifest. Downloading and installing the newer signed `1.1.0-beta.1` build through auto-update remains a post-release VM verification | Post-release verification checklist after a version bump + `v<version>` workflow run |
-| Real signed Sync Data Pack install with production keys | Format/verification logic tested (including a temporary Tauri-generated keypair); production-key release pack not built/published here | `release.yml` + manual install test |
-| GitHub Actions workflows | YAML and helper logic validated locally; the public repository's hosted CI/release workflows execute on GitHub, but the versioned `v*` release publishing path has not been triggered | GitHub Actions |
+| Live Volatility 3 memory-dump scoring | Exercised against `D:\AsyncRAT_Win10.mem` with Volatility 3 Framework 2.28.2 in both profiles before the Dec 26 memory retrain (then-active models #4/#5). Fast: 3 required plugins succeeded, model #5 returned `MALICIOUS` (risk 99.92, 5/10 features clamped). Full + optional `windows.netscan`: all 10 required plugins and netscan succeeded, 49 features computed, model #4 returned `BENIGN` (risk 0.01) with 34/49 features clamped. Current active models #18/#19 remain `failed_test`; see the validation notes below | Local verification with a real memory image; results remain subject to the active models' `failed_test` validation warning |
+| End-to-end signed installer download/verify/install | Installer and updater `.sig` generated locally on the `1.0.0-beta.1` build (trusted comment binds asset name and version `1.0.0-beta.1`); the signed beta `latest.json` feed now advertises `1.1.2-beta.1` from the versioned `v1.1.2-beta.1` prerelease, while the legacy `1.0beta` release retains the earlier `1.0.0-beta.1` manifest, and the installed `1.0.0-beta.1` build's live update check was verified against that earlier manifest. Downloading and installing the newer signed `1.1.2-beta.1` build through auto-update remains a post-release VM verification | Post-release verification checklist after a version bump + `v<version>` workflow run |
+| Real signed Sync Data Pack install with production keys | Format/verification logic tested locally (including a temporary Tauri-generated keypair); the release workflow builds and signs the production-key pack, while manual install verification remains a post-release checklist item | `release.yml` + manual install test |
+| GitHub Actions workflows | YAML and helper logic validated locally; the public repository's hosted CI/release workflows execute on GitHub, and the versioned `v*` release publishing path has been exercised for earlier beta tags (`v1.1.0-beta.1`, `v1.1.1-beta.1`) | GitHub Actions |
 | `gh release` publish path | Not executed locally (no `gh`/auth) | `release.yml` |
 | Code signing certificate (Authenticode) for the EXE/installer | Not configured in the repo; Tauri updater signatures (minisign) are used for updater trust. Authenticode signing would require an additional certificate secret and bundler config. | Out of scope until a certificate is provisioned |
 
@@ -138,6 +140,80 @@ In the bundled resources folder, the rebuilt sidecar is typically at
 | `FORENSIC_ENGINE_BIN` | Explicit frozen engine binary path. |
 | `FORENSIC_VOLATILITY_BIN` / `VOLATILITY_BIN` | Explicit Volatility 3 binary or `.py` entrypoint. |
 | `SOURCE_DATE_EPOCH` | Fixes timestamps in data-pack and SBOM packaging. |
+
+---
+
+## Real memory-image validation notes
+
+Local end-to-end memory-only Machine Test runs (no event channels or command-line
+scan requested) used Volatility 3 Framework 2.28.2 (`vol.exe`),
+`D:\AsyncRAT_Win10.mem` (2.00 GiB), a 900-second per-plugin timeout and
+10-second heartbeats. The models active during these live runs (before the
+Dec 26 memory retrain) were memory model #5 (`xgboost_memory_model`,
+10-feature partial) and model #4 (`xgboost_memory_full_model`, 49-feature
+full), both with `validation_status: failed_test`. The current active models
+after the retrain are #19 (10-feature partial, default) and #18 (49-feature
+full), both still `failed_test` with the note *Grouped 5-fold out-of-fold ROC
+AUC 1.0000 on 58,611 real rows (MalMem2022 + 15 Volatility-3 rows extracted
+from Vedaang/Zenodo raw dumps; case_id groups). External Test1/Test2/Test4
+previously scored BENIGN (0/3 parseable malicious captures detected; Test3
+could not be parsed). Those external captures were not re-scored after the
+retrain, so validation status remains failed_test.* The live runs observed
+below exercised plugin execution and scoring with #5/#4; they were not re-run
+with #18/#19.
+
+### Fast profile (`memory-partial-v1`, 10 features)
+
+- Exit code 0; all three required plugins succeeded: `windows.info` (20 rows,
+  29.9 s), `windows.pslist` (95 rows, 33.0 s), `windows.malfind` (2 rows,
+  802.6 s). Wall time was 909.7 s while local frontend/Rust tests ran
+  concurrently; an earlier baseline run on the same image took 538.6 s
+  (malfind 408.8 s).
+- 95 processes, 2 malfind regions, 2 injected PIDs. Model #5 was selected for
+  the exact 10-feature schema and returned `MALICIOUS` / `CRITICAL`, risk
+  99.92 (probability 0.9992), corroborated by `malfind injections=2`.
+- `windows.pslist` in this Volatility 3 build emitted `Handles: null` on the
+  image, so the raw partial handle features (`pslist.avg_handlers`,
+  `handles.nhandles`, `handles.avg_handles_per_proc`) were 0.0 rather than
+  invented values. Five features were clamped to the training p01/p99 bounds
+  (`pslist.nproc`, `pslist.avg_handlers`, `handles.nhandles`,
+  `handles.avg_handles_per_proc`, `malfind.protection`) and reported as a
+  `feature clamping` flag.
+- The `failed_test` model validation warning was present in the memory
+  warnings and UI payload. Three raw plugin artifacts, `memory_features.json`
+  and `scan_report.json` were written; every recorded SHA-256 matched the file
+  on disk. `unavailable_sources` was empty.
+
+### Full profile (`memory-full-v1`, 49 features) + optional `windows.netscan`
+
+- Exit code 0 in 1407.7 s (~23.5 min). All ten required plugins succeeded
+  (`windows.info` 20 rows/18.6 s, `windows.pslist` 95/16.5 s, `windows.malfind`
+  2/516.6 s, `windows.dlllist` 1158/19.7 s, `windows.handles` 28658/132.8 s,
+  `windows.ldrmodules` 38/67.9 s, `windows.psxview` 93/137.6 s,
+  `windows.modules` 190/13.5 s, `windows.svcscan` 38863/327.4 s,
+  `windows.callbacks` 320/62.2 s), plus the separately selected optional
+  `windows.netscan` (108 rows/61.4 s). Coverage reported
+  `plugin_completeness: 1.0` and `model_feature_completeness: 1.0`.
+- The 49-feature full model #4 was selected for the exact schema and returned
+  `BENIGN` / `LOW`, risk 0.01 (probability 0.0001), even though `windows.malfind`
+  reported 2 injected regions. 34 of 49 features were clamped to training
+  bounds (including `handles.*`, `svcscan.*`, `ldrmodules.*`, `modules.nmodules`,
+  `callbacks.*` and `malfind.protection`) and reported as a `feature clamping`
+  flag. This disagreement with the partial model on the same known-malicious
+  image is consistent with both models' `failed_test` validation status; the
+  full model's verdict must not be treated as reliable.
+- `windows.netscan` produced eight informative features reported separately
+  (`netscan.nconns` 108, TCP 38, UDP 70, listening 27, established 3, unique
+  remote ports 4, suspicious ports 0, avg per process 1.137) and an explicit
+  warning that they are excluded from the 49-feature model inputs.
+- The `failed_test` model validation warning was included. Eleven raw plugin
+  artifacts, `memory_features.json` and `scan_report.json` were written; every
+  recorded SHA-256 matched the file on disk. `unavailable_sources` was empty.
+
+No threshold change was performed. The retrain produced models #18/#19, which
+remain `failed_test` until externally validated; these runs verify plugin
+execution, feature computation, artifact hashing, coverage/failure reporting
+and honest warning propagation only.
 
 ---
 

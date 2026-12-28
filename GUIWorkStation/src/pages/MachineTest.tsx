@@ -28,6 +28,7 @@ import { useBootstrap } from "@/lib/queries";
 import { useAppStore } from "@/store/app";
 import { useJobStore } from "@/store/jobs";
 import { JobConsole } from "@/components/jobs/JobConsole";
+import { MemoryResultDetails } from "@/components/MemoryResultDetails";
 import { SysmonPanel } from "@/components/SysmonPanel";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
 import { Pill, ValidationBadge, VerdictBadge } from "@/components/ui/Badge";
@@ -42,6 +43,12 @@ import {
   cmdlineUnscoredReasons,
   flaggedProcessRows,
 } from "@/lib/scanOutput";
+import {
+  memoryCatalog,
+  memoryGatedPlugins,
+  memoryOptionalPlugins,
+  memoryProfileOptions,
+} from "@/lib/memoryPlugins";
 import { cn } from "@/lib/cn";
 import type { MachineScanResult } from "@/types";
 
@@ -83,6 +90,8 @@ export function MachineTest() {
   const [scanCmdline, setScanCmdline] = useState(true);
   const [memoryDumpPath, setMemoryDumpPath] = useState("");
   const [memoryTimeoutSeconds, setMemoryTimeoutSeconds] = useState(300);
+  const [memoryProfile, setMemoryProfile] = useState("fast");
+  const [memoryOptionalSelection, setMemoryOptionalSelection] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
 
@@ -97,6 +106,21 @@ export function MachineTest() {
   const engineReady = Boolean(caps?.backend_available) && !preview;
   const running = activeJob?.status === "running";
   const result = activeJob?.status === "succeeded" ? (activeJob.result as MachineScanResult | null) : null;
+
+  const memoryPluginSummary = memoryCatalog(caps);
+  const memoryProfiles = useMemo(() => memoryProfileOptions(memoryPluginSummary), [memoryPluginSummary]);
+  const activeMemoryProfile = memoryProfiles.find((item) => item.id === memoryProfile) ?? memoryProfiles[0];
+  const optionalMemoryPlugins = useMemo(
+    () => memoryOptionalPlugins(memoryPluginSummary),
+    [memoryPluginSummary],
+  );
+  const gatedMemoryPlugins = useMemo(
+    () => memoryGatedPlugins(memoryPluginSummary),
+    [memoryPluginSummary],
+  );
+  const memoryProfileUnavailable = activeMemoryProfile?.available === false;
+  const memoryProfileBlocksScan = Boolean(memoryDumpPath.trim()) && memoryProfileUnavailable;
+  const memoryProfileMissing = activeMemoryProfile?.missingPlugins ?? [];
 
   const savingRef = useRef<string | null>(null);
   useEffect(() => {
@@ -139,6 +163,12 @@ export function MachineTest() {
     setChannels((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   };
 
+  const toggleOptionalPlugin = (name: string) => {
+    setMemoryOptionalSelection((current) =>
+      current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
+    );
+  };
+
   const pickDump = async () => {
     const selected = await api.chooseFile("Select an existing memory image", [
       { name: "Memory images", extensions: ["raw", "dmp", "img", "mem", "vmem", "bin"] },
@@ -178,6 +208,8 @@ export function MachineTest() {
       scan_cmdline: scanCmdline,
       memory_dump_path: memoryDumpPath.trim() || null,
       memory_timeout_seconds: memoryTimeoutSeconds,
+      memory_profile: memoryProfile,
+      memory_optional_plugins: memoryOptionalSelection,
       volatility_path: volatilityPath.trim() || null,
     });
   };
@@ -370,6 +402,58 @@ export function MachineTest() {
                   </div>
                 )}
               </div>
+              {memoryPluginSummary && (
+                <div className="mt-3 rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-semibold text-mist-100">Curated Volatility plugin catalog</div>
+                      <p className="mt-1 text-[10.5px] leading-relaxed text-mist-500">
+                        Machine Test only runs allow-listed plugins.{" "}
+                        {memoryPluginSummary.discovered_count} Volatility plugin path(s) were discovered through{" "}
+                        <span className="font-mono">vol --help</span>.
+                      </p>
+                    </div>
+                    <Pill tone={memoryPluginSummary.discovered ? "mint" : "amber"} dot>
+                      {memoryPluginSummary.discovered
+                        ? `${memoryPluginSummary.discovered_count} discovered`
+                        : "not probed"}
+                    </Pill>
+                  </div>
+                  {memoryPluginSummary.error && (
+                    <p className="mt-2 text-[10.5px] leading-relaxed text-amber-300">
+                      {memoryPluginSummary.error}
+                    </p>
+                  )}
+                  {memoryPluginSummary.catalog_parsed && (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {memoryProfiles.map((profile) => (
+                        <div key={profile.id} className="rounded-lg border border-white/6 bg-white/[0.02] px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-mist-100">{profile.label}</span>
+                            <Pill tone={profile.available ? "mint" : "amber"}>
+                              {profile.available ? "available" : "missing plugins"}
+                            </Pill>
+                          </div>
+                          <div className="mt-1 text-[10px] leading-relaxed text-mist-500">
+                            {profile.featureCount} feature(s) · {profile.schema}
+                          </div>
+                          {profile.available === false && profile.missingPlugins.length > 0 && (
+                            <div className="mt-1 break-all font-mono text-[9.5px] text-amber-300">
+                              Missing: {profile.missingPlugins.join(", ")}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {gatedMemoryPlugins.length > 0 && (
+                    <p className="mt-2 text-[10px] leading-relaxed text-mist-500">
+                      Gated, never selected automatically:{" "}
+                      {gatedMemoryPlugins.map((item) => item.name).join(", ")} (require analyst-supplied YARA rules).
+                    </p>
+                  )}
+                </div>
+              )}
             </>
           )}
         </Panel>
@@ -462,30 +546,109 @@ export function MachineTest() {
                   ? `Volatility is available${caps.volatility_version ? ` (${caps.volatility_version})` : ""}. The existing image will be parsed without modifying it into an evidence subfolder.`
                   : "Volatility (vol) is not available yet. Locate vol.exe in the Volatility 3 field above (or add it to PATH), then refresh. A memory image can still be recorded as a path, but it will be reported as an unavailable source rather than silently skipped or fabricated."}
               </p>
-              <div className="mt-3">
-                <label className="label" htmlFor="memory-timeout">Volatility timeout per plugin</label>
-                <select
-                  id="memory-timeout"
-                  value={memoryTimeoutSeconds}
-                  onChange={(event) => setMemoryTimeoutSeconds(Number(event.target.value))}
-                  className="input"
-                >
-                  {[300, 600, 900, 1800].map((seconds) => (
-                    <option key={seconds} value={seconds}>
-                      {seconds / 60} minutes{seconds === 300 ? " (default)" : ""}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
-                  <span className="font-mono">windows.pslist</span> and{" "}
-                  <span className="font-mono">windows.malfind</span> each run separately. Raise this for large
-                  images; elapsed heartbeats are logged to the engine console while Volatility runs.
-                </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="memory-profile">Memory analysis profile</label>
+                  <select
+                    id="memory-profile"
+                    value={memoryProfile}
+                    onChange={(event) => setMemoryProfile(event.target.value)}
+                    className="input"
+                  >
+                    {memoryProfiles.map((profile) => (
+                      <option key={profile.id} value={profile.id}>
+                        {profile.label}
+                        {profile.available === false ? " — unavailable" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="memory-timeout">Volatility timeout per plugin</label>
+                  <select
+                    id="memory-timeout"
+                    value={memoryTimeoutSeconds}
+                    onChange={(event) => setMemoryTimeoutSeconds(Number(event.target.value))}
+                    className="input"
+                  >
+                    {[300, 600, 900, 1800].map((seconds) => (
+                      <option key={seconds} value={seconds}>
+                        {seconds / 60} minutes{seconds === 300 ? " (default)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+              {activeMemoryProfile && (
+                <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-500">
+                  {activeMemoryProfile.description}
+                </p>
+              )}
+              {memoryProfileUnavailable && (
+                <div className="mt-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] px-3 py-2 text-[10.5px] leading-relaxed text-amber-200">
+                  The selected memory profile is not fully available in this Volatility 3 build.
+                  {memoryProfileMissing.length > 0 ? ` Missing: ${memoryProfileMissing.join(", ")}.` : ""} A memory
+                  scan can still be attempted, and the engine will report the exact missing plugin(s) instead of
+                  fabricating features.
+                </div>
+              )}
+              <p className="mt-2 text-[10.5px] leading-relaxed text-mist-500">
+                Each selected plugin runs in an isolated Volatility process. Raise the timeout for large images;
+                elapsed heartbeats, per-plugin status and coverage are recorded while Volatility runs.
+              </p>
+              {optionalMemoryPlugins.length > 0 && (
+                <div className="mt-3">
+                  <div className="label">Optional deep diagnostics (not model inputs)</div>
+                  <p className="mt-1 text-[10.5px] leading-relaxed text-mist-500">
+                    Selected plugins run in addition to the profile. Their failures are reported as incomplete
+                    coverage with warnings; the model feature vector is unaffected.{" "}
+                    <span className="font-mono">windows.netscan</span> adds informative network features only.
+                  </p>
+                  <div className="mt-2 grid gap-1.5">
+                    {optionalMemoryPlugins.map((plugin) => {
+                      const disabled = !plugin.available;
+                      const checked = memoryOptionalSelection.includes(plugin.name);
+                      return (
+                        <label
+                          key={plugin.name}
+                          title={plugin.purpose || plugin.label}
+                          className={cn(
+                            "flex items-start gap-2.5 rounded-lg border px-2.5 py-2 text-[10.5px] transition",
+                            disabled
+                              ? "cursor-not-allowed border-white/5 bg-white/[0.01] text-mist-500 opacity-75"
+                              : checked
+                                ? "cursor-pointer border-violet-400/25 bg-violet-400/[0.06] text-mist-100"
+                                : "cursor-pointer border-white/6 bg-white/[0.018] text-mist-300 hover:border-white/12",
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={disabled}
+                            onChange={() => toggleOptionalPlugin(plugin.name)}
+                            className="mt-0.5 h-3.5 w-3.5 accent-violet-400"
+                          />
+                          <span className="min-w-0">
+                            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span className="font-mono text-mist-100">{plugin.name}</span>
+                              <span className="text-mist-400">{plugin.label}</span>
+                              {!plugin.available && (
+                                <span className="font-mono text-[9px] text-amber-300">
+                                  not listed by vol --help
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
-              <button type="button" className="btn btn-primary" onClick={() => void startScan()} disabled={running || preview || !engineReady || (channels.length === 0 && !scanCmdline && !memoryDumpPath.trim())}>
+              <button type="button" className="btn btn-primary" onClick={() => void startScan()} disabled={running || preview || !engineReady || memoryProfileBlocksScan || (channels.length === 0 && !scanCmdline && !memoryDumpPath.trim())}>
                 {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}
                 {running ? "Scan in progress…" : "Run Machine Test"}
               </button>
@@ -662,7 +825,10 @@ export function MachineTest() {
                     {!data ? (
                       <p className="mt-3 text-xs text-mist-500">No result block returned for this source.</p>
                     ) : !available ? (
-                      <p className="mt-3 text-xs leading-relaxed text-mist-400">{String(data.reason || "Source was not available for this scan.")}</p>
+                      <div className="mt-3 space-y-3">
+                        <p className="text-xs leading-relaxed text-mist-400">{String(data.reason || "Source was not available for this scan.")}</p>
+                        {name === "memory" && <MemoryResultDetails data={data} />}
+                      </div>
                     ) : (
                       <div className="mt-3 space-y-3">
                         {modelMeta && (
@@ -691,6 +857,7 @@ export function MachineTest() {
                           </p>
                         )}
                         {Boolean(data.summary) && <p className="text-[11.5px] leading-relaxed text-mist-300">{String(data.summary)}</p>}
+                        {name === "memory" && <MemoryResultDetails data={data} />}
                         {Array.isArray(data.corroboration_reasons) && data.corroboration_reasons.length > 0 && (
                           <ul className="space-y-1 text-[11px] text-mist-300">
                             {(data.corroboration_reasons as unknown[]).map((reason, i) => (

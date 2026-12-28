@@ -161,6 +161,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.skip_probe:
         capabilities = probe_binary(target)
+        memory_plugins = capabilities.get("memory_plugins")
+        profiles = memory_plugins.get("profiles") if isinstance(memory_plugins, dict) else None
+        fast_profile = profiles.get("fast") if isinstance(profiles, dict) else None
+        full_profile = profiles.get("full") if isinstance(profiles, dict) else None
         summary = {
             "platform": capabilities.get("platform"),
             "python_version": capabilities.get("python_version"),
@@ -171,11 +175,22 @@ def main(argv: list[str] | None = None) -> int:
             "wevtutil_available": capabilities.get("wevtutil_available"),
             "powershell_available": capabilities.get("powershell_available"),
             "memory_requires_volatility": capabilities.get("memory_requires_volatility"),
+            "memory_plugin_catalog": {
+                "discovered": memory_plugins.get("discovered") if isinstance(memory_plugins, dict) else None,
+                "discovered_count": memory_plugins.get("discovered_count") if isinstance(memory_plugins, dict) else None,
+                "fast_available": fast_profile.get("available") if isinstance(fast_profile, dict) else None,
+                "full_available": full_profile.get("available") if isinstance(full_profile, dict) else None,
+                "full_missing_plugins": full_profile.get("missing_plugins") if isinstance(full_profile, dict) else None,
+                "error": memory_plugins.get("error") if isinstance(memory_plugins, dict) else "missing",
+            },
             "read_only": capabilities.get("read_only"),
         }
         print("Capability probe:", json.dumps(summary, ensure_ascii=False))
         if not capabilities.get("read_only", False):
             print("Frozen sidecar did not report read_only=true", file=sys.stderr)
+            return 1
+        if not isinstance(memory_plugins, dict) or not isinstance(memory_plugins.get("profiles"), dict):
+            print("Frozen sidecar did not report the curated memory plugin catalog", file=sys.stderr)
             return 1
 
     return 0

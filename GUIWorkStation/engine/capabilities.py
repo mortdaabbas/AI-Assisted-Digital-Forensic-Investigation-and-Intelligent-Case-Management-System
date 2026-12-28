@@ -9,6 +9,8 @@ import subprocess
 import sys
 from typing import Any
 
+from memory_plugins import parse_volatility_plugins, plugin_catalog_summary
+
 
 def _which(*names: str) -> str | None:
     for name in names:
@@ -110,8 +112,12 @@ def _decode_probe_output(raw: bytes) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
-def _volatility_version(vol_path: str, vol_prefix: list[str]) -> str:
-    """Confirm a resolved executable actually starts as Volatility 3."""
+def _volatility_probe(vol_path: str, vol_prefix: list[str]) -> tuple[str, list[str]]:
+    """Confirm a resolved executable starts as Volatility 3 and list its plugins.
+
+    One ``--help`` call yields both the version banner and the installed plugin
+    catalog, which is parsed into the curated plugin availability contract.
+    """
     try:
         completed = subprocess.run(
             [vol_path, *vol_prefix, "--help"],
@@ -139,6 +145,12 @@ def _volatility_version(vol_path: str, vol_prefix: list[str]) -> str:
     )
     if version is None:
         raise RuntimeError("the executable did not respond like Volatility 3")
+    return version, parse_volatility_plugins(output)
+
+
+def _volatility_version(vol_path: str, vol_prefix: list[str]) -> str:
+    """Confirm a resolved executable actually starts as Volatility 3."""
+    version, _plugins = _volatility_probe(vol_path, vol_prefix)
     return version
 
 
@@ -181,12 +193,15 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
         reasons.append(volatility_error)
     volatility_available = bool(vol_path)
     volatility_version: str | None = None
+    volatility_plugins: list[str] = []
+    volatility_plugin_error: str | None = None
     if vol_path and run_probes:
         try:
-            volatility_version = _volatility_version(vol_path, vol_prefix)
+            volatility_version, volatility_plugins = _volatility_probe(vol_path, vol_prefix)
         except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+            volatility_plugin_error = f"Volatility 3 at {vol_path} could not be started: {error}."
             reasons.append(
-                f"Volatility 3 at {vol_path} could not be started: {error}. "
+                f"{volatility_plugin_error} "
                 "Existing memory images are reported as an unavailable source."
             )
             vol_path = None
@@ -195,8 +210,29 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
     if not volatility_available and not volatility_error and not any(
         reason.startswith("Volatility 3") for reason in reasons
     ):
+        if run_probes:
+            volatility_plugin_error = (
+                "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
+            )
         reasons.append(
             "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
+        )
+    if volatility_available and run_probes:
+        memory_plugins = plugin_catalog_summary(
+            volatility_plugins,
+            error=None if volatility_plugins else "Volatility --help did not list any plugins.",
+        )
+    elif volatility_available:
+        memory_plugins = plugin_catalog_summary(
+            [],
+            error="Volatility plugin catalog was not probed (capability probes disabled).",
+        )
+    else:
+        memory_plugins = plugin_catalog_summary(
+            [],
+            error=volatility_plugin_error
+            or volatility_error
+            or "Volatility 3 is unavailable; the plugin catalog could not be probed.",
         )
 
     if not is_windows:
@@ -210,6 +246,7 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
         "evtx_available": evtx_available,
         "volatility_available": volatility_available,
         "volatility_version": volatility_version,
+        "memory_plugins": memory_plugins,
         "wevtutil_available": wevtutil_available,
         "powershell_available": powershell_available,
         "memory_requires_volatility": True,

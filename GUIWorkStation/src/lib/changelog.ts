@@ -16,6 +16,20 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "1.1.2-beta.1",
+    label: "1.1.2beta",
+    date: "2026-12-28",
+    changes: [
+      "Hardened Volatility 3 memory scanning with a curated plugin allow-list: Fast profile = windows.info + windows.pslist + windows.malfind (10-feature partial model); Full profile = windows.info + nine scoring plugins (pslist, malfind, dlllist, handles, ldrmodules, psxview, modules, svcscan, callbacks; 49-feature model).",
+      "Added optional deep memory plugins (netscan, psscan, pstree, cmdline, netstat, privileges, modscan, driverscan, mutantscan, svclist, vadinfo, filescan) selectable at scan time; gated YARA plugins are listed but never run without analyst-supplied rules.",
+      "Each memory plugin runs in an isolated process with a configurable 5-30 minute timeout, 10-second elapsed heartbeats, per-plugin output caps and process-tree cleanup on timeout or cap breach. Required failures fail memory with the plugin named; optional failures/skips continue with explicit warnings and incomplete coverage, never silent zero-fill.",
+      "Memory scans now write raw memory_<plugin>.vol.json artifacts and memory_features.json with SHA-256 hashes, report per-plugin status/rows/elapsed/error and profile coverage in Machine Test, and surface informative netscan details separately from model features.",
+      "Includes all new training/retrain work on main: Memory models #18/#19 retrained on 58,611 real rows (MalMem2022 plus Volatility-3-extracted dump rows; 49-feature full and 10-feature partial; validation remains failed_test — external captures were not re-scored after retrain, 0/3 parseable malicious captures detected before it), Command Line retrained on real MalMem2022, Cerberus Trace NLME and attack_data-only rows, and Event Log retrained with Splunk attack_data plus OTRF Security-Datasets rows. Event Log and Command Line remain validated_oof; thresholds stay 80 MALICIOUS / 65-55 SUSPICIOUS.",
+      "Frozen forensic-engine sidecar capability probe now reports the parsed Volatility 3 plugin catalog (discovered/available/missing/gated) and the PyInstaller spec bundles the new curated plugin registry.",
+      "Version bumped to 1.1.2beta (1.1.2-beta.1); signed beta-channel update from 1.1.1-beta.1.",
+    ],
+  },
+  {
     version: "1.1.1-beta.1",
     label: "1.1.1beta",
     date: "2026-12-28",

@@ -35,6 +35,21 @@ locally running Discord desktop client, as described below.
   already-existing memory dump. Machine Test scans never stop/terminate
   processes, delete or modify logs/registry/files, change services, firewall/AV
   settings or host configuration, quarantine, or capture memory itself.
+- **Curated memory plugin allow-list:** Machine Test never runs every
+  Volatility plugin. It probes `vol --help` and runs only the curated Fast
+  (`windows.info` + `windows.pslist` + `windows.malfind`, 10-feature partial
+  vector) or Full (`windows.info` + nine scoring families, 49-feature vector)
+  profile, plus explicitly selected optional deep plugins. Gated YARA plugins
+  are listed but never selected because they require analyst-supplied rules.
+  Registry dumping, `dumpfiles`, `hashdumps` and YARA scans without explicit
+  rules/inputs are not run. Each plugin runs in an isolated subprocess with
+  stdout/stderr redirected to bounded temporary files, a per-plugin timeout,
+  an output-size cap and process-tree termination on timeout/cap violation.
+  Required plugin absence/failure makes memory unavailable with the exact
+  plugin name; optional plugin failure continues with explicit warnings and
+  incomplete coverage. Raw per-plugin JSON and `memory_features.json` are
+  written into the fresh scan directory and hashed; missing feature evidence
+  is never silently zero-filled.
 - **Optional Sysmon installation is separate, explicit and audited:** when
   Sysmon is missing, Machine Test offers an `Install Sysmon` control that opens
   a confirmation dialog. Nothing happens until the analyst accepts the Microsoft
@@ -57,10 +72,12 @@ locally running Discord desktop client, as described below.
   `<workspace>/evidence/machine_scans/<scan_id>/` created with
   `mkdir(exist_ok=False)`; each artifact is recorded in `ws_scan_artifacts`
   with engine, kind, name, path, **SHA-256** and size.
-- **Honest unavailability:** missing tools, denied channels, missing dumps and
-  missing Volatility are reported in `unavailable_sources`; the engine block
-  is marked `available: false` and is never counted as benign evidence. See
-  `docs/ENGINE_PROTOCOL.md`.
+- **Honest unavailability:** missing tools, denied channels, missing dumps,
+  missing Volatility and missing/failed required memory plugins (with the exact
+  plugin name) are reported in `unavailable_sources`; the engine block is
+  marked `available: false` and is never counted as benign evidence. Optional
+  memory plugin failures/unavailability are surfaced as warnings with
+  incomplete coverage. See `docs/ENGINE_PROTOCOL.md`.
 - **Reports** written with `write_report` are written atomically (temp file +
   rename with backup/restore on Windows), re-read to verify the written
   SHA-256 matches the content, and recorded in the audit log
@@ -182,7 +199,7 @@ Table `ws_audit_log` (see `src-tauri/src/db.rs`):
 | `report_exported` | Report exported with path, byte count and verified SHA-256. |
 | `update_check_failed` | Updater check failed (error text, current version). |
 | `update_available` / `update_checked` | Updater check found an update / confirmed up to date (versions, URL, notes ≤ 1000 chars). |
-| `update_install_started` / `update_installed` / `update_install_failed` | Signed installer flow outcomes (`verified_signature: true` on success). |
+| `update_install_started` / `update_verified` / `update_installed` / `update_install_failed` | Signed installer flow outcomes: start records channel/endpoint/current version/target/URL after explicit confirmation; verification success records `verified_signature: true` and download byte counts; install success records `verified_signature: true` after the installer handoff; failure records the error and byte progress. |
 | `sysmon_install_started` / `sysmon_installed` / `sysmon_install_failed` | Explicitly confirmed optional Sysmon installation: start records EULA acceptance, prior status, source URL and bundled config hash; success records verified Microsoft Authenticode details, zip/exe/config SHA-256, installer output and post-install service/driver/channel status; failure records the error. |
 
 Audit failures are best-effort in the sense that they never silently mask the
@@ -217,11 +234,20 @@ re-sync cannot reintroduce them.
 ## Updates and signing security
 
 - Updater checks and installs occur only in the desktop runtime; results are
-  audited. Installation requires an explicit `window.confirm` in Settings
-  after the update is found. Cancelling performs no download/install.
-- `install_update` re-checks the endpoint and passes the verified manifest to
-  `download_and_install`; Tauri verifies the signature with the embedded
-  public key before launching the NSIS installer (`installMode: passive`).
+  audited. Installation requires an explicit click on *Install update…* in
+  Settings after the update is found; that action opens the progress dialog
+  and starts the download. No update is downloaded or installed before that
+  click.
+- `install_update` re-checks the signed manifest endpoint, emits staged
+  `update:progress` events from real download/verify/install callbacks
+  (`checking` → `downloading` → `verifying` → `installing` →
+  `completed`/`failed`), calls Tauri `Update::download` (which verifies the
+  signature with the embedded public key and fails closed) and only then
+  `Update::install(bytes)` (which re-verifies and launches the NSIS installer
+  with `installMode: passive`). The progress window shows release metadata,
+  changelog, real byte/speed/ETA progress (indeterminate without
+  `Content-Length`), stages and honest failures; it never simulates progress
+  and cannot be closed while active. Browser preview refuses to install.
 - The update URL is fixed to the configured GitHub Releases endpoint; there is
   no user-supplied URL input.
 - Release secrets (`TAURI_SIGNING_PRIVATE_KEY`,
@@ -254,6 +280,7 @@ Full signing workflow: [UPDATER_AND_SIGNING.md](UPDATER_AND_SIGNING.md).
   previous dead `autoSync` toggle was removed; sync is manual by design.
 - Update check on desktop runs automatically once per mount of TopBar plus a
   manual Check button against the fixed public GitHub Releases channel
-  endpoints; nothing is downloaded or installed until the analyst confirms
-  **Install update** in Settings, and the installer signature is verified
-  before execution.
+  endpoints; nothing is downloaded or installed until the analyst clicks
+  **Install update…** in Settings, which opens the progress window and invokes
+  the signed updater. The installer signature is verified before execution,
+  and the progress window reports only real backend events or honest errors.

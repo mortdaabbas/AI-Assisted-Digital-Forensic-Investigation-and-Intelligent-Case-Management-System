@@ -1,6 +1,6 @@
 # AI-Assisted Digital Forensic Investigation and Intelligent Case Management System — Forensic Workstation (`GUIWorkStation/`)
 
-> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.1beta (`1.1.0-beta.1`)  
+> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.1.2beta (`1.1.2-beta.1`)  
 > **Created by:** [Abdullah Fadil Korjy](https://github.com/lllFreemanlll) ([@lllFreemanlll](https://github.com/lllFreemanlll)) and [Mortada Abbas Fadil](https://github.com/mortdaabbas) ([@mortdaabbas](https://github.com/mortdaabbas), contributor)  
 > **Platform:** Windows x64 desktop application (Tauri v2)
 
@@ -44,7 +44,7 @@ install through the setup executable.
 Release and update notes:
 
 - Release assets are downloaded from the public GitHub **Releases** page. The
-  versioned `v1.1.0-beta.1` prerelease hosts the setup executable, `.sig`, Sync
+  versioned `v1.1.2-beta.1` prerelease hosts the setup executable, `.sig`, Sync
   Data Pack, SBOM, signed `latest.json` and `SHA256SUMS.txt`; the legacy
   `1.0beta` release keeps the earlier `1.0.0-beta.1` assets. The rolling `beta`
   prerelease serves the current beta updater manifest at
@@ -55,9 +55,9 @@ Release and update notes:
   signed release is announced, **Install update** downloads the installer from
   the signed manifest, verifies its updater signature against the embedded
   production public key, runs the NSIS installer in passive mode and restarts
-  only after explicit confirmation. Installed `1.0.0-beta.1` builds can check
-  the beta channel for `1.1.0-beta.1`; the current `1.1.0-beta.1` manifest and
-  build report up to date. Publishing a newer version requires a version bump
+  only after explicit confirmation. Installed `1.0.0-beta.1` and `1.1.1-beta.1`
+  builds can check the beta channel for `1.1.2-beta.1`; the current
+  `1.1.2-beta.1` manifest and build report up to date. Publishing a newer version requires a version bump
   and a signed `v<version>` release workflow run.
 - The installer is Tauri-updater-signed (signature verifies installer bytes) but
   has no Authenticode certificate, so SmartScreen may show **“Unknown
@@ -75,7 +75,7 @@ Release and update notes:
 | **Welcome / Splash** | Pre-flight entry gate. The desktop startup gate first requires an elevated Administrator token (otherwise an **Access Denied** screen offers *Restart as Administrator* / *Exit* / *Recheck privileges*). Before entering Welcome, the EXE runs the live sidecar capability probe (with a **Starting engine...** elapsed-time progress state) and requires a working Python engine, XGBoost/pandas/numpy/scikit-learn, python-evtx, host safety guard and SQLite integrity/audit check. Required failures or a pending probe disable entry (and the Enter shortcut); optional host tools are reported honestly and a local Volatility 3 executable can be located here or in Settings. |
 | **Dashboard** | Case/finding overview with a 3D Evidence Constellation (with an automatic 2D fallback and a manual "disable 3D" preference). |
 | **Cases / Dossiers** | Browse case records, findings, linked evidence and per-case detail. |
-| **Machine Test** | Live acquisition of this PC without changing it during a scan: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. When Sysmon is missing, a separate **Install Sysmon** action requires accepting the Microsoft Sysinternals license terms and explicit confirmation, then downloads the official archive over HTTPS, verifies the Microsoft Authenticode signature before execution, installs a bundled conservative config and records the change in the audit log. Normal scans never install Sysmon automatically. |
+| **Machine Test** | Live acquisition of this PC without changing it during a scan: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Memory parsing uses a curated Volatility plugin allow-list with **Fast** (`windows.info` + `windows.pslist` + `windows.malfind`, 10-feature partial vector) or **Full** (`windows.info` + nine scoring plugin families, 49-feature vector) profiles plus separately selected optional deep plugins; each plugin runs in an isolated subprocess with timeout/output caps, raw JSON artifacts are hashed, and missing/failed required plugins make memory honestly unavailable while optional failures show incomplete coverage. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. When Sysmon is missing, a separate **Install Sysmon** action requires accepting the Microsoft Sysinternals license terms and explicit confirmation, then downloads the official archive over HTTPS, verifies the Microsoft Authenticode signature before execution, installs a bundled conservative config and records the change in the audit log. Normal scans never install Sysmon automatically. |
 | **Scan History** | Every completed scan is saved **unlabelled**. Analysts assign ground-truth labels; labelled scans are staged into new immutable, versioned datasets. |
 | **Training Studio** | Native dataset picker + drag-and-drop, schema validation, SHA-256 hashing, grouped-split checks, streaming phase/log console, cancellation, and candidate-only outputs. Never overwrites active models. |
 | **Test Bench** | Single-capture and batch testing with per-engine probabilities, verdicts, flags, evidence, honest validation warnings, and JSON/HTML reports. |
@@ -174,7 +174,7 @@ GUIWorkStation/
 ├── src/test/                Vitest unit tests
 ├── public/                  Static preview data and logo
 ├── engine/                  Python sidecar package + pinned requirements
-│   └── tests/               Python unittest suite (154 tests)
+│   └── tests/               Python unittest suite (175 tests)
 ├── scripts/
 │   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
 │   ├── build_seed_db.py     Clean seed DB + browser preview payload
@@ -255,25 +255,25 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
   such as `1.0.0`).
 - **Beta channel:** `https://github.com/<owner>/<repo>/releases/download/beta/latest.json`,
   published from a rolling `beta` prerelease carrying only `latest.json`. Each
-  versioned prerelease tag (for example `v1.1.0-beta.1`) keeps its immutable
+  versioned prerelease tag (for example `v1.1.2-beta.1`) keeps its immutable
   installer + `.sig` and its manifest points at that versioned tag.
 - **In-app selector:** Settings → *Signed app updates* offers **Auto / Stable /
   Beta**. Auto resolves to beta for prerelease versions (the current
-  `1.1.0-beta.1` build) and stable for plain versions. Installation always
+  `1.1.2-beta.1` build) and stable for plain versions. Installation always
   requires explicit confirmation and signature verification.
 - **Release pipeline:** pushing a `v<version>` tag matching
   `tauri.conf.json` triggers `.github/workflows/release.yml`, which freezes the
   sidecar, builds the EXE, builds and signs the custom NSIS installer, packages
   the Sync Data Pack/SBOM/checksums/`latest.json`, and publishes the versioned
   release plus (for beta) the rolling `beta` prerelease.
-- **Current release feed:** the versioned `v1.1.0-beta.1` prerelease holds the
-  signed `1.1.0-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums and
+- **Current release feed:** the versioned `v1.1.2-beta.1` prerelease holds the
+  signed `1.1.2-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums and
   `latest.json`; the rolling `beta` prerelease serves the same signed
   `latest.json` at the beta endpoint. The legacy `1.0beta` release keeps the
   earlier `1.0.0-beta.1` installer and manifest (and serves it at the stable
   endpoint while it remains the latest non-prerelease release). Installed
-  `1.0.0-beta.1` builds are offered `1.1.0-beta.1` on the beta channel; the
-  `1.1.0-beta.1` build reports up to date.
+  `1.0.0-beta.1` and `1.1.1-beta.1` builds are offered `1.1.2-beta.1` on the
+  beta channel; the `1.1.2-beta.1` build reports up to date.
 - **In-app installer pull:** after explicit confirmation in Settings, the
   Tauri updater downloads the signed installer from the manifest URL, verifies
   its signature before execution and launches it in passive mode; evidence and
@@ -298,8 +298,8 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 
 ## Version and branding
 
-- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.1beta`.
-- Package versions: `1.1.0-beta.1` in `package.json`, `src-tauri/Cargo.toml`
+- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.1.2beta`.
+- Package versions: `1.1.2-beta.1` in `package.json`, `src-tauri/Cargo.toml`
   and `src-tauri/tauri.conf.json`.
 - Visual identity: dark detective / cyber / Mesopotamian theme — ziggurat,
   eight-pointed star and cuneiform/circuit motifs in bronze/gold (`#CFA55E`
@@ -319,29 +319,35 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.15.2 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (12 files / 61 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (14 files / 77 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while
   required checks fail or are still loading, Enter shortcut ignored,
   Volatility path re-probe and persistence), the update channel API/types,
+  the update install progress dialog (real backend events, stages,
+  metadata/changelog, speed/ETA, indeterminate downloads, honest failures),
+  memory profile selection/catalog availability/result details,
   optional Sysmon EULA-gated confirmation/cancel/error/disabled-state flows,
   validation scope/warnings/policy notices, Log Changes, and Discord presence
   route/job-phase mapping plus the default enabled setting.
-- Engine: `python -m unittest discover -s engine/tests` (154 tests, including
-  UTF-8 protocol under a CP1252 host locale, Volatility heartbeat/timeout
-  reporting and frozen-build `.py` handling).
+- Engine: `python -m unittest discover -s engine/tests` (175 tests, including
+  UTF-8 protocol under a CP1252 host locale, curated memory plugin registry,
+  profiles, 10/49/netscan feature formulas, isolated plugin runner
+  failure/output-cap/timeout cleanup, Volatility heartbeat/timeout reporting
+  and frozen-build `.py` handling).
 - Release/data-pack helper scripts: `python -m unittest discover -s
   scripts/tests` (16 tests, including stable/beta updater manifest channels)
   plus workflow YAML validation.
-- Rust: `cargo test --lib` (32 tests, including lossy stream reading, UTF-8
+- Rust: `cargo test --lib` (34 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
   command guard, capability cache/prewarm cancellation, updater channel
-  selection, optional Sysmon Microsoft-signature/official-host/conservative-
-  config/zip-extraction checks and Discord presence token allow-listing/copy
-  checks), release build and full `tauri build --bundles nsis --ci` using
-  the production updater key patched in temporarily (the committed
-  `tauri.conf.json` keeps the placeholder).
+  selection and progress payload/formatting helpers, optional Sysmon
+  Microsoft-signature/official-host/conservative-config/zip-extraction checks
+  and Discord presence token allow-listing/copy checks), release build and
+  full `tauri build --bundles nsis --ci` using the production updater key
+  patched in temporarily (the committed `tauri.conf.json` keeps the
+  placeholder).
 - Discord Rich Presence: local Discord desktop IPC handshake (connect, set
   activity with the `forensic_detective_logo` large-image asset, clear activity, close)
   verified against the running Discord desktop client with the committed
@@ -349,7 +355,18 @@ with MSVC, WebView2, PyInstaller 6.22.3):
 - Frozen sidecar: PyInstaller one-folder build of
   `resources/engine/forensic-engine.exe` + `_internal/` and `--capabilities`
   probe with and without a configured Volatility 3 path (reports
-  `xgboost_version` and `volatility_version`).
+  `xgboost_version` and `volatility_version`; with Volatility 3 Framework
+  2.28.2 configured it reports 192 discovered plugins, curated Fast/Full
+  profiles available, 12 optional and 2 gated plugins).
+- Live memory-dump scoring: memory-only Machine Test runs against
+  `D:\AsyncRAT_Win10.mem` with Volatility 3 Framework 2.28.2 in Fast (3
+  required plugins succeeded; then-active model #5 returned `MALICIOUS`, risk
+  99.92, with 5/10 features clamped) and Full + optional `windows.netscan` (all
+  10 required plugins and netscan succeeded, 49 features computed; then-active
+  model #4 returned `BENIGN`, risk 0.01 with 34/49 features clamped) profiles. Every per-plugin, `memory_features.json`
+  and `scan_report.json` SHA-256 matched; both runs included the active models'
+  `failed_test` warning and the full run reported netscan features separately.
+  See [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md).
 - Rebuilt release EXE: launched elevated and verified through the WebView2
   runtime. A non-elevated launch shows the Access Denied screen; the elevated
   launch shows "Starting engine..." while the prewarmed sidecar probe runs,
@@ -365,7 +382,7 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   font licenses) plus updater `.sig`; the locally verified 1.0beta build's
   signature trusted comment bound the installer asset name and version
   `1.0.0-beta.1`, and the release workflow produces the same signed layout for
-  `1.1.0-beta.1`. Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`),
+  `1.1.2-beta.1`. Interactive, passive (`/P`), silent (`/S`, `/S /NS /R`),
   `/UPDATE`, maintenance/reinstall, `/DELETEAPPDATA` uninstall and Per-Monitor
   V2 DPI awareness were verified locally, including the installed app's
   elevated launch.
@@ -382,10 +399,10 @@ optional tool (see
 [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
 
 - Real end-to-end installation of a newer auto-update: the signed beta
-  `latest.json` feed publishes `1.1.0-beta.1` pointing at the immutable
-  `v1.1.0-beta.1` prerelease, and the installed `1.0.0-beta.1` build's
+  `latest.json` feed publishes `1.1.2-beta.1` pointing at the immutable
+  `v1.1.2-beta.1` prerelease, and the installed `1.0.0-beta.1` build's
   automatic/manual update check was verified against the earlier manifest.
-  Downloading and installing the newer signed `1.1.0-beta.1` build through the
+  Downloading and installing the newer signed `1.1.2-beta.1` build through the
   updater was not exercised locally; the post-release VM checklist covers it.
 - End-to-end Sysmon installation on a host: not executed locally because it
   requires accepting Microsoft's license terms and intentionally changing the
@@ -394,7 +411,13 @@ optional tool (see
   analyst action.
 - No Windows Authenticode certificate is provisioned for the app EXE/installer
   (SmartScreen may show "Unknown publisher").
-- Live memory-dump scoring with an actual memory image: the local Volatility 3
-  Framework 2.28.2 executable was detected and validated, but no full memory
-  image was available locally, so end-to-end dump scoring was not executed
-  (unavailable sources are reported honestly).
+- Reliable memory-dump scoring: both active memory models (#18 full, #19
+  partial) remain `validation_status: failed_test`; grouped OOF ROC AUC is
+  1.0000 on 58,611 real rows, but external Test1/Test2/Test4 previously scored
+  BENIGN (0/3 parseable malicious captures; Test3 could not be parsed) and
+  were not re-scored after the Dec 26 retrain. The recorded local
+  `D:\AsyncRAT_Win10.mem` runs used the then-active models #4/#5 and returned
+  `BENIGN` for the full model while the partial model returned `MALICIOUS`, so
+  scores carry the validation warning and must not be treated as reliable.
+  Retraining is deferred until a suitable labelled memory dataset is supplied;
+  no validation result is fabricated.

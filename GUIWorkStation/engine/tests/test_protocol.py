@@ -66,6 +66,7 @@ class CapabilityProbeTests(unittest.TestCase):
             "xgboost_available",
             "evtx_available",
             "volatility_available",
+            "memory_plugins",
             "wevtutil_available",
             "powershell_available",
             "memory_requires_volatility",
@@ -75,6 +76,13 @@ class CapabilityProbeTests(unittest.TestCase):
         }
         self.assertTrue(expected_keys.issubset(result))
         self.assertEqual(set(result["tools"]), {"wevtutil", "powershell", "volatility", "volatility_prefix"})
+        self.assertIn("profiles", result["memory_plugins"])
+        self.assertIn("optional_plugins", result["memory_plugins"])
+        self.assertIn("gated_plugins", result["memory_plugins"])
+        self.assertIn("error", result["memory_plugins"])
+        if not result["volatility_available"]:
+            self.assertTrue(result["memory_plugins"]["error"])
+            self.assertEqual(result["memory_plugins"]["discovered_count"], 0)
         self.assertEqual(result["python_version"], platform.python_version())
         self.assertIn(platform.system(), result["platform"])
         self.assertIn(platform.machine(), result["platform"])
@@ -276,7 +284,7 @@ class CapabilityProbeTests(unittest.TestCase):
         with (
             mock.patch.object(capabilities, "_module_available", side_effect=lambda name: module_map.get(name, False)),
             mock.patch.object(capabilities, "_volatility_binary", return_value=(r"C:\tools\vol.exe", [])),
-            mock.patch.object(capabilities, "_volatility_version", side_effect=RuntimeError("not a real vol")),
+            mock.patch.object(capabilities, "_volatility_probe", side_effect=RuntimeError("not a real vol")),
         ):
             result = probe_capabilities(run_probes=True)
         self.assertFalse(result["volatility_available"])
@@ -285,6 +293,40 @@ class CapabilityProbeTests(unittest.TestCase):
         joined = " ".join(result["reasons"])
         self.assertIn("could not be started", joined)
         self.assertIn("not a real vol", joined)
+        self.assertFalse(result["memory_plugins"]["discovered"])
+        self.assertEqual(result["memory_plugins"]["discovered_count"], 0)
+        self.assertIn("not a real vol", result["memory_plugins"]["error"])
+
+    def test_probe_reports_curated_plugin_catalog_availability(self):
+        module_map = {"xgboost": False, "pandas": True, "numpy": True, "sklearn": True, "evtx": True}
+        with (
+            mock.patch.object(capabilities, "_module_available", side_effect=lambda name: module_map.get(name, False)),
+            mock.patch.object(capabilities, "_volatility_binary", return_value=(r"C:\tools\vol.exe", [])),
+            mock.patch.object(
+                capabilities,
+                "_volatility_probe",
+                return_value=(
+                    "Volatility 3 Framework 2.28.2",
+                    ["windows.info", "windows.pslist", "windows.malfind"],
+                ),
+            ),
+        ):
+            result = probe_capabilities(run_probes=True)
+        self.assertTrue(result["volatility_available"])
+        summary = result["memory_plugins"]
+        self.assertTrue(summary["discovered"])
+        self.assertEqual(summary["discovered_count"], 3)
+        self.assertIsNone(summary["error"])
+        self.assertTrue(summary["profiles"]["fast"]["available"])
+        self.assertEqual(summary["profiles"]["fast"]["missing_plugins"], [])
+        self.assertFalse(summary["profiles"]["full"]["available"])
+        self.assertIn("windows.dlllist", summary["profiles"]["full"]["missing_plugins"])
+        optional = {item["name"]: item for item in summary["optional_plugins"]}
+        self.assertTrue(optional["windows.psscan"]["available"] is False)
+        self.assertTrue(optional["windows.psscan"]["selectable"])
+        gated = {item["name"]: item for item in summary["gated_plugins"]}
+        self.assertFalse(gated["windows.yarascan"]["selectable"])
+        self.assertTrue(gated["windows.yarascan"]["requires_config"])
 
     def test_which_and_module_availability_helpers(self):
         with mock.patch.object(capabilities.shutil, "which", return_value="/usr/bin/example"):

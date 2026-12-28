@@ -63,6 +63,13 @@ Rust, which validates and persists state.
   Large tables (Database Explorer, Evidence Locker, etc.) use
   `@tanstack/react-table` + `@tanstack/react-virtual`; the Database Explorer
   requests pages through `get_table_rows` rather than loading full tables.
+  Machine Test (`MachineTest.tsx`, `MemoryResultDetails.tsx`,
+  `lib/memoryPlugins.ts`) exposes the memory profile selector (Fast/Full),
+  optional deep-plugin checklist, catalog/profile availability warnings and
+  per-plugin status/coverage/artifact details. Settings opens
+  `UpdateInstallDialog.tsx` when the analyst clicks *Install update*; the
+  portal dialog subscribes to `update:progress` and shows release metadata,
+  progress bar, speed/ETA, stages, process log and honest failures.
 - **3D Evidence Constellation** — `components/dashboard/Constellation.tsx`
   renders an interactive graph with React Three Fiber. It falls back to an
   accessible 2D/SVG representation when `disable3d` is enabled or WebGL is
@@ -83,12 +90,12 @@ Rust, which validates and persists state.
 | `db.rs` | SQLite schema for `ws_*` tables, audit hash chain (`audit_append`, `verify_audit_chain`), append-only triggers, and the removed-engine purge/scrub (`purge_removed_engines`, `scrub_removed_value`). |
 | `sync.rs` | Locked atomic local sync pipeline: non-modifying `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
 | `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
-| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN`), job-start lock reservation. |
+| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN` and returning the curated `memory_plugins` catalog, with an honest fallback shape when the probe fails), job-start lock reservation. |
 | `sysmon.rs` | Optional one-click Microsoft Sysmon installation (`get_sysmon_status`, `install_sysmon`): read-only service/driver/channel probe, explicit EULA flag check, in-process install serialization, HTTPS download from the official Microsoft URL with redirect-host/size bounds, bounded extraction of only root `Sysmon64.exe`, PowerShell Authenticode verification requiring a valid Microsoft signer before execution, install with the compiled-in conservative `resources/sysmon-config.xml`, post-install service/driver/channel verification, and hash-chained audit entries. Never called by a scan or when Sysmon is already installed. |
 | `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
 | `workstation.rs` | Commands: bootstrap, table rows, save scan, label scan, save candidate, stage labelled scans, write report, verify audit chain. |
 | `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). |
-| `updater.rs` | Tauri updater check/install commands, audit entries, status merge; network I/O runs without holding the sync lock. |
+| `updater.rs` | Tauri updater check/install commands, channel endpoint selection, staged `update:progress` event stream (`checking` → `downloading` → `verifying` → `installing` → `completed`/`failed` with bytes, speed, ETA, elapsed, release metadata), audit entries (`update_available`/`update_checked`/`update_verified`/`update_install_started`/`update_installed`/`update_install_failed`), status merge; network I/O runs without holding the sync lock. |
 | `discord.rs` | Optional Discord Rich Presence worker: local IPC connection with background retry, fixed allow-listed activity copy, status query commands, clear/close on disable or exit. The renderer never supplies presence text or case data; `DiscordPresenceBridge` only reports the current route or running job phase token. |
 | `util.rs` | Timestamps, SHA-256 helpers (`sha256_bytes`, `sha256_file`, `sha256_reader`), workspace detection, git commit lookup, command helpers. |
 
@@ -108,7 +115,8 @@ Rust, which validates and persists state.
   entry. A `done` event is forwarded only after the process exits
   successfully, so a crash can never masquerade as a successful job.
 - Frontend job events arrive through the single Tauri event channel
-  `job:event`; sync changes through `sync:status`.
+  `job:event`; sync changes through `sync:status`; update install progress
+  through `update:progress`.
 
 ### Integrated database
 
@@ -144,13 +152,14 @@ restricted to tables that exist and columns are safely quoted
 | Module | Responsibility |
 | --- | --- |
 | `__main__.py` | stdio JSON-lines entrypoint: `--capabilities` probe or one JSON request line. |
-| `capabilities.py` | Honest host capability probing (xgboost/pandas/sklearn/evtx, `wevtutil`, PowerShell, Volatility 3) and reasons for unavailable tools. |
+| `capabilities.py` | Honest host capability probing (xgboost/pandas/sklearn/evtx, `wevtutil`, PowerShell, Volatility 3) and reasons for unavailable tools; the Volatility `--help` probe also returns the curated `memory_plugins` catalog summary (profiles, optional and gated plugins). |
+| `memory_plugins.py` | Curated Volatility 3 allow-list registry, plugin/profile/optional validation, `vol --help` plugin parsing, capability catalog summary, 10-feature partial, 49-feature full and 8-feature informative netscan formulas. |
 | `context.py` | `JobContext` + `Emitter` (phase/progress/log/result/error/done), per-job event throttling, query-only DB access, model metadata, scoring/combine helpers, file hashing. |
 | `features.py` | Feature construction, thresholds (`80/65/55`), verdict mapping, aggregate/corroboration logic. |
 | `taxonomy.py` | Event families/signals mapping used by Machine Test evidence summaries. |
 | `scoring.py` | Test Bench single-capture and batch scoring jobs. |
 | `train.py` | Dataset validation, grouped out-of-fold validation, warnings, candidate model + manifest writing. |
-| `machine_scan.py` | Non-modifying live acquisition and scoring (event logs, optional command lines, optional existing memory dump). |
+| `machine_scan.py` | Non-modifying live acquisition and scoring (event logs, optional command lines, optional existing memory dump). Memory parsing runs only the curated allow-list for the Fast (10-feature) or Full (49-feature) profile plus separately selected optional deep plugins, in isolated per-plugin subprocesses with timeout/output caps, process-tree cleanup, 10-second heartbeats, SHA-256 artifacts and explicit required-vs-optional failure/coverage reporting. |
 
 The engine module code mirrors the project's existing feature engineering,
 policy thresholds and scoring formulas so workstation behaviour stays
