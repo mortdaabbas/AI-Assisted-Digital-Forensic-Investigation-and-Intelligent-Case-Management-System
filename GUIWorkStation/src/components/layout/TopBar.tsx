@@ -66,8 +66,8 @@ export function TopBar() {
   const changelogRef = useRef<HTMLDivElement>(null);
   const [installDialog, setInstallDialog] = useState<TopBarUpdateDialog | null>(null);
   const [installMessage, setInstallMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const versionLabel = data?.app.display_version || "1.1beta";
-  const versionFull = data?.app.version || "1.1.0-beta.1";
+  const versionLabel = data?.app.display_version || "1.1.1beta";
+  const versionFull = data?.app.version || "1.1.1-beta.1";
   const preview = Boolean(data?.preview || !api.isTauri());
   const autoUpdateChannel: "stable" | "beta" = (data?.app.version || "").includes("-") ? "beta" : "stable";
   const effectiveUpdateChannel: "stable" | "beta" =

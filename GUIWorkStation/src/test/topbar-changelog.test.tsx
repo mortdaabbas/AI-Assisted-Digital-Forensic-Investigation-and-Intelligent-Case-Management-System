@@ -10,8 +10,8 @@ const BOOTSTRAP = {
   preview: false,
   workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/workstation.db", mode: "sqlite" },
   app: {
-    version: "1.1.0-beta.1",
-    display_version: "1.1beta",
+    version: "1.1.1-beta.1",
+    display_version: "1.1.1beta",
     brand: "AI-Assisted",
     name: "Forensic Workstation",
     meta: {},
@@ -97,7 +97,7 @@ describe("TopBar Log Changes dropdown", () => {
     const dropdown = screen.getByTestId("changelog-dropdown");
     expect(within(dropdown).getByText("Latest Update")).toBeInTheDocument();
     expect(within(dropdown).getByText("Log Changes")).toBeInTheDocument();
-    expect(within(dropdown).getByText("1.1beta")).toBeInTheDocument();
+    expect(within(dropdown).getByText("1.1.1beta")).toBeInTheDocument();
     expect(within(dropdown).getByText(/Volatility 3 memory scans now log/i)).toBeInTheDocument();
     expect(within(dropdown).getByText(/80 MALICIOUS \/ 65-55 SUSPICIOUS thresholds are unchanged/i)).toBeInTheDocument();
 
@@ -128,22 +128,22 @@ describe("TopBar Log Changes dropdown", () => {
     const dropdown = screen.getByTestId("changelog-dropdown");
     // The popover next to the installed version badge must not present the
     // uninstalled release's notes as this build's change log.
-    expect(within(dropdown).getByText("1.1beta")).toBeInTheDocument();
+    expect(within(dropdown).getByText("1.1.1beta")).toBeInTheDocument();
     expect(within(dropdown).getByText(/Volatility 3 memory scans now log/i)).toBeInTheDocument();
     expect(within(dropdown).queryByText(/First change in beta 2/)).not.toBeInTheDocument();
     expect(within(dropdown).queryByText("1.0.0-beta.2")).not.toBeInTheDocument();
     expect(within(dropdown).queryByRole("button", { name: /install update/i })).not.toBeInTheDocument();
-    expect(within(dropdown).getByText("Signed build 1.1.0-beta.1")).toBeInTheDocument();
+    expect(within(dropdown).getByText("Signed build 1.1.1-beta.1")).toBeInTheDocument();
 
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
   });
 
-  it("parses bullet release notes and falls back to the bundled 1.1beta change log", () => {
+  it("parses bullet release notes and falls back to the bundled 1.1.1beta change log", () => {
     expect(parseReleaseNotes("• One\n\n- Two\nThree")).toEqual(["One", "Two", "Three"]);
     expect(parseReleaseNotes(null)).toEqual([]);
-    expect(currentChangelog("9.9.9").label).toBe("1.1beta");
-    expect(currentChangelog("1.1.0-beta.1").changes.length).toBeGreaterThan(3);
+    expect(currentChangelog("9.9.9").label).toBe("1.1.1beta");
+    expect(currentChangelog("1.1.1-beta.1").changes.length).toBeGreaterThan(3);
     expect(currentChangelog("1.0.0-beta.1").label).toBe("1.0beta");
   });
 });
@@ -154,7 +154,7 @@ const UPDATE_AVAILABLE = {
   data_version: "v1",
   source_commit: null,
   message:
-    "Signed beta update 1.0.0-beta.2 is available (current v1.1.0-beta.1). Review the release notes and install only after explicit confirmation.",
+    "Signed beta update 1.0.0-beta.2 is available (current v1.1.1-beta.1). Review the release notes and install only after explicit confirmation.",
   changed: 0,
   update_available: true,
   latest_app_version: "1.0.0-beta.2",
@@ -200,7 +200,7 @@ describe("TopBar install update button", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(within(dialog).getByText("v1.1.0-beta.1 -> v1.0.0-beta.2")).toBeInTheDocument();
+    expect(within(dialog).getByText("v1.1.1-beta.1 -> v1.0.0-beta.2")).toBeInTheDocument();
     expect(within(dialog).getByText("First change in beta 2")).toBeInTheDocument();
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(installUpdate).toHaveBeenCalledWith("auto");

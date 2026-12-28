@@ -16,10 +16,13 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG: ChangelogRelease[] = [
   {
-    version: "1.1.0-beta.1",
-    label: "1.1beta",
-    date: "2026-12-24",
+    version: "1.1.1-beta.1",
+    label: "1.1.1beta",
+    date: "2026-12-28",
     changes: [
+      "Fixed version reporting so 1.1.1-beta.1 builds report 1.1.1-beta.1 instead of 1.1.0-beta.1 (Cargo package version and lockfiles now match tauri.conf.json).",
+      "Added an Install update button to the top-bar update banner and the Settings update callout; the Log Changes popover now always shows the installed build's bundled change log.",
+      "Reorganized the Sync Data Pack section with stacked full-width channel cards, a labelled selected-pack block, verified pack summary grid and bordered status callouts.",
       "Improved validation and policy presentation: model validation scope is shown as a neutral caveat, honest Command Line unvalidated and Memory failed_test warnings remain visible, and corroboration-policy downgrades appear as a distinct policy notice instead of an error.",
       "Clarified Model Vault active model counts as active engines and active slots (3 active engines across 4 active slots), without hiding Memory's two failed_test variants.",
       "Volatility 3 memory scans now log plugin start, finish and timeout details with the image size, emit heartbeat progress while windows.pslist and windows.malfind run, and support a configurable per-plugin timeout (5-30 minutes) in Machine Test.",
@@ -28,7 +31,7 @@ export const CHANGELOG: ChangelogRelease[] = [
       "Retrained the Event Log model on 6,049 rows (3,620 malicious / 2,429 benign), adding 310 attack rows from OTRF Security-Datasets (Security-Datasets-master.zip), read in place with Windows host captures only and duplicate inner logs skipped. Host-grouped OOF ROC AUC rose to 0.9891; external captures moved to Test1 93.17, Test2 92.75, Test3 87.06 (recovered to MALICIOUS/CRITICAL) and Test4 97.12, while TestBenign rose to 88.28 SUSPICIOUS (case BENIGN under corroboration); thresholds and policy are unchanged.",
       "Validation statuses remain explicit: Event Log validated_oof (grouped 5-fold by host only; 6,049 rows; TestBenign 88.28 SUSPICIOUS/HIGH with case BENIGN), Command Line validated_oof (plus same-dataset held-out host), Memory failed_test (0/3 parseable external malicious captures; 33/49 features clamped).",
       "Discord Rich Presence, session timer, privacy restrictions, branding/credits and the 80 MALICIOUS / 65-55 SUSPICIOUS thresholds are unchanged.",
-      "Version bumped to 1.1beta (1.1.0-beta.1), enabling signed beta-channel updates from 1.0.0-beta.1.",
+      "Version bumped to 1.1.1beta (1.1.1-beta.1), enabling signed beta-channel updates from 1.1.0-beta.1.",
     ],
   },
   {

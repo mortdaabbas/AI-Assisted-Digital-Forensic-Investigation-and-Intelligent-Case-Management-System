@@ -377,7 +377,7 @@ export function Settings() {
         actions={
           <>
             <Pill tone={preview ? "bronze" : "mint"} icon={<Lock className="h-3 w-3" />}>{preview ? "preview snapshot" : "offline desktop"}</Pill>
-            <Pill tone="slate">v{data?.app.display_version || "1.1beta"}</Pill>
+            <Pill tone="slate">v{data?.app.display_version || "1.1.1beta"}</Pill>
           </>
         }
       />
@@ -824,7 +824,7 @@ export function Settings() {
                   <img src="/logo.svg" alt="" className="mt-0.5 h-11 w-11 shrink-0" />
                   <div className="min-w-0">
                     <div className="display text-[11.5px] font-semibold leading-snug tracking-wide text-bronze-100">AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</div>
-                    <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-mist-500">Forensic Workstation · 1.1beta</div>
+                    <div className="mt-1 text-[10px] uppercase tracking-[0.2em] text-mist-500">Forensic Workstation · 1.1.1beta</div>
                   </div>
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-mist-400">
