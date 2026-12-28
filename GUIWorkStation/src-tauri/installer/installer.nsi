@@ -231,6 +231,9 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW ForensicWelcomeShow
 !insertmacro MUI_PAGE_WELCOME
 
+; 1b. What's new page (top/current release changelog, generated from changelog.json)
+!include "${TAURIDIR}\installer\pages\changelog.nsh"
+
 ; 2. License Page (if defined)
 !if "${LICENSE}" != ""
   !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive

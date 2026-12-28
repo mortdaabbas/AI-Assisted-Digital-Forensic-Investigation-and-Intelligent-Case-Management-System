@@ -37,6 +37,7 @@ latest_json = load_script(".github/scripts", "build_latest_json")
 patch_config = load_script(".github/scripts", "patch_tauri_config")
 checksums = load_script(".github/scripts", "build_checksums")
 sbom = load_script(".github/scripts", "build_sbom")
+build_changelog = load_script(".github/scripts", "build_changelog")
 sidecar = load_script("GUIWorkStation/scripts", "build_sidecar")
 
 
@@ -239,6 +240,135 @@ class LatestJsonTests(unittest.TestCase):
             )
         with self.assertRaises(latest_json.LatestJsonError):
             latest_json.channel_endpoint("owner/repo", "nightly")
+
+
+class ChangelogTests(unittest.TestCase):
+    def write_changelog(self, base: Path, entries: list[dict]) -> Path:
+        path = base / "changelog.json"
+        path.write_text(json.dumps(entries), encoding="utf-8")
+        return path
+
+    def test_committed_changelog_and_rendered_outputs(self) -> None:
+        releases = build_changelog.load_changelog()
+        top = build_changelog.select_release(releases, "1.1.2-beta.1")
+        self.assertEqual(top["version"], "1.1.2-beta.1")
+        self.assertEqual(top["label"], "1.1.2beta")
+        self.assertEqual(len(top["changes"]), 8)
+        self.assertTrue(
+            any("What's new" in change for change in top["changes"]),
+            "top release must document the installer changelog page",
+        )
+
+        updater_notes = build_changelog.render_updater_notes(top)
+        self.assertTrue(updater_notes.startswith("- "))
+        self.assertEqual(len(updater_notes.strip().splitlines()), len(top["changes"]))
+        for change in top["changes"]:
+            self.assertIn(f"- {change}", updater_notes)
+
+        github_body = build_changelog.render_github_body(top)
+        self.assertIn("# Forensic Workstation 1.1.2-beta.1", github_body)
+        self.assertIn("**Release date:** 2026-12-28", github_body)
+        self.assertIn("## What's changed in 1.1.2beta", github_body)
+        self.assertNotIn("AI-Assisted Digital Forensic Investigation", github_body)
+        self.assertNotIn("sbom.cdx.json", github_body)
+
+        # The installer include is committed so plain `tauri build` (outside the
+        # release workflow) also ships the top changelog.
+        committed = (
+            ROOT / "GUIWorkStation" / "src-tauri" / "installer" / "changelog.generated.nsh"
+        ).read_text(encoding="utf-8")
+        self.assertEqual(committed, build_changelog.render_nsis_include(top))
+
+    def test_top_entry_must_match_release_version(self) -> None:
+        with self.assertRaises(build_changelog.ChangelogError):
+            build_changelog.select_release(
+                build_changelog.load_changelog(), "9.9.9-beta.1"
+            )
+        # A leading "v" is accepted because git tags carry it.
+        top = build_changelog.select_release(
+            build_changelog.load_changelog(), "v1.1.2-beta.1"
+        )
+        self.assertEqual(top["version"], "1.1.2-beta.1")
+
+    def test_cli_writes_requested_outputs(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            notes = base / "notes.txt"
+            body = base / "body.md"
+            nsis = base / "changelog.nsh"
+            code = build_changelog.main(
+                [
+                    "--version",
+                    "1.1.2-beta.1",
+                    "--updater-notes-out",
+                    str(notes),
+                    "--github-body-out",
+                    str(body),
+                    "--nsis-out",
+                    str(nsis),
+                ]
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("- Hardened Volatility 3", notes.read_text(encoding="utf-8"))
+            self.assertIn("## What's changed in 1.1.2beta", body.read_text(encoding="utf-8"))
+            self.assertIn("!macro FUI_CHANGELOG_FILL EDIT", nsis.read_text(encoding="utf-8"))
+
+    def test_rejects_bad_changelog_entries(self) -> None:
+        valid = {
+            "version": "1.0.0",
+            "label": "1.0",
+            "date": "2026-01-02",
+            "changes": ["One change"],
+        }
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            cases = [
+                ("not a list", {"version": "x"}),
+                ("missing entries", []),
+                ("bad version", [{**valid, "version": "1.0"}]),
+                ("bad date", [{**valid, "date": "2026/01/02"}]),
+                ("empty label", [{**valid, "label": "  "}]),
+                ("empty changes", [{**valid, "changes": []}]),
+                ("blank change", [{**valid, "changes": [" "]}]),
+                ("non-string change", [{**valid, "changes": [42]}]),
+                ("newline change", [{**valid, "changes": ["one\ntwo"]}]),
+                ("duplicate version", [valid, valid]),
+            ]
+            for label, payload in cases:
+                with self.subTest(label):
+                    path = base / f"{label}.json"
+                    path.write_text(json.dumps(payload), encoding="utf-8")
+                    with self.assertRaises(build_changelog.ChangelogError):
+                        build_changelog.load_changelog(path)
+
+    def test_nsis_include_escapes_and_chunks(self) -> None:
+        release = {
+            "version": "1.0.0",
+            "label": "1.0",
+            "date": "2026-01-02",
+            "changes": ['First $change with "quotes"', "Second change"],
+        }
+        rendered = build_changelog.render_nsis_include(release)
+        self.assertIn('!define FUI_CHANGELOG_VERSION "1.0.0"', rendered)
+        self.assertIn('"STR:- First $$change with $\\"quotes$\\""', rendered)
+        # The first bullet replaces the edit text; later bullets append after a
+        # blank line using EM_SETSEL/EM_REPLACESEL, never a single giant string.
+        self.assertEqual(rendered.count("${WM_SETTEXT}"), 1)
+        self.assertEqual(rendered.count("${EM_REPLACESEL}"), 1)
+        self.assertIn('"STR:$\\r$\\n$\\r$\\n- Second change"', rendered)
+
+        # Typographic punctuation is folded to ASCII; unknown non-ASCII fails.
+        folded = build_changelog.render_nsis_include(
+            {**release, "changes": ["One \u2014 two \u201cquoted\u201d"]}
+        )
+        self.assertIn('"STR:- One - two $\\"quoted$\\""', folded)
+        self.assertTrue(folded.isascii())
+        with self.assertRaises(build_changelog.ChangelogError):
+            build_changelog.render_nsis_include({**release, "changes": ["caf\u00e9"]})
+
+        long_release = {**release, "changes": ["x" * 950]}
+        with self.assertRaises(build_changelog.ChangelogError):
+            build_changelog.render_nsis_include(long_release)
 
 
 class ConfigPatchTests(unittest.TestCase):

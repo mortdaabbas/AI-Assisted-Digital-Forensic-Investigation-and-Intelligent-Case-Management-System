@@ -99,6 +99,23 @@ jobs:
           echo "RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"
           echo "Release version $version on the $channel channel (tag $tag)."
 
+      - name: Render release changelog
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.txt"
+          body="$RUNNER_TEMP/github-release-notes.md"
+          python .github/scripts/build_changelog.py \
+            --changelog GUIWorkStation/src/lib/changelog.json \
+            --version "$RELEASE_VERSION" \
+            --updater-notes-out "$notes" \
+            --github-body-out "$body" \
+            --nsis-out GUIWorkStation/src-tauri/installer/changelog.generated.nsh
+          test -s "$notes"
+          test -s "$body"
+          grep -q "^## What's changed" "$body"
+          echo "RELEASE_NOTES=$notes" >> "$GITHUB_ENV"
+          echo "RELEASE_BODY=$body" >> "$GITHUB_ENV"
+
       - name: Install Python engine and packaging dependencies
         run: |
           python -m pip install --disable-pip-version-check --upgrade pip
@@ -180,7 +197,7 @@ jobs:
         working-directory: D:/fwbuild/GUIWorkStation
         run: npx tauri build --bundles nsis --ci
 
-      - name: Collect installer, signature and release notes
+      - name: Collect installer and signature
         run: |
           set -euo pipefail
           version="$RELEASE_VERSION"
@@ -211,26 +228,7 @@ jobs:
           signature = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").strip()
           base64.b64decode(signature, validate=True)
           PY
-          if [ "$RELEASE_CHANNEL" = "beta" ]; then
-            channel_note="Beta channel (prerelease). The rolling \`beta\` release serves the beta updater manifest at \`/releases/download/beta/latest.json\`."
-          else
-            channel_note="Stable channel (latest non-prerelease release). The stable updater manifest is served at \`/releases/latest/download/latest.json\`."
-          fi
-          notes="$RUNNER_TEMP/release-notes.md"
-          {
-            echo "## AI-Assisted Digital Forensic Investigation and Intelligent Case Management System v${version}"
-            echo
-            echo "Windows x64 build published by GitHub Actions from commit \`${GITHUB_SHA}\`."
-            echo
-            echo "- Release channel: ${channel_note}"
-            echo "- Installer: \`${asset}\` (NSIS, Tauri updater signature included)"
-            echo "- Sync Data Pack: \`AI-Assisted-Digital-Forensic-Investigation-and-Intelligent-Case-Management-System_${version}_sync_data_pack.zip\`"
-            echo "- SBOM: \`sbom.cdx.json\` (CycloneDX 1.5)"
-            echo
-            echo "The installer is verified by the Tauri updater public key embedded in the application. The Sync Data Pack is verified offline against the same key before any database merge. Verify \`SHA256SUMS.txt\` before running the installer or importing the data pack."
-          } > "$notes"
           echo "RELEASE_ASSET=$asset" >> "$GITHUB_ENV"
-          echo "RELEASE_NOTES=$notes" >> "$GITHUB_ENV"
 
       - name: Prepare, sign and package the Sync Data Pack
         run: |
@@ -304,24 +302,24 @@ jobs:
           if [ "$channel" = "stable" ]; then
             if gh release view "$tag" >/dev/null 2>&1; then
               gh release upload "$tag" "$release_dir"/* --clobber
-              gh release edit "$tag" --latest --prerelease=false --title "$title" --notes-file "$RELEASE_NOTES"
+              gh release edit "$tag" --latest --prerelease=false --title "$title" --notes-file "$RELEASE_BODY"
             else
               gh release create "$tag" "$release_dir"/* \
                 --verify-tag \
                 --latest \
                 --title "$title" \
-                --notes-file "$RELEASE_NOTES"
+                --notes-file "$RELEASE_BODY"
             fi
           else
             if gh release view "$tag" >/dev/null 2>&1; then
               gh release upload "$tag" "$release_dir"/* --clobber
-              gh release edit "$tag" --prerelease --latest=false --title "$title" --notes-file "$RELEASE_NOTES"
+              gh release edit "$tag" --prerelease --latest=false --title "$title" --notes-file "$RELEASE_BODY"
             else
               gh release create "$tag" "$release_dir"/* \
                 --verify-tag \
                 --prerelease \
                 --title "$title" \
-                --notes-file "$RELEASE_NOTES"
+                --notes-file "$RELEASE_BODY"
             fi
 
             # Keep a single rolling prerelease (`beta`) whose `latest.json`
@@ -332,13 +330,9 @@ jobs:
             cp "$release_dir/latest.json" "$beta_dir/latest.json"
             beta_notes="$RUNNER_TEMP/beta-channel-notes.md"
             {
-              echo "## Beta update channel"
+              echo "Rolling beta channel. Current beta build: \`${tag}\` (\`${version}\`)."
               echo
-              echo "Rolling signed updater manifest for the beta channel. Latest beta build: \`${tag}\` (\`${version}\`)."
-              echo
-              echo "Updater endpoint: \`https://github.com/${GITHUB_REPOSITORY}/releases/download/beta/latest.json\`"
-              echo
-              echo "Installers and signatures remain attached to the versioned prerelease [\`${tag}\`](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag})."
+              cat "$RELEASE_BODY"
             } > "$beta_notes"
             if gh release view beta >/dev/null 2>&1; then
               gh release upload beta "$beta_dir/latest.json" --clobber

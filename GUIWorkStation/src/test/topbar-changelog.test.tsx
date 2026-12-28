@@ -140,10 +140,19 @@ describe("TopBar Log Changes dropdown", () => {
   });
 
   it("parses bullet release notes and falls back to the bundled 1.1.2beta change log", () => {
-    expect(parseReleaseNotes("• One\n\n- Two\nThree")).toEqual(["One", "Two", "Three"]);
+    expect(parseReleaseNotes("- One\n- Two\n- Three")).toEqual(["One", "Two", "Three"]);
+    expect(parseReleaseNotes("• One\n\n* Two\nThree")).toEqual(["One", "Two", "Three"]);
+    expect(
+      parseReleaseNotes(
+        "# Forensic Workstation 1.1.2-beta.1\n\n## What's changed in 1.1.2beta\n\n- Real change",
+      ),
+    ).toEqual(["Real change"]);
     expect(parseReleaseNotes(null)).toEqual([]);
     expect(currentChangelog("9.9.9").label).toBe("1.1.2beta");
     expect(currentChangelog("1.1.2-beta.1").changes.length).toBeGreaterThan(3);
+    expect(
+      currentChangelog("1.1.2-beta.1").changes.some((change) => /What's new/.test(change)),
+    ).toBe(true);
     expect(currentChangelog("1.0.0-beta.1").label).toBe("1.0beta");
   });
 });
