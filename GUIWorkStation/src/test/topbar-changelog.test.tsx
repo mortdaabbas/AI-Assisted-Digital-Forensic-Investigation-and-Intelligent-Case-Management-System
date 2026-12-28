@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { TopBar } from "@/components/layout/TopBar";
 import { currentChangelog, parseReleaseNotes } from "@/lib/changelog";
 import { api } from "@/lib/api";
@@ -56,12 +56,23 @@ vi.mock("@/lib/queries", () => ({
   useCheckUpdates: () => mocks.checkState,
 }));
 
+function LocationProbe() {
+  const location = useLocation();
+  return (
+    <>
+      <span data-testid="location-path">{location.pathname}</span>
+      <span data-testid="location-state">{JSON.stringify(location.state)}</span>
+    </>
+  );
+}
+
 function renderTopBar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/"]}>
         <TopBar />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -132,71 +143,42 @@ describe("TopBar Log Changes dropdown", () => {
     expect(within(dropdown).getByText(/Hardened Volatility 3 memory scanning/i)).toBeInTheDocument();
     expect(within(dropdown).queryByText(/First change in beta 2/)).not.toBeInTheDocument();
     expect(within(dropdown).queryByText("1.0.0-beta.2")).not.toBeInTheDocument();
-    expect(within(dropdown).getByRole("button", { name: "Install update" })).toBeInTheDocument();
+    expect(within(dropdown).getByRole("button", { name: "Check for updates" })).toBeInTheDocument();
     expect(within(dropdown).getByText("Signed build 1.1.2-beta.1")).toBeInTheDocument();
 
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
   });
 
-  it("opens the installer dialog from the Log Changes update action when an update is available", async () => {
+  it("navigates from the Log Changes Check for updates action to the Settings updates section", () => {
     window.__TAURI_INTERNALS__ = {};
-    vi.spyOn(api, "installUpdate").mockReturnValue(new Promise<void>(() => undefined));
-    vi.spyOn(api, "subscribeUpdateEvents").mockResolvedValue(() => undefined);
+    renderTopBar();
+    fireEvent.click(screen.getByTestId("changelog-toggle"));
+
+    const dropdown = screen.getByTestId("changelog-dropdown");
+    fireEvent.click(within(dropdown).getByRole("button", { name: "Check for updates" }));
+
+    expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
+    expect(screen.getByTestId("location-path")).toHaveTextContent("/settings");
+    expect(screen.getByTestId("location-state")).toHaveTextContent('"focusUpdates":true');
+  });
+
+  it("navigates from Log Changes to Settings updates even when an update is already known", () => {
+    window.__TAURI_INTERNALS__ = {};
     mocks.checkState = {
       ...mocks.checkState,
       isSuccess: true,
-      data: {
-        state: "synced",
-        last_synced_at: null,
-        data_version: "v1",
-        source_commit: null,
-        message: "Signed beta update 1.0.0-beta.2 is available.",
-        changed: 0,
-        update_available: true,
-        latest_app_version: "1.0.0-beta.2",
-        release_notes: "- First change in beta 2\n- Second change in beta 2",
-      },
+      data: UPDATE_AVAILABLE,
     };
     renderTopBar();
     fireEvent.click(screen.getByTestId("changelog-toggle"));
 
     const dropdown = screen.getByTestId("changelog-dropdown");
-    fireEvent.click(within(dropdown).getByRole("button", { name: "Install update" }));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("v1.1.2-beta.1 -> v1.0.0-beta.2")).toBeInTheDocument();
-    expect(within(dialog).getByText("First change in beta 2")).toBeInTheDocument();
-    expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
-  });
-
-  it("runs the update check and opens the installer dialog from the Log Changes update action", async () => {
-    window.__TAURI_INTERNALS__ = {};
-    vi.spyOn(api, "installUpdate").mockReturnValue(new Promise<void>(() => undefined));
-    vi.spyOn(api, "subscribeUpdateEvents").mockResolvedValue(() => undefined);
-    const mutate = vi.fn(
-      (
-        _channel: unknown,
-        options?: { onSuccess?: (result: typeof UPDATE_AVAILABLE) => void },
-      ) => {
-        options?.onSuccess?.(UPDATE_AVAILABLE);
-      },
-    );
-    mocks.checkState = {
-      ...mocks.checkState,
-      mutate: mutate as unknown as typeof mocks.checkState.mutate,
-    };
-    renderTopBar();
-    fireEvent.click(screen.getByTestId("changelog-toggle"));
-
-    const dropdown = screen.getByTestId("changelog-dropdown");
-    mutate.mockClear();
     fireEvent.click(within(dropdown).getByRole("button", { name: "Check for updates" }));
 
-    expect(mutate).toHaveBeenCalledWith("auto", expect.any(Object));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("v1.1.2-beta.1 -> v1.0.0-beta.2")).toBeInTheDocument();
-    expect(within(dialog).getByText("First change in beta 2")).toBeInTheDocument();
+    expect(screen.getByTestId("location-path")).toHaveTextContent("/settings");
+    expect(screen.getByTestId("location-state")).toHaveTextContent('"focusUpdates":true');
+    expect(screen.queryByRole("dialog", { name: /install/i })).not.toBeInTheDocument();
   });
 
   it("parses bullet release notes and falls back to the bundled 1.1.2beta change log", () => {

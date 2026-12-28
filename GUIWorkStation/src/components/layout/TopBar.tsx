@@ -90,22 +90,9 @@ export function TopBar() {
     if (updateInfo) openInstallDialogFor(updateInfo);
   };
 
-  const openUpdateFlow = () => {
+  const openSettingsUpdates = () => {
     setChangelogOpen(false);
-    if (preview) {
-      navigate("/settings");
-      return;
-    }
-    if (updateInfo?.update_available) {
-      openInstallDialogFor(updateInfo);
-      return;
-    }
-    manualCheck.current = true;
-    checkUpdates.mutate(updateChannel, {
-      onSuccess: (result) => {
-        if (result.update_available) openInstallDialogFor(result);
-      },
-    });
+    navigate("/settings", { state: { focusUpdates: true } });
   };
 
   const closeUpdateDialog = (result: { stage: string; message: string; error: string | null }) => {
@@ -282,15 +269,10 @@ export function TopBar() {
                 <span className="truncate font-mono">Signed build {versionFull}</span>
                 <button
                   type="button"
-                  onClick={openUpdateFlow}
-                  disabled={checkUpdates.isPending}
-                  className="shrink-0 font-semibold text-bronze-200 transition hover:text-bronze-100 disabled:opacity-50"
+                  onClick={openSettingsUpdates}
+                  className="shrink-0 font-semibold text-bronze-200 transition hover:text-bronze-100"
                 >
-                  {checkUpdates.isPending
-                    ? "Checking for updates…"
-                    : updateInfo?.update_available
-                      ? "Install update"
-                      : "Check for updates"}
+                  Check for updates
                 </button>
               </div>
             </div>

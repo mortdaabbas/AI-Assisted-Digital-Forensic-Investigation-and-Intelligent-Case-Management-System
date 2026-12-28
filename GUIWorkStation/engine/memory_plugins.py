@@ -403,7 +403,10 @@ def plugin_spec(name: str) -> MemoryPluginSpec:
     return MEMORY_PLUGIN_CATALOG[str(name).strip().lower()]
 
 
-_PLUGIN_LINE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
+# Volatility's argparse listing indents plugin entries by four spaces; wrapped
+# descriptions are indented much further. Anchor on that so dotted prose tokens
+# such as "e.g." in a description are never counted as plugins.
+_PLUGIN_LINE = re.compile(r"^ {2,8}([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)(?:\s|$)")
 
 
 def parse_volatility_plugins(help_text: str) -> list[str]:
@@ -412,6 +415,7 @@ def parse_volatility_plugins(help_text: str) -> list[str]:
     Help lines look like ``windows.pslist.PsList`` (optionally followed by a
     description).  The trailing class name is removed so catalog entries match
     the CLI plugin names used by Machine Test (for example ``windows.pslist``).
+    Only indented ``Module.Class`` listing entries are accepted.
     """
     lines = help_text.splitlines()
     start = 0
@@ -421,16 +425,18 @@ def parse_volatility_plugins(help_text: str) -> list[str]:
             break
     plugins: set[str] = set()
     for line in lines[start:]:
-        stripped = line.strip()
-        if not stripped:
+        match = _PLUGIN_LINE.match(line)
+        if not match:
             continue
-        token = stripped.split()[0]
-        if not _PLUGIN_LINE.match(token):
-            continue
+        token = match.group(1)
         parts = token.split(".")
-        if len(parts) >= 2 and parts[-1][:1].isupper():
+        if len(parts) < 2:
+            continue
+        if parts[-1][:1].isupper():
             plugin = ".".join(parts[:-1]).lower()
         else:
+            # A few Volatility plugins use a lowercase class-style suffix
+            # (for example ``linux.tty_check.tty_check``); keep the full path.
             plugin = token.lower()
         plugins.add(plugin)
     return sorted(plugins)

@@ -19,7 +19,9 @@
   SendMessage ${EDIT} ${EM_SETSEL} -1 -1
   SendMessage ${EDIT} ${EM_REPLACESEL} 0 "STR:$\r$\n$\r$\n- Setup now shows this release's changelog on a dedicated What's new page, and the GitHub release notes and signed updater manifest publish the same changelog instead of release-asset boilerplate."
   SendMessage ${EDIT} ${EM_SETSEL} -1 -1
-  SendMessage ${EDIT} ${EM_REPLACESEL} 0 "STR:$\r$\n$\r$\n- Cleaned up Settings: removed the offline desktop badge and rewrote verbose section descriptions and headings into concise labels. The Log Changes update action now runs the update check and opens the installer when a build is available instead of only navigating to Settings."
+  SendMessage ${EDIT} ${EM_REPLACESEL} 0 "STR:$\r$\n$\r$\n- Cleaned up Settings: removed the offline desktop badge and rewrote verbose section descriptions and headings into concise labels. The Log Changes Check for updates action now opens Settings at the Signed updates section, runs the update check, and shows the install action beside the result."
+  SendMessage ${EDIT} ${EM_SETSEL} -1 -1
+  SendMessage ${EDIT} ${EM_REPLACESEL} 0 "STR:$\r$\n$\r$\n- Machine Test now has a Select All checkbox for event channels and another for optional memory plugins (unavailable plugins stay disabled). Volatility plugin discovery now validates indented plugin entries only, so dotted prose in vol --help descriptions is never counted as a plugin."
   SendMessage ${EDIT} ${EM_SETSEL} -1 -1
   SendMessage ${EDIT} ${EM_REPLACESEL} 0 "STR:$\r$\n$\r$\n- Version bumped to 1.1.2beta (1.1.2-beta.1); signed beta-channel update from 1.1.1-beta.1."
 !macroend

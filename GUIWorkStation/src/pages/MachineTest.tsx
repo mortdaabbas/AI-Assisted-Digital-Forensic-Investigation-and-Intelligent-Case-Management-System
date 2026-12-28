@@ -62,6 +62,47 @@ const CHANNELS: Array<{ id: string; label: string; channel: string }> = [
   { id: "TaskScheduler", label: "Task Scheduler", channel: "Microsoft-Windows-TaskScheduler/Operational" },
 ];
 
+function SelectAllCheckbox({
+  checked,
+  indeterminate,
+  disabled = false,
+  accentClassName,
+  ariaLabel,
+  onChange,
+}: {
+  checked: boolean;
+  indeterminate: boolean;
+  disabled?: boolean;
+  accentClassName: string;
+  ariaLabel: string;
+  onChange: (checked: boolean) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
+  return (
+    <label
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1.5 text-[10.5px] font-semibold transition",
+        disabled ? "cursor-not-allowed text-mist-500 opacity-70" : "cursor-pointer text-mist-300 hover:text-mist-100",
+      )}
+    >
+      <input
+        ref={inputRef}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onChange={(event) => onChange(event.target.checked)}
+        className={cn("h-3.5 w-3.5", accentClassName)}
+      />
+      Select All
+    </label>
+  );
+}
+
 export function MachineTest() {
   const queryClient = useQueryClient();
   const { data: bootstrap } = useBootstrap();
@@ -121,6 +162,17 @@ export function MachineTest() {
   const memoryProfileUnavailable = activeMemoryProfile?.available === false;
   const memoryProfileBlocksScan = Boolean(memoryDumpPath.trim()) && memoryProfileUnavailable;
   const memoryProfileMissing = activeMemoryProfile?.missingPlugins ?? [];
+  const selectableOptionalPlugins = useMemo(
+    () => optionalMemoryPlugins.filter((plugin) => plugin.available).map((plugin) => plugin.name),
+    [optionalMemoryPlugins],
+  );
+  const allChannelsSelected = channels.length === CHANNELS.length;
+  const someChannelsSelected = channels.length > 0 && !allChannelsSelected;
+  const allOptionalSelected =
+    selectableOptionalPlugins.length > 0 &&
+    selectableOptionalPlugins.every((name) => memoryOptionalSelection.includes(name));
+  const someOptionalSelected =
+    !allOptionalSelected && selectableOptionalPlugins.some((name) => memoryOptionalSelection.includes(name));
 
   const savingRef = useRef<string | null>(null);
   useEffect(() => {
@@ -167,6 +219,14 @@ export function MachineTest() {
     setMemoryOptionalSelection((current) =>
       current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
     );
+  };
+
+  const toggleAllChannels = (checked: boolean) => {
+    setChannels(checked ? CHANNELS.map((item) => item.id) : []);
+  };
+
+  const toggleAllOptionalPlugins = (checked: boolean) => {
+    setMemoryOptionalSelection(checked ? [...selectableOptionalPlugins] : []);
   };
 
   const pickDump = async () => {
@@ -504,7 +564,16 @@ export function MachineTest() {
             </div>
 
             <div className="mt-4">
-              <div className="label">Event channels to export</div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <div className="label !mb-0">Event channels to export</div>
+                <SelectAllCheckbox
+                  checked={allChannelsSelected}
+                  indeterminate={someChannelsSelected}
+                  accentClassName="accent-pulse-400"
+                  ariaLabel="Select all event channels"
+                  onChange={toggleAllChannels}
+                />
+              </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {CHANNELS.map((item) => (
                   <label
@@ -598,7 +667,17 @@ export function MachineTest() {
               </p>
               {optionalMemoryPlugins.length > 0 && (
                 <div className="mt-3">
-                  <div className="label">Optional deep diagnostics (not model inputs)</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="label !mb-0">Optional deep diagnostics (not model inputs)</div>
+                    <SelectAllCheckbox
+                      checked={allOptionalSelected}
+                      indeterminate={someOptionalSelected}
+                      disabled={selectableOptionalPlugins.length === 0}
+                      accentClassName="accent-violet-400"
+                      ariaLabel="Select all optional memory plugins"
+                      onChange={toggleAllOptionalPlugins}
+                    />
+                  </div>
                   <p className="mt-1 text-[10.5px] leading-relaxed text-mist-500">
                     Selected plugins run in addition to the profile. Their failures are reported as incomplete
                     coverage with warnings; the model feature vector is unaffected.{" "}

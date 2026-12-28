@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Accessibility,
@@ -137,6 +137,8 @@ function Toggle({
 
 export function Settings() {
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { data } = useBootstrap();
   const settings = useAppStore((state) => state.settings);
   const setSetting = useAppStore((state) => state.setSetting);
@@ -158,6 +160,10 @@ export function Settings() {
   const [packError, setPackError] = useState<string | null>(null);
   const [packMessage, setPackMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
+  const [updatesHighlighted, setUpdatesHighlighted] = useState(false);
+  const updatesSectionRef = useRef<HTMLDivElement>(null);
+  const updateCheckButtonRef = useRef<HTMLButtonElement>(null);
+  const updateFocusHandled = useRef(false);
 
   const preview = Boolean(data?.preview || !api.isTauri());
   const discordStatus = useQuery({
@@ -257,6 +263,20 @@ export function Settings() {
       setUpdateError(error instanceof Error ? error.message : String(error));
     }
   };
+
+  useEffect(() => {
+    const state = location.state as { focusUpdates?: boolean } | null;
+    if (!state?.focusUpdates || updateFocusHandled.current) return;
+    updateFocusHandled.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    setUpdatesHighlighted(true);
+    updatesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.setTimeout(() => {
+      updateCheckButtonRef.current?.focus({ preventScroll: true });
+    }, 0);
+    window.setTimeout(() => setUpdatesHighlighted(false), 2400);
+    if (!preview) void runUpdateCheck();
+  }, [location.state, location.pathname, navigate, preview]);
 
   const installUpdate = () => {
     if (preview || !updateInfo?.update_available) return;
@@ -579,7 +599,14 @@ export function Settings() {
                 )}
               </div>
 
-              <div className="mt-3 rounded-xl border border-bronze-300/15 bg-bronze-400/[0.035] p-3.5">
+              <div
+                id="updates"
+                ref={updatesSectionRef}
+                className={cn(
+                  "mt-3 scroll-mt-24 rounded-xl border border-bronze-300/15 bg-bronze-400/[0.035] p-3.5 transition-shadow duration-300",
+                  updatesHighlighted && "shadow-[0_0_0_2px_rgba(214,178,110,0.35)]",
+                )}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-[12px] font-semibold text-mist-100">
@@ -650,7 +677,7 @@ export function Settings() {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void runUpdateCheck()} disabled={checkUpdates.isPending || preview}>
+                    <button ref={updateCheckButtonRef} type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void runUpdateCheck()} disabled={checkUpdates.isPending || preview}>
                       {checkUpdates.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                       {checkUpdates.isPending ? "Checking…" : "Check for updates"}
                     </button>

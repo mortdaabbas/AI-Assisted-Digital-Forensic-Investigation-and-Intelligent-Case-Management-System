@@ -253,7 +253,7 @@ class ChangelogTests(unittest.TestCase):
         top = build_changelog.select_release(releases, "1.1.2-beta.1")
         self.assertEqual(top["version"], "1.1.2-beta.1")
         self.assertEqual(top["label"], "1.1.2beta")
-        self.assertEqual(len(top["changes"]), 9)
+        self.assertEqual(len(top["changes"]), 10)
         self.assertTrue(
             any("What's new" in change for change in top["changes"]),
             "top release must document the installer changelog page",

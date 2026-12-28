@@ -191,6 +191,21 @@ Plugins:
         )
         self.assertEqual(parse_volatility_plugins("not volatility help"), [])
 
+    def test_parse_ignores_dotted_prose_in_descriptions(self):
+        help_text = """\
+Volatility 3 Framework 2.28.2
+
+Plugins:
+  For plugin specific options, run 'vol.exe <plugin> --help'
+
+  PLUGIN
+    banners.Banners     Attempts to identify potential linux banners in an
+                        image (e.g. Linux/Windows), vol.exe friendly.
+    windows.pslist.PsList
+                        Lists processes using e.g. active list.
+"""
+        self.assertEqual(parse_volatility_plugins(help_text), ["banners", "windows.pslist"])
+
     def test_parse_real_volatility_help_fixture_when_available(self):
         fixture = Path(r"C:\Users\SSD\AppData\Local\Temp\opencode\vol_help.txt")
         if not fixture.is_file():
@@ -202,6 +217,7 @@ Plugins:
         self.assertIn("windows.psxview", parsed)
         self.assertIn("windows.netscan", parsed)
         self.assertNotIn("windows.info.info", parsed)
+        self.assertEqual(len(parsed), 192)
 
     def test_catalog_summary_reports_profile_and_optional_availability(self):
         summary = plugin_catalog_summary(

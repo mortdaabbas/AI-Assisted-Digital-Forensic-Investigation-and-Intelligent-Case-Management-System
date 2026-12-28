@@ -174,7 +174,7 @@ GUIWorkStation/
 ├── src/test/                Vitest unit tests
 ├── public/                  Static preview data and logo
 ├── engine/                  Python sidecar package + pinned requirements
-│   └── tests/               Python unittest suite (175 tests)
+│   └── tests/               Python unittest suite (176 tests)
 ├── scripts/
 │   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
 │   ├── build_seed_db.py     Clean seed DB + browser preview payload
@@ -319,7 +319,7 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.15.2 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (14 files / 79 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (15 files / 82 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while
@@ -331,7 +331,7 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   optional Sysmon EULA-gated confirmation/cancel/error/disabled-state flows,
   validation scope/warnings/policy notices, Log Changes, and Discord presence
   route/job-phase mapping plus the default enabled setting.
-- Engine: `python -m unittest discover -s engine/tests` (175 tests, including
+- Engine: `python -m unittest discover -s engine/tests` (176 tests, including
   UTF-8 protocol under a CP1252 host locale, curated memory plugin registry,
   profiles, 10/49/netscan feature formulas, isolated plugin runner
   failure/output-cap/timeout cleanup, Volatility heartbeat/timeout reporting
