@@ -98,6 +98,10 @@ function WorkstationShell() {
   }, [queryClient]);
 
   useEffect(() => {
+    // Settings scrolls itself to the Signed updates card when Log Changes asks
+    // for it; resetting to the top here would fight that jump.
+    const state = location.state as { focusUpdates?: boolean } | null;
+    if (state?.focusUpdates) return;
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [location.pathname]);
 

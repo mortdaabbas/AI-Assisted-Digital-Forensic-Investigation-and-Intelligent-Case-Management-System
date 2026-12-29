@@ -266,17 +266,35 @@ export function Settings() {
 
   useEffect(() => {
     const state = location.state as { focusUpdates?: boolean } | null;
-    if (!state?.focusUpdates || updateFocusHandled.current) return;
-    updateFocusHandled.current = true;
-    navigate(location.pathname, { replace: true, state: null });
+    if (!state?.focusUpdates) return;
     setUpdatesHighlighted(true);
-    updatesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    window.setTimeout(() => {
+    if (!preview && !updateFocusHandled.current) {
+      updateFocusHandled.current = true;
+      void runUpdateCheck();
+    }
+    const scrollToUpdates = () => {
+      updatesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    // Wait past the shell's route change and the async requirement/capability
+    // cards so the target card has its final position before and after layout.
+    const scrollTimers = [90, 450, 900].map((delay) => window.setTimeout(scrollToUpdates, delay));
+    const focusTimer = window.setTimeout(() => {
       updateCheckButtonRef.current?.focus({ preventScroll: true });
-    }, 0);
-    window.setTimeout(() => setUpdatesHighlighted(false), 2400);
-    if (!preview) void runUpdateCheck();
-  }, [location.state, location.pathname, navigate, preview]);
+    }, 160);
+    const highlightTimer = window.setTimeout(() => setUpdatesHighlighted(false), 4500);
+    const clearStateTimer = window.setTimeout(() => {
+      navigate(location.pathname, { replace: true, state: null });
+    }, 120);
+    return () => {
+      scrollTimers.forEach((timer) => window.clearTimeout(timer));
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(highlightTimer);
+      window.clearTimeout(clearStateTimer);
+    };
+    // Empty deps: the arrival state is cleared by the timer above, so the
+    // effect must not re-run and restart the scroll/highlight cycle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const installUpdate = () => {
     if (preview || !updateInfo?.update_available) return;
@@ -603,8 +621,10 @@ export function Settings() {
                 id="updates"
                 ref={updatesSectionRef}
                 className={cn(
-                  "mt-3 scroll-mt-24 rounded-xl border border-bronze-300/15 bg-bronze-400/[0.035] p-3.5 transition-shadow duration-300",
-                  updatesHighlighted && "shadow-[0_0_0_2px_rgba(214,178,110,0.35)]",
+                  "mt-3 scroll-mt-24 rounded-xl border p-3.5 transition-all duration-500",
+                  updatesHighlighted
+                    ? "border-bronze-300/70 bg-bronze-400/[0.09] shadow-[0_0_0_3px_rgba(214,178,110,0.22),0_0_38px_rgba(214,178,110,0.12)]"
+                    : "border-bronze-300/15 bg-bronze-400/[0.035]",
                 )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
