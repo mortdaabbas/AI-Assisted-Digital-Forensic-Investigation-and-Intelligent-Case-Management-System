@@ -29,7 +29,7 @@ job state/results, appends audit entries and re-emits events to the UI.
 ```json
 {
   "job_id": "job-<32 hex>",
-  "kind": "train | test_single | test_batch | machine_scan",
+  "kind": "train | test_single | test_batch | machine_scan | trace_extract | trace_train | trace_test",
   "payload": { },
   "workspace": "<workspace project root>",
   "project_root": "<workspace project root>",
@@ -113,6 +113,20 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
     "gated_plugins": [],
     "error": "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
   },
+  "trace": {
+    "feature_schema": "trace-behavior-v1",
+    "feature_count": 84,
+    "family_only": true,
+    "extract_requires_model": false,
+    "scoring_requires_active_model": true,
+    "label_source_modes": ["auto", "avclass", "cape", "embedded"],
+    "auto_label_precedence": [
+      "consensus_avclass",
+      "embedded_avclass",
+      "embedded_cape_primary",
+      "consensus_cape"
+    ]
+  },
   "reasons": [
     "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
   ],
@@ -156,6 +170,11 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
   - `error` explains why the catalog was not parsed (Volatility unavailable,
     probe failed, or `--help` listed no plugins). A tool that cannot start is
     reported as unavailable with the reason.
+- The `trace` block is static contract metadata (no extra probing): it reports
+  the locked `trace-behavior-v1` schema with 84 features, `family_only: true`,
+  that extraction needs no model (`extract_requires_model: false`), that family
+  scoring requires an active `trace` model (`scoring_requires_active_model:
+  true`), and the supported label-source modes plus `auto` precedence.
 - Every unavailable capability is explained in `reasons`; nothing is reported
   as available unless it actually is.
 
@@ -322,6 +341,134 @@ the analyst accepts the EULA and confirms in the Machine Test UI. The engine
 never invokes that command, and a missing Sysmon channel stays in
 `unavailable_sources` when Sysmon is declined or absent.
 
+### `trace_extract` — Trace Lab extraction (family-only, no model required)
+
+```json
+{
+  "path": "D:\\winmet\\extracted\\reports",
+  "label_source": "auto",
+  "max_files": 500,
+  "consensus_labels_path": "D:\\winmet\\reports_consensus_label.json"
+}
+```
+
+`label_source` is `auto` (default), `avclass`, `cape` or `embedded`.
+`consensus_labels_path` is optional; otherwise `reports_consensus_label.json` is
+auto-discovered in the folder (or file parent) and its parent directory. For a
+folder, `max_files` defaults to 500 and is clamped to 1–5000.
+
+- **Single report** (`path` is a `.json` file): `load` → `parse` → `features` →
+  `complete`. Returns one analysis payload object (`mode: "single"`, `kind:
+  "trace_analysis"`): `generated_at`, `sample_sha256`, `sample_sha_derived`,
+  `report_sha256`, `file_name`, `file_size`, `label`, `label_display`,
+  `label_source`, `labels` (selected/source/candidates), `feature_schema:
+  "trace-behavior-v1"`, `features` (84 finite numbers), `summary`, `view`,
+  `warnings`, `family_only: true`, `input_path`.
+- **Folder** (`path` is a directory): recursive sorted `.json` reports excluding
+  `reports_consensus_label.json`; `.7z` archives present are ignored with a
+  warning. Phases `load` → `complete` with progress events. Returns a batch
+  object (`mode: "folder"`, `kind: "trace_analysis_batch"`): `total_files`,
+  `selected_files`, `processed`, `failed`, `skipped_oversized`, `omitted`,
+  `unlabeled`, `label_counts`, `consensus_labels_used`, `label_source_mode`,
+  `analyses` (analysis payloads with `relative_path`), `errors` (up to 50
+  entries), `warnings`.
+- **Errors:** a direct `.7z` path is rejected with extraction instructions
+  (Zenodo password `infected`); non-JSON single files are rejected; folder
+  extraction fails only when zero usable reports remain, or when no JSON files
+  are found. Invalid/over-size reports (64 MiB cap) are skipped and counted.
+- **No verdict:** output is features/labels only; no benign/malicious verdict,
+  threat level or risk score exists in this result.
+
+### `trace_train` — Behavior Trace candidate training (candidate-only)
+
+```json
+{
+  "dataset_path": "D:\\winmet\\extracted\\reports",
+  "label_source": "auto",
+  "consensus_labels_path": "D:\\winmet\\reports_consensus_label.json",
+  "params": { "n_estimators": 300, "max_depth": 5, "learning_rate": 0.05, "seed": 42 }
+}
+```
+
+`dataset_path` is either a feature-store file (`.jsonl`, `.jsonl.gz`, `.csv`,
+`.csv.gz`) or one raw CAPE `.json` report / an extracted folder of reports. Raw
+inputs accept `label_source`, optional `consensus_labels_path`, optional
+`labels_path` (JSON object or JSONL SHA-256 → family map overriding
+consensus/embedded labels) and optional `max_files` (positive integer limit on
+folder reports). A direct `.7z` path is rejected; `.7z` files inside a folder
+are ignored with a warning.
+
+Flow (`engine/trace_train.py`): `validate` → `load` → `validate` (dedupe by
+`sample_sha256` + family checks) → `validate_split` (when folds exist) → `fit`
+→ `write` → `complete`.
+
+- Labels are canonical family keys (case-folded); empty/`(n/a)`/unlabeled rows
+  are excluded and counted. Requires ≥2 deduplicated labelled samples and ≥2
+  families. Duplicates are dropped (majority label, tie → first occurrence,
+  conflicts warned).
+- OOF: `StratifiedKFold(n_splits=min(5, min_class_count))`; if not possible the
+  candidate is `unvalidated` with a warning. Warnings for families with <5
+  samples and class imbalance ≥20:1. OOF metrics: `test_rows`, `class_count`,
+  `accuracy`, `macro_f1`, `weighted_f1`, `top3_accuracy`, `per_family`,
+  `confusion_top_offdiag` (≤25), `confusion_offdiag_total`, `roc_auc: null`,
+  `pr_auc: null`.
+- Defaults: multiclass XGBoost `multi:softprob` (`n_estimators=300`,
+  `max_depth=5`, `learning_rate=0.05`, `subsample=0.9`, `colsample_bytree=0.9`,
+  `min_child_weight=1.0`, `eval_metric=mlogloss`, `tree_method=hist`,
+  `n_jobs=-1`) with `num_class = len(classes)` set explicitly and `random_state`
+  = `seed` (default 42). Caller `n_estimators` (10–5000), `max_depth` (1–16)
+  and `learning_rate` (0.001–0.5) are clamped.
+- Final model refit on all deduplicated rows; booster attrs `trace_class_names`
+  (JSON list), `trace_feature_schema` (`trace-behavior-v1`),
+  `trace_family_only="true"`. Writes a brand-new folder
+  `<workspace>/candidates/cand-trace-<compact_utc>-<uuid8>/` with
+  `xgboost_trace_candidate.json` and `manifest.json` (hash re-verified after
+  writing), never modifying active models or the registry.
+- Result: `candidate_id`, `engine: "trace"`, `name`, `model_path`,
+  `manifest_path`, `manifest`, `metrics`, `warnings`, `dataset_path`,
+  `dataset_sha256`, `validation_status` (`validated_oof|unvalidated`), `rows`,
+  `raw_rows`, `label_counts`, `classes`, `class_count`, `min_class_count`,
+  `skipped`, `duplicate_rows_dropped`, `created_at`, `params`,
+  `feature_schema`, `split`, `candidate_only: true`, `family_only: true`.
+
+### `trace_test` — Trace Lab family-only scoring
+
+```json
+{
+  "analysis": { "sample_sha256": "…", "features": { "proc.count": 0.0 } },
+  "top_features": 8
+}
+```
+
+Or the fallback `{ "path": "<single CAPE .json report>" }`, which parses one
+report into features first. `analysis` is the object returned by
+`trace_extract` (or a saved analysis payload); `top_features` is optional,
+default 8, clamped 1–20.
+
+- **Active model required:** uses `active_models(conn, "trace")`; if none is
+  registered the job fails with an explicit error noting that Trace Lab
+  extraction still works without a model and a trace model must be registered
+  and activated before family scoring. Multiple active trace rows produce a
+  warning and the latest id is used.
+- **Model contract:** feature list must exactly equal the 84
+  `trace-behavior-v1` feature names in order; class names come from booster
+  attr `trace_class_names` then manifest `features.classes`; schema must be
+  `trace-behavior-v1`; all 84 input features must be present and finite.
+- Phases: `load` → `score` → `explain` → `complete`. Probabilities are ranked
+  (`probabilities`: `{rank, family, probability}`) with `top_families` (first
+  3), `predicted_family`, `top_probability`; feature contributions use
+  `pred_contribs=True, strict_shape=True` (shape `(1, K, 85)`) and report per
+  top-3 family `{bias, features: [{feature, value, contribution}]}`.
+- Result: `engine: "trace"`, `mode: "trace_test"`, `family_only: true`,
+  explicit `semantics` text, `generated_at`, `sample_sha256`, `report_sha256`,
+  `file_name`, `file_size`, `feature_schema`, `model` metadata (id/version/
+  sha256/artifact/class_count/schema), `predicted_family`, `top_probability`,
+  `top_families`, `probabilities`, `feature_contributions`, `warnings`
+  (including active-model validation warnings).
+- **Family-only semantics:** no verdict, threat level or risk score is emitted;
+  the `80/65/55` thresholds do not apply; Rust persistence rejects those keys.
+  The job is not used by Machine Test or Test Bench.
+
 ---
 
 ## Scoring and alert thresholds
@@ -339,6 +486,12 @@ The engine mirrors the project's feature/policy formulas. Thresholds are
 Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
 `verdict_for`). Reports and UI copy display `80 / 65 / 55` consistently.
 
+These thresholds apply only to the Event Log, Memory and Command Line verdict
+engines (Machine Test / Test Bench). Behavior Trace (`trace_test`) is
+malware-family classification only: it returns ranked family probabilities and
+feature contributions, never a verdict/threat level/risk score, and is excluded
+from threshold mapping by design. See [TRACE_LAB.md](TRACE_LAB.md).
+
 ---
 
 ## Human-in-the-loop rules (engine contract)
@@ -351,6 +504,19 @@ Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
   from analyst labels).
 - Training produces candidates only. Promotion is an explicit future analyst
   action; nothing auto-promotes on training completion.
+- Behavior Trace labels come only from the supplied WinMET/MALVADA feature
+  store, consensus label file, embedded report metadata or an explicit label
+  map; engine predictions are never written back as training labels. Trace
+  extraction/analysis results are never auto-saved or auto-imported into
+  training: saving to `ws_trace_analyses` is an explicit analyst action, and
+  saved analyses remain local history.
+- Trace candidates (`trace_train`) are candidate-only and family-only: they
+  never modify active models or the registry, contain no benign/malicious
+  verdict logic, and family scoring (`trace_test`) only runs against an
+  already-active `trace` registry model. Trace Lab output (payloads/scores) is
+  family-only; the Rust host rejects `verdict`/`threat_level`/`risk_score` and
+  requires `family_only: true` plus `trace-behavior-v1` with 84 finite
+  features.
 
 ---
 
@@ -364,7 +530,7 @@ Defined once in `engine/features.py` (`ALERT_THRESHOLDS`, `THRESHOLD_RECORD`,
 '{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
 ```
 
-Full engine unit tests (176 tests):
+Full engine unit tests (228 tests):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v

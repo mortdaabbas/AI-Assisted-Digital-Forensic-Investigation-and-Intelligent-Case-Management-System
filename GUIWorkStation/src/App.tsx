@@ -23,6 +23,7 @@ import { MachineTest } from "@/pages/MachineTest";
 import { ScanHistory } from "@/pages/ScanHistory";
 import { TrainingStudio } from "@/pages/TrainingStudio";
 import { TestBench } from "@/pages/TestBench";
+import { TraceLab } from "@/pages/TraceLab";
 import { ModelVault } from "@/pages/ModelVault";
 import { Datasets } from "@/pages/Datasets";
 import { DatabaseExplorer } from "@/pages/DatabaseExplorer";
@@ -131,6 +132,7 @@ function WorkstationShell() {
               <Route path="/scans" element={<ScanHistory />} />
               <Route path="/training" element={<TrainingStudio />} />
               <Route path="/test-bench" element={<TestBench />} />
+              <Route path="/trace-lab" element={<TraceLab />} />
               <Route path="/models" element={<ModelVault />} />
               <Route path="/datasets" element={<Datasets />} />
               <Route path="/database" element={<DatabaseExplorer />} />

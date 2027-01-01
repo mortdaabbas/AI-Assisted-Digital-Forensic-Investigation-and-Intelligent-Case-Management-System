@@ -16,7 +16,8 @@ the current environment could not verify, and how to gather local diagnostics.
 | Machine Test host scope | Windows only for live acquisition. Reads event channels via `wevtutil`, optional command lines via PowerShell/CIM, and only an **existing** memory dump if Volatility 3 is installed. A scan does not capture memory, does not remediate, delete, quarantine, change host configuration or trigger privilege elevation itself (the application requires and verifies Administrator elevation at startup; the Access Denied screen offers an explicit Restart as Administrator action). A channel that is not installed (for example Sysmon) or cannot be read is reported as unavailable rather than simulated. The workstation's own non-modifying PowerShell/CIM helper is excluded from command-line scoring so it cannot flag itself. |
 | Optional Sysmon install | Separate from scans and never triggered automatically. Available on Windows in Machine Test when Sysmon is missing; requires the analyst to accept the Microsoft Sysinternals license terms and confirm in a dialog. Requires network access to `download.sysinternals.com` and the already-elevated desktop process. Downloads the official archive over HTTPS, bounds zip/entry size, extracts only root `Sysmon64.exe`, verifies a valid Microsoft Authenticode signature before execution, refuses to overwrite an existing Sysmon service/driver/channel, installs with the bundled conservative config, verifies the service/driver/channel and appends audit entries (the success response's `audited` flag reports whether the audit append succeeded). It changes the host (resident service + kernel driver, event channel and logs), keeps work files under `<app_data>/sysmon/installs/<install_id>/`, and has no automatic uninstall or rollback path. If the user declines or installation fails/signature verification fails, nothing is silently installed or retried and scans keep reporting the channel honestly. Installed configs other than the conservative bundled profile are not managed or remediated. |
 | Memory scoring | Requires Volatility 3 (`vol` on `PATH`, `FORENSIC_VOLATILITY_BIN`/`VOLATILITY_BIN`, or a local `.exe`/`.py` path selected in the Welcome pre-flight gate, Settings, or Machine Test). A `.py` entrypoint needs a real Python interpreter; packaged builds use `FORENSIC_VOLATILITY_PYTHON` when it is not found automatically. The capability probe runs `--help` to verify the executable, report its version, and parse the installed plugins into the curated catalog. Machine Test only runs the curated allow-list: **Fast** = `windows.info` + `windows.pslist` + `windows.malfind` (10-feature partial vector); **Full** = `windows.info` + the nine scoring plugins (`pslist`, `malfind`, `dlllist`, `handles`, `ldrmodules`, `psxview`, `modules`, `svcscan`, `callbacks`; 49-feature vector). Optional deep plugins (for example `windows.netscan`, `windows.psscan`, `windows.cmdline`, `windows.pstree`, `windows.vadinfo`, `windows.filescan`) are selected separately; YARA plugins are listed as gated and never selected because they require analyst-supplied rules. Each plugin runs in an isolated process with the configurable per-plugin timeout (5–30 min), 10-second elapsed heartbeats, an output-size cap and process-tree cleanup on timeout/cap violations. A missing required plugin or a required plugin failure makes memory unavailable and names the exact plugin; optional plugin failures/unavailability continue with explicit warnings and incomplete coverage, never silently zero-filled. Each successful plugin's raw JSON artifact (`memory_<plugin>.vol.json`) and `memory_features.json` are written with SHA-256 hashes. Registry dumping, `dumpfiles`, `hashdumps` and YARA scans without explicit rules/inputs are not run. The active memory models (#18 full 49-feature, #19 partial 10-feature) carry `validation_status: failed_test`: grouped 5-fold out-of-fold ROC AUC 1.0000 on 58,611 real rows, while external Test1/Test2/Test4 previously scored BENIGN (0/3 parseable malicious captures detected; Test3 could not be parsed) and were not re-scored after the retrain. Scoring reports that warning honestly; no validation result is fabricated and no retraining is performed automatically. |
-| Training | Produces candidate models and manifests only. Model promotion is not automatic and the Vault exposes query-only views. |
+| Training | Produces candidate models and manifests only. Model promotion is not automatic and the Vault exposes query-only views. This includes the fourth (Behavior Trace) engine's candidate-only family classifier. |
+| Behavior Trace / Trace Lab | Offline analysis workspace over **extracted** WinMET/MALVADA CAPEv2 JSON reports; not a sandbox, never executes samples, never reads `.7z` archives directly (extract first with Zenodo password `infected`) and has no live ETW/Sysmon capture. **Family-only malware-family classification**: no benign/malicious verdict, threat level or risk score; not wired into Machine Test, Test Bench or the `80/65/55` thresholds. No raw dataset, feature store or active trace model is bundled. License caveat: Zenodo metadata lists `gpl-3.0-or-later` while the MDPI paper states CC BY-NC 4.0 — verify dataset terms before use. Real trace training/activation is deferred until a dataset is supplied; browser preview disables trace extraction/saving/scoring/deletion and shows the saved library snapshot only. See [TRACE_LAB.md](TRACE_LAB.md). |
 | 3D constellation | WebGL-dependent; falls back to a 2D representation and can be disabled in Settings (`disable3d`) or by OS reduced-motion. |
 | Browser preview | `npm run dev` in a normal browser is a metadata-only snapshot. Desktop actions are disabled with explicit messages rather than simulated. |
 | Discord Rich Presence | Generic activity in the Discord desktop app, enabled by default and toggleable in Settings. Uses local Discord IPC only with the committed public Developer Portal application ID (no bot, login, token, server or remote call); retries silently when Discord is absent and never blocks startup. Only fixed allow-listed generic activity copy is sent. |
@@ -36,7 +37,11 @@ including selecting a local Volatility 3 executable.
 
 | Item | Local status | Where verified / needed |
 | --- | --- | --- |
-| Full Rust compile and `cargo test --lib` (including data-pack, optional Sysmon, updater progress and Discord presence tests) | Executed locally (34 tests) | Local + `.github/workflows/ci.yml` (`rust` job) |
+| Full Rust compile and `cargo test --lib` (including data-pack, optional Sysmon, updater progress, Discord presence, Trace Lab save/delete validation, sync preservation of `ws_trace_analyses`, bootstrap trace analyses, trace job allow-list and Discord trace tokens) | Executed locally (41 tests, 0 failed) | Local + `.github/workflows/ci.yml` (`rust` job) |
+| Frontend typecheck, tests and production build (including Trace Lab, Trace training and Model Vault trace UI) | Executed locally: `npx tsc --noEmit` clean, Vitest 18 files / 101 tests passed, `npm run build` passed | Local + `.github/workflows/ci.yml` (`frontend` job) |
+| Behavior Trace engine (features, parser, extraction, training, scoring) | Executed locally: engine suite 228 tests OK (1 skipped), including `test_trace_features.py` (9) and `test_trace_pipeline.py` (43, including dataset-builder tests); synthetic fixtures cover bounded parsing, 84-feature determinism, label precedence, folder bounds, multiclass candidate training with rare-class/imbalance/unvalidated cases and family-only scoring with contributions. Offline `scripts/build_trace_dataset.py` smoke-tested on a real MALVADA sample (24 rows / 13 families from 25 report files, resume and `.csv.gz` output). | Local; real dataset-wide training pending dataset supply |
+| Real WinMET/MALVADA trace model training and activation | Not executed — deferred until the user supplies an extracted dataset/feature-store path; no active `trace` model exists in the seed/preview (0 trace models, 0 trace analyses). Trace Lab ships with a graceful no-active-model state. | Post-review, explicit user-supplied dataset |
+| Trace Lab browser preview state | Executed locally against regenerated `public/dev-data.json` in the Vite dev server: `/trace-lab` shows the no-model notice, empty saved library and disabled preview actions (mode buttons, pickers, Extract features); `/models` shows four engine cards including Behavior Trace (no active model) with a working Open Trace Lab link; `/training` shows four engines with the Behavior Trace trace input panel (feature-store/raw modes, label source, consensus path, max files) and training disabled; Log Changes shows the 1.2.0beta entry; no console errors | Local dev server smoke check |
 | Optional Sysmon install flow | Rust/Vitest tests cover Microsoft signature validation, official redirect-host allow-list, conservative config guardrails, bounded zip extraction, EULA-gated confirmation, cancel/error/disabled states and API argument wiring; the bundled config's event/field rules were checked against the Sysmon 4.91 schema; the PowerShell Authenticode verification script was checked against the downloaded official Sysmon 15.31.0.0 executable (Valid, Microsoft Windows Publisher); the installed app showed honest not-installed status and the EULA-gated confirmation dialog | Local + CI tests; end-to-end installation on the host is not executed locally because it requires accepting Microsoft's license terms and changing the host, and remains an explicit analyst action |
 | `tauri build --bundles nsis --ci` and installer/updater artifact naming | Executed locally with the production updater key patched in temporarily; committed `tauri.conf.json` restored to placeholder | Local + `release.yml` |
 | PyInstaller freeze (`scripts/build_sidecar.py`) and frozen `forensic-engine.exe` probe | Executed locally with PyInstaller 6.22.3; `--capabilities` verified without Volatility and with a configured local `vol.exe` (detected as Volatility 3 Framework 2.28.2, 192 plugins discovered, Fast/Full profile plugins available, 12 optional and 2 gated plugins listed). The frozen probe reports `memory_plugins` and the build script requires the curated plugin catalog summary | Local + `ci.yml` (`engine` job), `release.yml` |
@@ -46,7 +51,7 @@ including selecting a local Volatility 3 executable.
 | Discord Rich Presence | Rust/Vitest tests cover allow-listed tokens, generic copy, logo asset serialization, route/job-phase mapping and the default/toggle setting; local IPC handshake (connect, set activity with the `forensic_detective_logo` large image, clear activity, close) verified against the running Discord desktop client using the committed public application ID | Local + CI tests |
 | `Cargo.lock` and SBOM input | `Cargo.lock` is committed and updated with dependency changes; `build_sbom.py --require-cargo-lock` reads it after the build. | Local + `release.yml` |
 | Live Volatility 3 memory-dump scoring | Exercised against `D:\AsyncRAT_Win10.mem` with Volatility 3 Framework 2.28.2 in both profiles before the Dec 26 memory retrain (then-active models #4/#5). Fast: 3 required plugins succeeded, model #5 returned `MALICIOUS` (risk 99.92, 5/10 features clamped). Full + optional `windows.netscan`: all 10 required plugins and netscan succeeded, 49 features computed, model #4 returned `BENIGN` (risk 0.01) with 34/49 features clamped. Current active models #18/#19 remain `failed_test`; see the validation notes below | Local verification with a real memory image; results remain subject to the active models' `failed_test` validation warning |
-| End-to-end signed installer download/verify/install | Installer and updater `.sig` generated locally on the `1.0.0-beta.1` build (trusted comment binds asset name and version `1.0.0-beta.1`); the signed beta `latest.json` feed now advertises `1.1.2-beta.1` from the versioned `v1.1.2-beta.1` prerelease, while the legacy `1.0beta` release retains the earlier `1.0.0-beta.1` manifest, and the installed `1.0.0-beta.1` build's live update check was verified against that earlier manifest. Downloading and installing the newer signed `1.1.2-beta.1` build through auto-update remains a post-release VM verification | Post-release verification checklist after a version bump + `v<version>` workflow run |
+| End-to-end signed installer download/verify/install | Installer and updater `.sig` generated locally on the `1.0.0-beta.1` build (trusted comment binds asset name and version `1.0.0-beta.1`). The `v1.2.0-beta.1` GitHub Actions release workflow builds and publishes the signed `1.2.0-beta.1` assets; the rolling `beta` `latest.json` advertises `1.2.0-beta.1` from the versioned `v1.2.0-beta.1` prerelease, while the earlier `v1.1.2-beta.1` prerelease keeps its assets and the legacy `1.0beta` release retains the earlier `1.0.0-beta.1` manifest (against which the installed `1.0.0-beta.1` build's live update check was verified). Downloading and installing a newer signed build through auto-update remains a post-release VM verification | Post-release verification checklist, `v<version>` workflow run |
 | Real signed Sync Data Pack install with production keys | Format/verification logic tested locally (including a temporary Tauri-generated keypair); the release workflow builds and signs the production-key pack, while manual install verification remains a post-release checklist item | `release.yml` + manual install test |
 | GitHub Actions workflows | YAML and helper logic validated locally; the public repository's hosted CI/release workflows execute on GitHub, and the versioned `v*` release publishing path has been exercised for earlier beta tags (`v1.1.0-beta.1`, `v1.1.1-beta.1`) | GitHub Actions |
 | `gh release` publish path | Not executed locally (no `gh`/auth) | `release.yml` |
@@ -100,9 +105,16 @@ npm run typecheck
 npm run test
 npm run build
 
-# Engine + helper tests
+# Engine + helper tests (includes trace feature/parser/training/scoring tests)
 ..\.venv\Scripts\python.exe -m unittest discover -s engine\tests -v
 ..\.venv\Scripts\python.exe -m unittest discover -s scripts\tests -v
+
+# Offline Behavior Trace feature-store builder (developer tool, not shipped;
+# extract WinMET/MALVADA .7z volumes with password "infected" first)
+cd ..
+.venv\Scripts\python.exe scripts\build_trace_dataset.py D:\winmet\extracted\reports `
+  -o D:\datasets\trace_feature_store.jsonl
+cd GUIWorkStation
 
 # Capability probe (dev Python)
 ..\.venv\Scripts\python.exe -m engine --capabilities
@@ -129,7 +141,8 @@ In the bundled resources folder, the rebuilt sidecar is typically at
 | `<app_data>/sysmon/installs/<install_id>/` | Optional explicitly confirmed Sysmon installation work files: bundled config, downloaded zip and extracted signed `Sysmon64.exe`. |
 | `<workspace>/evidence/machine_scans/<scan_id>/` | Machine Test evidence files. |
 | `<workspace>/datasets/` | Analyst-staged immutable dataset versions + manifests. |
-| `<workspace>/candidates/<candidate_id>/` | Trained candidate models + manifests. |
+| `<workspace>/candidates/<candidate_id>/` | Trained candidate models + manifests (including `cand-trace-*` feature/origin manifests; never active models). |
+| Raw WinMET/MALVADA data and feature stores | Analyst-managed, outside the repository/app data/installer; never bundled or uploaded. Trace analyses selected for the library are stored locally in `workstation.db` (`ws_trace_analyses`), preserved across sync. |
 
 ### Environment variables
 
@@ -214,6 +227,37 @@ No threshold change was performed. The retrain produced models #18/#19, which
 remain `failed_test` until externally validated; these runs verify plugin
 execution, feature computation, artifact hashing, coverage/failure reporting
 and honest warning propagation only.
+
+---
+
+## Behavior Trace validation notes
+
+The fourth engine (Behavior Trace / Trace Lab) is implemented and covered by
+synthetic/fixture tests and a real-data smoke test of the offline feature-store
+builder, but **real WinMET/MALVADA model training and activation are deferred**
+until a dataset is supplied:
+
+- No active trace model exists in the bundled seed or browser preview
+  (`trace_models = 0`, `trace_analyses = 0`); the fourth Model Vault card is
+  still shown and links to Trace Lab, which reports the no-model state while
+  extraction and the saved library remain usable.
+- The offline builder (`scripts/build_trace_dataset.py`, repository root, not
+  shipped) was run against a small real MALVADA subset: 25 report files yielded
+  24 labelled rows across 13 families; resume skipped already-imported files by
+  `(source, report_sha256)`/`sample_sha256`, and `.csv.gz` output was
+  rewritten/chunked without duplicating rows. Those rows train directly through
+  `trace_train` in tests, but no dataset-wide metrics are claimed.
+- WinMET/MALVADA provenance and the license caveat (Zenodo metadata says
+  `gpl-3.0-or-later`, the MDPI paper says CC BY-NC 4.0) are documented in
+  [TRACE_LAB.md](TRACE_LAB.md); no raw data, archive or feature store is bundled
+  in the repository, installer, seed, preview or data pack.
+- Behavior Trace is family-only: it produces no benign/malicious verdict, threat
+  level or risk score, does not use the `80/65/55` thresholds, is not wired into
+  Machine Test or Test Bench, and its candidates are never auto-promoted.
+- When a real dataset is supplied, run the builder or point Training Studio's
+  Behavior Trace engine at the extracted folder, review OOF per-family metrics
+  and warnings, and explicitly decide on activation. Do not treat candidate OOF
+  metrics as external validation; there is no independent campaign holdout.
 
 ---
 

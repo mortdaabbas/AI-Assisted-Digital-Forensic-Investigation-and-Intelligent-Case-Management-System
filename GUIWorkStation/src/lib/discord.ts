@@ -17,6 +17,7 @@ export function routeDiscordActivity(pathname: string): DiscordActivityToken {
   if (pathname === "/scans") return "scans";
   if (pathname === "/training") return "training";
   if (pathname === "/test-bench") return "test_bench";
+  if (pathname === "/trace-lab") return "trace_lab";
   if (pathname === "/models") return "models";
   if (pathname === "/datasets") return "datasets";
   if (pathname === "/database") return "database";
@@ -51,7 +52,7 @@ export function runningJobDiscordActivity(
     }
   }
 
-  if (job.kind === "train") {
+  if (job.kind === "train" || job.kind === "trace_train") {
     switch (phase) {
       case "hash":
       case "load":
@@ -85,6 +86,32 @@ export function runningJobDiscordActivity(
         return "test_bench:complete";
       default:
         return "test_bench:other";
+    }
+  }
+
+  if (job.kind === "trace_extract") {
+    switch (phase) {
+      case "complete":
+        return "trace_lab:complete";
+      case "load":
+      case "parse":
+      case "features":
+        return "trace_lab:extract";
+      default:
+        return "trace_lab:other";
+    }
+  }
+
+  if (job.kind === "trace_test") {
+    switch (phase) {
+      case "complete":
+        return "trace_lab:complete";
+      case "load":
+      case "score":
+      case "explain":
+        return "trace_lab:score";
+      default:
+        return "trace_lab:other";
     }
   }
 

@@ -12,6 +12,7 @@ import type {
   SysmonInstallResult,
   SysmonStatus,
   TableData,
+  TraceSaveResult,
   UpdateChannelPreference,
   UpdateProgressEvent,
 } from "@/types";
@@ -181,6 +182,20 @@ export const api = {
       throw new Error("Candidate persistence is available in the desktop app.");
     }
     await call<void>("save_candidate", { candidate });
+  },
+
+  async saveTraceAnalysis(analysis: Record<string, unknown>): Promise<TraceSaveResult> {
+    if (!isTauriRuntime()) {
+      throw new Error("Trace analysis persistence is available in the desktop app.");
+    }
+    return call<TraceSaveResult>("save_trace_analysis", { analysis });
+  },
+
+  async deleteTraceAnalysis(analysisId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      throw new Error("Trace analysis persistence is available in the desktop app.");
+    }
+    await call<void>("delete_trace_analysis", { analysisId });
   },
 
   async checkForUpdates(channel: UpdateChannelPreference = "auto"): Promise<SyncStatus> {

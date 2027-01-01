@@ -15,6 +15,7 @@ export type DiscordActivityToken =
   | "scans"
   | "training"
   | "test_bench"
+  | "trace_lab"
   | "models"
   | "datasets"
   | "database"
@@ -37,7 +38,11 @@ export type DiscordActivityToken =
   | "test_bench:score"
   | "test_bench:summarize"
   | "test_bench:complete"
-  | "test_bench:other";
+  | "test_bench:other"
+  | "trace_lab:extract"
+  | "trace_lab:score"
+  | "trace_lab:complete"
+  | "trace_lab:other";
 
 export interface DiscordStatus {
   configured: boolean;
@@ -71,12 +76,34 @@ export interface ModelManifest {
     rows?: number;
     label_counts?: Record<string, number>;
   };
-  features?: { schema_version?: string; names?: string[]; mode?: string };
+  features?: {
+    schema_version?: string;
+    names?: string[];
+    mode?: string;
+    classes?: string[];
+    class_count?: number;
+  };
   split?: Record<string, unknown>;
   params?: Record<string, unknown>;
   metrics?: ModelMetrics;
   seed?: number;
+  family_only?: boolean;
+  warnings?: string[];
   notes?: string;
+}
+
+/** Multiclass (malware-family) metrics recorded for Behavior Trace models. */
+export interface PerFamilyMetric {
+  precision?: number;
+  recall?: number;
+  f1?: number;
+  support?: number;
+}
+
+export interface OffDiagonalConfusion {
+  actual: string;
+  predicted: string;
+  count: number;
 }
 
 export interface ModelMetrics {
@@ -93,6 +120,12 @@ export interface ModelMetrics {
   confusion_matrix?: { tn?: number; fp?: number; fn?: number; tp?: number };
   roc_auc?: number | null;
   pr_auc?: number | null;
+  /** Present for multiclass family-only (Behavior Trace) models. */
+  class_count?: number;
+  top3_accuracy?: number;
+  per_family?: Record<string, PerFamilyMetric>;
+  confusion_top_offdiag?: OffDiagonalConfusion[];
+  confusion_offdiag_total?: number;
   [key: string]: unknown;
 }
 
@@ -492,8 +525,19 @@ export interface MemoryCoverage {
   catalog_discovered_count?: number;
 }
 
+export interface TraceCapabilityInfo {
+  feature_schema: string;
+  feature_count: number;
+  family_only: boolean;
+  extract_requires_model: boolean;
+  scoring_requires_active_model: boolean;
+  label_source_modes: string[];
+  auto_label_precedence: string[];
+}
+
 export interface MachineCapabilities {
   preview?: boolean;
+  trace?: TraceCapabilityInfo;
   platform?: string;
   python_version?: string | null;
   backend_available: boolean;
@@ -617,7 +661,244 @@ export interface TrainingResult {
   label_counts?: Record<string, number>;
   created_at?: string;
   params?: Record<string, unknown>;
+  raw_rows?: number;
+  classes?: string[];
+  class_count?: number;
+  min_class_count?: number;
+  skipped?: Record<string, number>;
+  duplicate_rows_dropped?: number;
+  feature_schema?: string;
+  split?: Record<string, unknown>;
+  candidate_only?: boolean;
+  family_only?: boolean;
   [key: string]: unknown;
+}
+
+// ---------------------------------------------------------------------------
+// Trace Lab (Behavior Trace / WinMET-MALVADA family-only workspace)
+// ---------------------------------------------------------------------------
+export type TraceLabelSourceMode = "auto" | "avclass" | "cape" | "embedded";
+export type TraceMode = "single" | "folder";
+
+export interface TraceFamilyProbability {
+  rank?: number;
+  family: string;
+  probability: number;
+}
+
+export interface TraceFeatureContribution {
+  feature: string;
+  value: number;
+  contribution: number;
+}
+
+export interface TraceFamilyContribution {
+  bias?: number;
+  features: TraceFeatureContribution[];
+}
+
+/** Family-only score result from `trace_test`. Never contains a verdict or risk score. */
+export interface TraceScore {
+  engine?: string;
+  mode?: string;
+  family_only?: boolean;
+  semantics?: string;
+  generated_at?: string;
+  sample_sha256?: string | null;
+  report_sha256?: string | null;
+  file_name?: string | null;
+  file_size?: number | null;
+  feature_schema?: string;
+  model?: Record<string, unknown> | null;
+  predicted_family: string;
+  top_probability?: number;
+  top_families?: TraceFamilyProbability[];
+  probabilities: TraceFamilyProbability[];
+  feature_contributions?: Record<string, TraceFamilyContribution>;
+  warnings?: string[];
+  [key: string]: unknown;
+}
+
+export interface TraceProcessView {
+  process_id?: string | number | null;
+  parent_id?: string | number | null;
+  process_name?: string | null;
+  module_path?: string | null;
+  depth?: number;
+  call_count?: number;
+  failed_calls?: number;
+  repeated_calls?: number;
+  categories?: Record<string, number>;
+  top_apis?: Array<{ api: string; count: number }>;
+  sample_calls?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export interface TraceSummaryView {
+  processes?: {
+    count?: number;
+    root_count?: number;
+    max_depth?: number;
+    max_children?: number;
+    avg_calls_per_proc?: number;
+    max_calls_per_proc?: number;
+    empty_call_share?: number;
+    distinct_name_count?: number;
+    system_path_share?: number;
+    user_writable_path_share?: number;
+    [key: string]: unknown;
+  };
+  calls?: {
+    total?: number;
+    distinct_api_count?: number;
+    distinct_category_count?: number;
+    failed_share?: number;
+    repeated_share?: number;
+    distinct_thread_count?: number;
+    distinct_caller_count?: number;
+    max_api_share?: number;
+    top10_api_share?: number;
+    api_entropy_norm?: number;
+    bucket_counts?: Record<string, number>;
+    bucket_shares?: Record<string, number>;
+    [key: string]: unknown;
+  };
+  summary_lists?: Record<string, number>;
+  summary_total?: number;
+  summary_write_delete_share?: number;
+  summary_command_share?: number;
+  path?: Record<string, unknown>;
+  registry?: {
+    entries?: number;
+    hkcu_share?: number;
+    hklm_share?: number;
+    autorun_hits?: number;
+    [key: string]: unknown;
+  };
+  command?: {
+    count?: number;
+    max_len?: number;
+    powershell_share?: number;
+    cmd_share?: number;
+    encoded_share?: number;
+    download_share?: number;
+    [key: string]: unknown;
+  };
+  behavior?: Record<string, number>;
+  args?: {
+    total?: number;
+    avg_per_call?: number;
+    empty_call_share?: number;
+    long_string_call_share?: number;
+    [key: string]: unknown;
+  };
+  pe?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface TracePayloadView {
+  file?: Record<string, unknown>;
+  process_count?: number;
+  call_count?: number;
+  omitted_processes?: number;
+  processes?: TraceProcessView[];
+  api_buckets?: Record<string, number>;
+  summary?: Record<string, { total?: number; samples?: string[]; truncated?: boolean }>;
+  behavior?: Record<string, number>;
+  pe?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface TraceLabelCandidates {
+  selected?: string | null;
+  selected_display?: string | null;
+  source?: string | null;
+  source_mode?: string | null;
+  candidates?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/** One extracted trace analysis payload from `trace_extract`. */
+export interface TraceAnalysisPayload {
+  kind?: string;
+  generated_at?: string;
+  sample_sha256?: string;
+  sample_sha_derived?: boolean;
+  report_sha256?: string;
+  file_name?: string;
+  file_size?: number | null;
+  relative_path?: string;
+  mode?: TraceMode | string;
+  input_path?: string;
+  label?: string | null;
+  label_display?: string | null;
+  label_source?: string | null;
+  labels?: TraceLabelCandidates;
+  feature_schema?: string;
+  features?: Record<string, number>;
+  summary?: TraceSummaryView;
+  view?: TracePayloadView;
+  warnings?: string[];
+  family_only?: boolean;
+  [key: string]: unknown;
+}
+
+/** Saved Trace Lab library record (`ws_trace_analyses`, flattened by bootstrap). */
+export interface TraceAnalysis {
+  id: number;
+  analysis_id: string;
+  created_at: string;
+  updated_at?: string | null;
+  mode?: string | null;
+  file_name?: string | null;
+  input_path?: string | null;
+  sample_sha256?: string | null;
+  report_sha256?: string | null;
+  label?: string | null;
+  label_source?: string | null;
+  feature_schema?: string | null;
+  payload: TraceAnalysisPayload;
+  score: TraceScore | null;
+  scored_at?: string | null;
+}
+
+export interface TraceSaveResult {
+  analysis_id: string;
+  updated: boolean;
+  created_at: string;
+  updated_at: string;
+  has_score: boolean;
+  scored_at?: string | null;
+}
+
+export interface TraceFolderResult {
+  mode: "folder";
+  kind: "trace_analysis_batch";
+  generated_at: string;
+  input_path: string;
+  total_files: number;
+  selected_files: number;
+  processed: number;
+  failed: number;
+  skipped_oversized: number;
+  omitted: number;
+  unlabeled: number;
+  label_counts: Record<string, number>;
+  consensus_labels_used: boolean;
+  label_source_mode: string;
+  analyses: TraceAnalysisPayload[];
+  errors: Array<{ file: string; error: string }>;
+  warnings: string[];
+}
+
+export type TraceExtractResult = TraceAnalysisPayload | TraceFolderResult;
+
+export function isTraceFolderResult(value: unknown): value is TraceFolderResult {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    (value as { kind?: unknown }).kind === "trace_analysis_batch"
+  );
 }
 
 export interface MachineScanResult {
@@ -712,6 +993,7 @@ export interface BootstrapData {
     feature_values: number;
     scans: number;
     candidates: number;
+    trace_analyses: number;
   };
   models: Model[];
   registry: Array<{ model_id: number; engine: string; role: string; activated_at: string }>;
@@ -726,6 +1008,7 @@ export interface BootstrapData {
   tables: TableData[];
   scans: ScanSession[];
   candidates: CandidateModel[];
+  trace_analyses: TraceAnalysis[];
   jobs: JobRecord[];
   audit_log?: AuditLogEntry[];
 }

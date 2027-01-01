@@ -18,11 +18,11 @@ use crate::staging;
 use crate::state::AppState;
 use crate::util::{json_f64, now_iso, read_json_file, resolve_against, sha256_bytes, sha256_file};
 
-const ENGINE_ALLOWLIST: [&str; 3] = ["eventlog", "memory", "cmdline"];
+const ENGINE_ALLOWLIST: [&str; 4] = ["eventlog", "memory", "cmdline", "trace"];
 
 /// Serialize a workstation write against a running sync. Returns an honest
 /// error instead of blocking the UI thread when a sync is in progress.
-fn sync_write_guard(state: &AppState) -> Result<std::sync::MutexGuard<'_, ()>, String> {
+pub(crate) fn sync_write_guard(state: &AppState) -> Result<std::sync::MutexGuard<'_, ()>, String> {
     match state.sync_lock.try_lock() {
         Ok(guard) => Ok(guard),
         Err(std::sync::TryLockError::WouldBlock) => Err(
@@ -35,7 +35,7 @@ fn sync_write_guard(state: &AppState) -> Result<std::sync::MutexGuard<'_, ()>, S
     }
 }
 
-fn optional_string(value: &Value, key: &str) -> Option<String> {
+pub(crate) fn optional_string(value: &Value, key: &str) -> Option<String> {
     value
         .get(key)
         .and_then(|item| item.as_str())

@@ -6,6 +6,7 @@ import {
   BrainCircuit,
   Database,
   FileSearch,
+  Fingerprint,
   FlaskConical,
   Gauge,
   History,
@@ -53,6 +54,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/scans", label: "Scan History", icon: <ScanLine className="h-[17px] w-[17px]" /> },
       { to: "/training", label: "Training Studio", icon: <BrainCircuit className="h-[17px] w-[17px]" /> },
       { to: "/test-bench", label: "Test Bench", icon: <FlaskConical className="h-[17px] w-[17px]" /> },
+      { to: "/trace-lab", label: "Trace Lab", icon: <Fingerprint className="h-[17px] w-[17px]" /> },
       { to: "/models", label: "Model Vault", icon: <ShieldCheck className="h-[17px] w-[17px]" /> },
       { to: "/datasets", label: "Datasets", icon: <Database className="h-[17px] w-[17px]" /> },
     ],
@@ -121,6 +123,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       <span className="rounded-md border border-pulse-400/25 bg-pulse-400/10 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-pulse-200">{item.badge}</span>
                     )}
                     {item.to === "/cases" && stats && <span className="font-mono text-[10px] text-mist-500">{stats.cases}</span>}
+                    {item.to === "/trace-lab" && stats && <span className="font-mono text-[10px] text-mist-500">{stats.trace_analyses ?? 0}</span>}
                     {item.to === "/models" && stats && <span className="font-mono text-[10px] text-mist-500">{stats.active_models}</span>}
                     {item.to === "/datasets" && stats && <span className="font-mono text-[10px] text-mist-500">{stats.datasets}</span>}
                   </NavLink>
@@ -137,7 +140,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span>AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</span>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-mist-500">
-          <span>Workstation v{data?.app.display_version || "1.1.2beta"}</span>
+          <span>Workstation v{data?.app.display_version || "1.2.0beta"}</span>
           <span className="font-mono">{data?.health?.integrity === "ok" ? "DB integrity OK" : "check health"}</span>
         </div>
         <div className="mt-2 flex items-center justify-between text-[10px] text-mist-500">

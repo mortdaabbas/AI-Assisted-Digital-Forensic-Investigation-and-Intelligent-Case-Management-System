@@ -165,3 +165,47 @@ describe("api tauri error normalization", () => {
     expect(invoke.mock.calls[1]?.[1]).toEqual({ channel: "stable" });
   });
 });
+
+describe("api trace analysis persistence", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__TAURI_INTERNALS__;
+  });
+
+  it("refuses trace persistence in browser preview", async () => {
+    await expect(api.saveTraceAnalysis({ analysis_id: "trace-abc" })).rejects.toThrow(
+      "Trace analysis persistence is available in the desktop app.",
+    );
+    await expect(api.deleteTraceAnalysis("trace-abc")).rejects.toThrow(
+      "Trace analysis persistence is available in the desktop app.",
+    );
+  });
+
+  it("invokes the trace persistence commands with the expected argument names", async () => {
+    const saved = {
+      analysis_id: "trace-abc",
+      updated: false,
+      created_at: "2027-01-01T00:00:00Z",
+      updated_at: "2027-01-01T00:00:00Z",
+      has_score: false,
+      scored_at: null,
+    };
+    const invoke = vi.fn(async (command: string, _args?: unknown) => {
+      if (command === "save_trace_analysis") return saved;
+      if (command === "delete_trace_analysis") return undefined;
+      throw new Error(`unexpected command: ${command}`);
+    });
+    window.__TAURI_INTERNALS__ = {
+      invoke,
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    const analysis = { analysis_id: "trace-abc", sample_sha256: "a".repeat(64) };
+    await expect(api.saveTraceAnalysis(analysis)).resolves.toEqual(saved);
+    expect(invoke.mock.calls[0]?.[0]).toBe("save_trace_analysis");
+    expect(invoke.mock.calls[0]?.[1]).toEqual({ analysis });
+
+    await expect(api.deleteTraceAnalysis("trace-abc")).resolves.toBeUndefined();
+    expect(invoke.mock.calls[1]?.[0]).toBe("delete_trace_analysis");
+    expect(invoke.mock.calls[1]?.[1]).toEqual({ analysisId: "trace-abc" });
+  });
+});

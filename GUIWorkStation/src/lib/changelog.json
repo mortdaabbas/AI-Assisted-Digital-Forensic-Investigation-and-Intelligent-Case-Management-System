@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.2.0-beta.1",
+    "label": "1.2.0beta",
+    "date": "2027-01-01",
+    "changes": [
+      "Added the fourth engine, Behavior Trace, with a new Trace Lab workspace (/trace-lab) for offline analysis of extracted WinMET/MALVADA CAPE JSON reports. Reports are parsed with a bounded pure-stdlib loader into the 84-feature trace-behavior-v1 vector plus a pruned process, API-bucket, registry, command, behavior, argument and PE summary view; .7z archives are never read directly.",
+      "Trace Lab extracts a single report or a folder (optional max-files bound, optional consensus labels JSON, label source auto/avclass/cape/embedded; excluded (n/a) labels), and saves analyses explicitly to the local ws_trace_analyses library with deterministic analysis ids, rescore, delete and JSON export. Saved analyses survive local sync, never enter project case data or training automatically, and are never synced as shared data-pack content.",
+      "Added candidate-only multiclass XGBoost training for trace features (trace_train), grouped and deduplicated by sample_sha256 with sorted family classes, multi:softprob output and class/schema metadata stored in the booster and manifest. Family-only scoring (trace_test) returns ranked family probabilities, top-3 families and per-family feature contributions.",
+      "Behavior Trace is malware-family classification only: no benign/malicious verdict, threat level or risk score is produced, displayed or stored; the Rust host rejects such fields and the UI labels the output as family-only everywhere. Machine Test, Test Bench, Event Log, Command Line and Memory model pipelines are unchanged.",
+      "Trace Lab handles the no-active-model state gracefully: extraction and saved history remain usable while family scoring stays disabled until a trace model is active in the registry. Saved analyses can be scored and re-scored only after an active trace model exists.",
+      "Training Studio adds Behavior Trace as a fourth engine option accepting a prebuilt trace feature-store (.jsonl/.csv and .gz) or an extracted WinMET/MALVADA report folder, plus label source, optional consensus labels path and optional max-files limit. Trace candidates show accuracy, macro/weighted F1, top-3 accuracy, a per-family precision/recall/F1/support table and the top off-diagonal confusions; candidates are never auto-promoted.",
+      "Model Vault adds four engine classification cards, including Behavior Trace - Malware Family Classifier, always visible even when no trace model is registered and linking to Trace Lab; trace model metrics present multiclass metrics and family counts instead of binary metrics.",
+      "Engine protocol adds the trace_extract, trace_train and trace_test job kinds with titles and allow-listing; Discord Rich Presence adds the trace_lab route and trace_lab:extract/score/complete/other activity tokens with generic copy. An offline scripts/build_trace_dataset.py helper (not shipped) streams extracted WinMET/MALVADA reports into resumable feature-store rows.",
+      "WinMET/MALVADA provenance and the license caveat (Zenodo metadata lists GPL-3.0-or-later while the MDPI paper states CC BY-NC 4.0) are documented in docs/TRACE_LAB.md; no raw dataset, archive or feature store is bundled in the repository, installer or data pack.",
+      "Version bumped to 1.2.0beta (1.2.0-beta.1). Real trace model training and activation are deferred until a WinMET/MALVADA dataset is supplied; this build ships no active trace model."
+    ]
+  },
+  {
     "version": "1.1.2-beta.1",
     "label": "1.1.2beta",
     "date": "2026-12-28",

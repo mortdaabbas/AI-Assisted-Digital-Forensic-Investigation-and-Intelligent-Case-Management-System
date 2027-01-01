@@ -73,7 +73,8 @@ export function VerdictBadge({ verdict, size = "md" }: { verdict: Verdict; size?
 
 export function EngineBadge({ engine }: { engine: string | null | undefined }) {
   const key = (engine || "").toLowerCase();
-  const tone: Tone = key === "eventlog" ? "pulse" : key === "memory" ? "violet" : key === "cmdline" ? "bronze" : "slate";
+  const tone: Tone =
+    key === "eventlog" ? "pulse" : key === "memory" ? "violet" : key === "cmdline" ? "bronze" : key === "trace" ? "mint" : "slate";
   return (
     <Pill tone={tone} dot>
       {engineLabel(engine)}

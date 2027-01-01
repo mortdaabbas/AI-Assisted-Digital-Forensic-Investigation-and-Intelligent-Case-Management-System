@@ -24,14 +24,15 @@ cd GUIWorkStation
 npm ci
 npm run dev          # Vite dev server, browser preview using public/dev-data.json
 npm run typecheck    # tsc --noEmit
-npm run test         # Vitest (15 files / 82 tests)
+npm run test         # Vitest (18 files / 101 tests)
 npm run build        # tsc --noEmit && vite build → dist/
 ```
 
 `npm run dev` alone runs in a normal browser. It serves the clean static seed
 snapshot and explicitly disables desktop-only actions (sync, workspace switch,
-engine jobs, labelling, staging, updates, data-pack checks and installs, and
-optional Sysmon installation).
+engine jobs, labelling, staging, updates, data-pack checks and installs,
+optional Sysmon installation, and Trace Lab extraction/saving/scoring/deletion
+— the Trace Lab library is shown read-only from the static snapshot).
 
 ### Startup pre-flight requirements
 
@@ -203,7 +204,7 @@ npx tauri build --bundles nsis --ci
 
 Artifacts produced under `src-tauri/target/release/bundle/`:
 
-- `nsis/AI-Assisted Digital Forensic Investigation and Intelligent Case Management System_1.1.2-beta.1_x64-setup.exe` and its updater
+- `nsis/AI-Assisted Digital Forensic Investigation and Intelligent Case Management System_1.2.0-beta.1_x64-setup.exe` and its updater
   signature `...-setup.exe.sig` (generated because `createUpdaterArtifacts` is
   `true`; Tauri signs the NSIS installer with the updater key).
 - MSI is also declared as a target in `tauri.conf.json`, but the release
@@ -334,7 +335,7 @@ engine status lines, counts and messages emitted by the engine.
 | Optional Sysmon installation fails | The dialog shows the exact failure (network/redirect/host check, archive bounds, Microsoft Authenticode signature check, installer exit or post-install service/driver/channel verification) and appends `sysmon_install_failed` to the audit log. No retry is silent, nothing is executed when signature verification fails, and an existing Sysmon installation is never overwritten. Declining keeps scans non-modifying and reports the channel as unavailable. |
 | "The selected file is not a readable Sync Data Pack zip archive" | Wrong file selected or corrupt archive. Use the zip produced by the release pipeline / `build_data_pack.py package`. |
 | Data pack check says verification is not configured (placeholder key) | This build was compiled with the placeholder updater pubkey. Rebuild after patching `tauri.conf.json` with the real public key. |
-| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (the signed beta manifest for `1.1.2-beta.1` is published on the rolling `beta` prerelease and versioned `v1.1.2-beta.1` prerelease; the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` manifest at the stable endpoint). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.1.2-beta.1`. |
+| Update check fails with a network/endpoint error | GitHub is unreachable, TLS/proxy failed, or the selected channel has no published `latest.json` (the signed beta manifest for `1.2.0-beta.1` is published on the rolling `beta` prerelease and versioned `v1.2.0-beta.1` prerelease; the earlier `v1.1.2-beta.1` prerelease keeps its assets, and the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` manifest at the stable endpoint). The failure is audited (`update_check_failed`); nothing is downloaded or installed. Use the Auto/Stable/Beta selector in Settings to pick a channel; Auto resolves to beta for prerelease builds such as `1.2.0-beta.1`. |
 | Update install progress window reports failure | The window reports the real failure from the updater event stream (for example manifest fetch failure, download interruption, signature verification failure or installer handoff failure) and never simulates progress. Nothing is installed when download or signature verification fails; check network access, channel selection and the release manifest, then retry. The window cannot be closed while an install is active. |
 | `npm run dev` buttons are disabled | Browser preview is a static snapshot; run `npx tauri dev` / the installed EXE for runtime actions. |
 
@@ -344,15 +345,21 @@ engine status lines, counts and messages emitted by the engine.
 
 Verified locally on Windows (MSVC Rust toolchain, Node, Python 3.15.2 build
 environment, PyInstaller 6.22.3, WebView2): the frontend (`npm run typecheck`,
-Vitest 15 files / 82 tests, `npm run build`), engine suite (176 tests),
-release-script suite (16 tests), Rust `cargo test --lib` (34 tests), frozen
-one-folder sidecar build and `--capabilities` probe (including the curated
-memory plugin catalog summary), release build and
+Vitest 18 files / 101 tests, `npm run build`), engine suite (228 tests),
+release-script suite (21 tests), Rust `cargo test --lib` (41 tests), the Trace
+Lab browser preview against the regenerated static snapshot and the offline
+`scripts/build_trace_dataset.py` smoke test on a real MALVADA sample. For the
+earlier `1.1.2-beta.1` snapshot the following were also verified locally:
+frozen one-folder sidecar build and `--capabilities` probe (including the
+curated memory plugin catalog summary), release build and
 `npx tauri build --bundles nsis --ci` with the production updater key patched
 in temporarily, the rebuilt EXE's Welcome pre-flight flow (including selecting
 a local Volatility 3 executable), and the custom NSIS installer/uninstaller in
 interactive, passive, silent, `/UPDATE` and `/DELETEAPPDATA` modes (including
-the real maintenance/reinstall page and progress fill).
+the real maintenance/reinstall page and progress fill). The `v1.2.0-beta.1`
+release workflow builds, signs and publishes the `1.2.0-beta.1` sidecar,
+installer, Sync Data Pack, SBOM and updater manifests on GitHub Actions; a
+local desktop-installer run of this version is not claimed.
 
 The production updater keypair exists outside the repository and all three
 GitHub Actions signing secrets are configured. Live memory-dump scoring was
@@ -364,11 +371,12 @@ a release environment or were not exercised end-to-end and are **not** claimed
 as verified locally:
 
 - Real end-to-end installation of a newer auto-update: the signed beta
-  `latest.json` feed publishes `1.1.2-beta.1` from the immutable
-  `v1.1.2-beta.1` prerelease, and the installed `1.0.0-beta.1` build's live
-  update check was verified against the earlier manifest. Downloading and
-  installing the newer signed `1.1.2-beta.1` build locally was not exercised;
-  the post-release VM checklist covers that path.
+  `latest.json` feed publishes `1.2.0-beta.1` from the immutable
+  `v1.2.0-beta.1` prerelease (the earlier `v1.1.2-beta.1` prerelease keeps its
+  immutable assets), and the installed `1.0.0-beta.1` build's live update check
+  was verified against the earlier manifest. Downloading and installing the
+  newer signed `1.2.0-beta.1` build locally was not exercised; the post-release
+  VM checklist covers that path.
 - End-to-end Sysmon installation on a host: intentionally not executed during
   local verification because it requires accepting Microsoft's license terms
   and changing the host. Rust/Vitest tests, schema validation of the bundled
@@ -378,6 +386,12 @@ as verified locally:
 - Authenticode code signing of the EXE/installer (no certificate provisioned);
   Windows SmartScreen may report an unknown publisher even though the Tauri
   updater signature verifies the installer bytes.
+- Real Behavior Trace training and an active trace model: no WinMET/MALVADA
+  dataset, feature store or trace model is bundled; `trace_train`, Trace Lab
+  extraction/scoring and the offline builder are covered by fixture/synthetic
+  tests and a real-sample builder smoke test only (see
+  [TRACE_LAB.md](TRACE_LAB.md)). Training awaits an analyst-supplied extracted
+  dataset.
 
 See [DIAGNOSTICS_AND_LIMITATIONS.md](DIAGNOSTICS_AND_LIMITATIONS.md) for the
 operational limits of the app itself.

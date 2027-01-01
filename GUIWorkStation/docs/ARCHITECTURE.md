@@ -69,7 +69,16 @@ Rust, which validates and persists state.
   per-plugin status/coverage/artifact details. Settings opens
   `UpdateInstallDialog.tsx` when the analyst clicks *Install update*; the
   portal dialog subscribes to `update:progress` and shows release metadata,
-  progress bar, speed/ETA, stages, process log and honest failures.
+  progress bar, speed/ETA, stages, process log and honest failures. **Trace Lab
+  (`TraceLab.tsx`, `/trace-lab`)** is the offline Behavior Trace workspace:
+  extract `trace-behavior-v1` features and a pruned view from one extracted
+  WinMET/MALVADA CAPE JSON report or folder, explicitly save analyses to the
+  local `ws_trace_analyses` library, rescore with an active trace model, export
+  JSON and delete records. It is family-only (never a benign/malicious verdict),
+  disables extraction/saving/scoring in browser preview, and explains the
+  no-active-trace-model state while keeping extraction/history usable. Training
+  Studio and Model Vault show Behavior Trace as the fourth engine with
+  multiclass family metrics.
 - **3D Evidence Constellation** — `components/dashboard/Constellation.tsx`
   renders an interactive graph with React Three Fiber. It falls back to an
   accessible 2D/SVG representation when `disable3d` is enabled or WebGL is
@@ -93,8 +102,9 @@ Rust, which validates and persists state.
 | `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN` and returning the curated `memory_plugins` catalog, with an honest fallback shape when the probe fails), job-start lock reservation. |
 | `sysmon.rs` | Optional one-click Microsoft Sysmon installation (`get_sysmon_status`, `install_sysmon`): read-only service/driver/channel probe, explicit EULA flag check, in-process install serialization, HTTPS download from the official Microsoft URL with redirect-host/size bounds, bounded extraction of only root `Sysmon64.exe`, PowerShell Authenticode verification requiring a valid Microsoft signer before execution, install with the compiled-in conservative `resources/sysmon-config.xml`, post-install service/driver/channel verification, and hash-chained audit entries. Never called by a scan or when Sysmon is already installed. |
 | `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
+| `trace.rs` | Trace Lab persistence commands (`save_trace_analysis`, `delete_trace_analysis`): family-only validation of analysis payloads/scores (rejects verdict/threat/risk keys, requires `trace-behavior-v1`, `family_only: true`, 64-hex sample SHA, exactly 84 finite features, valid ranked probabilities), upsert into `ws_trace_analyses` preserving `created_at`, and hash-chained audit entries (`trace_analysis_saved`/`trace_analysis_deleted`). |
 | `workstation.rs` | Commands: bootstrap, table rows, save scan, label scan, save candidate, stage labelled scans, write report, verify audit chain. |
-| `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). |
+| `bootstrap.rs` | Builds the typed `BootstrapData` payload from the integrated database and workspace (cases, runs, models, datasets, documents, scans, candidates, jobs, audit log, graph, timeline, tables, health, sync, app metadata). `build_trace_analyses` exposes `ws_trace_analyses` rows as `trace_analyses` with parsed `payload`/`score` objects; stats include the `trace_analyses` count. |
 | `updater.rs` | Tauri updater check/install commands, channel endpoint selection, staged `update:progress` event stream (`checking` → `downloading` → `verifying` → `installing` → `completed`/`failed` with bytes, speed, ETA, elapsed, release metadata), audit entries (`update_available`/`update_checked`/`update_verified`/`update_install_started`/`update_installed`/`update_install_failed`), status merge; network I/O runs without holding the sync lock. |
 | `discord.rs` | Optional Discord Rich Presence worker: local IPC connection with background retry, fixed allow-listed activity copy, status query commands, clear/close on disable or exit. The renderer never supplies presence text or case data; `DiscordPresenceBridge` only reports the current route or running job phase token. |
 | `util.rs` | Timestamps, SHA-256 helpers (`sha256_bytes`, `sha256_file`, `sha256_reader`), workspace detection, git commit lookup, command helpers. |
@@ -139,6 +149,7 @@ It combines:
 | `ws_scan_artifacts` | Content-addressed evidence artefacts per scan (engine, kind, name, path, SHA-256, size, metadata). |
 | `ws_jobs` | Engine job records (`job_id`, kind, title, status, params/result JSON, log path). |
 | `ws_candidates` | Registered candidate models and provenance (never active models). |
+| `ws_trace_analyses` | Local Trace Lab analyses (`analysis_id` unique, timestamps, mode, file name/input path, `sample_sha256`, `report_sha256`, family label/source, feature schema, payload JSON, optional score JSON/scored_at). Preserved across local sync, never synced as project case data or data-pack content, never auto-used as training labels. |
 | `ws_audit_log` | Append-only hash-chained audit entries. SQLite triggers reject `UPDATE` and `DELETE`. |
 
 Other project tables remain visible to the Database Explorer; table access is
@@ -159,6 +170,10 @@ restricted to tables that exist and columns are safely quoted
 | `taxonomy.py` | Event families/signals mapping used by Machine Test evidence summaries. |
 | `scoring.py` | Test Bench single-capture and batch scoring jobs. |
 | `train.py` | Dataset validation, grouped out-of-fold validation, warnings, candidate model + manifest writing. |
+| `trace_features.py` | Pure-stdlib `trace-behavior-v1` feature projection (84 fixed features across process/call/bucket/summary/path/registry/command/behavior/argument/PE groups, 15 API buckets, 13 summary lists). |
+| `trace_parser.py` | Pure-stdlib bounded parser for WinMET/MALVADA CAPE JSON reports: 64 MiB cap, marker validation, sample/report SHA-256, consensus/embedded label selection (excluding `(n/a)`), pruned analyst view caps, folder iteration excluding `reports_consensus_label.json`. |
+| `trace_scoring.py` | `trace_extract` (single report or bounded folder, no model required) and `trace_test` (family-only probability ranking, top-3 families and per-family feature contributions using the active `trace` model; explicit error when no trace model is active). |
+| `trace_train.py` | Candidate-only multiclass XGBoost training (`trace_train`) from a `trace-behavior-v1` feature store or raw reports: dedupe by `sample_sha256`, stratified OOF where possible, family metrics/confusions, booster class/schema metadata, fresh candidate folder + manifest, never auto-promotes. |
 | `machine_scan.py` | Non-modifying live acquisition and scoring (event logs, optional command lines, optional existing memory dump). Memory parsing runs only the curated allow-list for the Fast (10-feature) or Full (49-feature) profile plus separately selected optional deep plugins, in isolated per-plugin subprocesses with timeout/output caps, process-tree cleanup, 10-second heartbeats, SHA-256 artifacts and explicit required-vs-optional failure/coverage reporting. |
 
 The engine module code mirrors the project's existing feature engineering,
@@ -219,6 +234,46 @@ default warm-up if the first request needs a different probe key.
    model and manifest, and returns metrics/warnings. Active models are never
    modified; `save_candidate` registers the candidate in `ws_candidates` and
    verifies model/manifest hashes.
+
+### Trace Lab extract → save → family scoring
+
+1. Trace Lab starts `trace_extract` with `{path, label_source, max_files?,
+   consensus_labels_path?}`. The engine parses one extracted CAPE JSON report
+   or a sorted bounded folder of reports (`.7z` never opened), projects the
+   84 `trace-behavior-v1` features, builds the pruned view and selects a family
+   label from consensus/embedded sources (`(n/a)` excluded). No model is
+   required.
+2. Extraction results are shown in the UI only; nothing is persisted until the
+   analyst clicks *Save to library* / *Save all N*. The renderer invokes
+   `save_trace_analysis` (`trace.rs` validates family-only payload/score rules)
+   and Rust upserts a deterministic `analysis_id` (`trace-<sample sha[:16]>`)
+   into `ws_trace_analyses` with audit entry `trace_analysis_saved`.
+3. Scoring calls `trace_test` with the saved analysis payload. The engine
+   resolves the latest active `trace` model (`models`), verifies class names
+   and exact 84-feature schema, computes family probabilities/top-3 and
+   `pred_contribs` feature contributions, and returns family-only output with
+   no verdict/risk. The UI upserts the saved record with the returned score;
+   rescoring follows the same path.
+4. Deletion is an explicit confirmed `delete_trace_analysis`, audited as
+   `trace_analysis_deleted`. `ws_trace_analyses` is preserved across sync/pack
+   merges and stays local workstation state.
+
+### Trace candidate training
+
+1. Training Studio starts `trace_train` with a feature-store file or raw
+   report folder, label source, optional consensus labels path and optional
+   `max_files`; parameters are `n_estimators`, `max_depth`, `learning_rate`
+   and `seed`.
+2. The engine validates rows/features, deduplicates by `sample_sha256`,
+   requires at least two samples and two families, runs `StratifiedKFold` OOF
+   where possible (`unvalidated` otherwise), emits rare-class/imbalance
+   warnings, refits on all deduplicated rows and writes a new candidate folder
+   (`cand-trace-<utc>-<uuid8>/`) with `xgboost_trace_candidate.json` and
+   `manifest.json` (booster attrs carry class names/schema/family-only).
+3. Candidates remain candidates: active models and the registry are not
+   touched; the standard explicit candidate registration applies and nothing
+   auto-promotes. Trace Lab scoring requires an active `trace` model row, so
+   family scoring stays disabled until an analyst activates one.
 
 ---
 

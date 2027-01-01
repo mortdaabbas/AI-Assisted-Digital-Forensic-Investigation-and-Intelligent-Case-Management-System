@@ -18,6 +18,7 @@ the application does and does not do.
 | Signing key | Single Tauri/minisign (Ed25519) publisher key signs both the installer updater artifact and Sync Data Pack manifests. Public key is embedded at compile time; private key and password exist only as GitHub Actions secrets (never committed). |
 | Sync Data Pack | Untrusted input until verified offline: signature, version binding, allow-listed paths, exact entry set, size/hash per file, SQLite integrity. Nothing in a pack is executed. |
 | Discord Rich Presence (optional) | Enabled by default and controlled by the Settings toggle. The Rust host connects only to the local Discord desktop IPC pipe with the public application ID; no bot, login, token, server or outbound network call is involved. Renderer input is limited to allow-listed activity tokens mapped to hard-coded generic text in Rust. |
+| Behavior Trace inputs (WinMET/MALVADA reports, label files) | Untrusted files until parsed: Trace Lab and trace training read **extracted** CAPE JSON reports and optional consensus/label JSON through a bounded pure-stdlib parser (64 MiB per report, UTF-8-sig JSON object with report markers). Samples are never executed and `.7z` archives are never opened (extract them separately first; direct `.7z` paths are rejected). Label/verdict fields are excluded from features, `(n/a)`/empty labels are excluded, and consensus files keep only 64-hex sample keys. No raw dataset, feature store or active trace model is bundled in the repository, installer, seed, preview or data pack; see the WinMET license caveat in [TRACE_LAB.md](TRACE_LAB.md). |
 
 No telemetry, no cloud backend and no automatic upload of evidence, scans,
 labels or workspace contents exists anywhere in the codebase. The optional
@@ -82,6 +83,60 @@ locally running Discord desktop client, as described below.
   rename with backup/restore on Windows), re-read to verify the written
   SHA-256 matches the content, and recorded in the audit log
   (`report_exported`) with path, byte count and SHA-256.
+
+### Behavior Trace (Trace Lab and candidate training)
+
+- **Offline, non-executing analysis:** Trace Lab parses already-extracted CAPE JSON
+  report files; it never runs samples, is not a sandbox, never opens `.7z` archives
+  and has no live ETW/Sysmon capture. CAPE files inside a folder are processed in
+  sorted order; `.7z` files present in a folder are ignored with a warning. The
+  parser caps reports at **64 MiB**, validates a UTF-8-sig JSON object containing
+  report markers, caps the analyst view (40 processes, 10 sample calls/process, 8
+  top APIs/process, 12 entries per summary list, truncated strings) and emits
+  warnings when processes/API calls/PE metadata are absent.
+- **Leakage control:** `trace-behavior-v1` (84 fixed features) is built only from
+  structural behaviour/PE shape signals. Label- and detection-bearing fields
+  (`avclass_detection`, `detections`, `signatures`, YARA rule names, VirusTotal
+  results, `clamiv`, `cape_type`) are never features. Family labels are selected
+  separately by the documented consensus/embedded precedence; `(n/a)`/empty labels
+  are excluded, family identity is case-folded, and non-hash keys in consensus label
+  files are ignored.
+- **Family-only persistence validation:** saved Trace Lab analyses live in the
+  workstation-owned `ws_trace_analyses` table and are written only through Rust
+  `save_trace_analysis` / `delete_trace_analysis`. Validation rejects a non-object
+  analysis, invalid/over-long `analysis_id`, missing/non-object payload, any
+  non-null `verdict`, `threat_level` or `risk_score` on payload or score, a payload
+  not marked `feature_schema: "trace-behavior-v1"` / `family_only: true`, a non
+  64-hex `sample_sha256`, anything other than exactly **84 finite numeric**
+  features, an invalid `mode`, and scores that are not `family_only: true`, have no
+  `predicted_family`, empty/duplicate/invalid probability entries (outside 0..1)
+  or omit the predicted family. A null score is stored as SQL `NULL`. Upserts keep
+  the original `created_at`. Audit entries `trace_analysis_saved` and
+  `trace_analysis_deleted` record the action (`family_only: true`, local-only
+  note).
+- **Local-only library, preserved across sync:** `ws_trace_analyses` is copied from
+  the live integrated database during local sync/pack merges like other `ws_*`
+  state. It is never project/case content, never written into a Sync Data Pack by
+  the pack builder, and never imported into training automatically. Seed/preview
+  start with an empty `trace_analyses` list.
+- **Candidate-only training:** `trace_train` accepts a `trace-behavior-v1` feature
+  store or raw extracted reports, requires explicit family labels, deduplicates by
+  `sample_sha256`, requires ≥2 samples and ≥2 families, reports rare-class and
+  imbalance warnings, and writes a brand-new candidate folder
+  (`cand-trace-*` with `xgboost_trace_candidate.json` + `manifest.json`, hash
+  re-verified). It records `family_only: true` and `candidate_only: true`,
+  stores class names/schema/family-only flags as booster attributes, and never
+  modifies active models or the registry. Nothing auto-promotes; scoring requires
+  an explicitly active `trace` model.
+- **Family-only scoring:** `trace_test` returns ranked family probabilities, top-3
+  families and top feature contributions (`pred_contribs=True`), with explicit
+  `family_only: true` and semantics text. It never emits a benign/malicious verdict,
+  threat level or risk score, is not wired into Machine Test/Test Bench, and the
+  `80/65/55` thresholds do not apply. Active-model validation warnings are surfaced.
+- **No bundled data or model:** the repository, installer, seed, preview and data
+  packs contain no WinMET/MALVADA reports, `.7z` archives, consensus/feature-store
+  files or active trace model. Dataset licensing signals conflict (Zenodo metadata
+  `gpl-3.0-or-later` vs MDPI paper CC BY-NC 4.0); verify terms before use.
 
 ### Discord Rich Presence privacy
 
@@ -180,9 +235,10 @@ Table `ws_audit_log` (see `src-tauri/src/db.rs`):
   `{ ok, entries, verified_hashes, broken_at?, detail }`; a broken link or
   content hash is surfaced with the failing entry id, never hidden.
 - **Preserved across sync and data packs:** sync copies `ws_audit_log`,
-  `ws_meta`, `ws_scans`, `ws_scan_artifacts`, `ws_jobs`, `ws_candidates` and
-  workstation-staged dataset rows from the live DB into the new snapshot
-  before the atomic swap; subsequent entries continue the existing chain.
+  `ws_meta`, `ws_scans`, `ws_scan_artifacts`, `ws_jobs`, `ws_candidates`,
+  `ws_trace_analyses` and workstation-staged dataset rows from the live DB into
+  the new snapshot before the atomic swap; subsequent entries continue the
+  existing chain.
 
 ### Audit event kinds
 
@@ -193,6 +249,8 @@ Table `ws_audit_log` (see `src-tauri/src/db.rs`):
 | `scan_saved` | Machine Test scan persisted (unlabelled). |
 | `scan_labeled` | Analyst set/updated a scan's ground-truth label (records `previous_label`, analyst, note, and the prediction context as informational only). |
 | `dataset_staged` | Analyst-labelled scans staged into a new immutable dataset version. |
+| `trace_analysis_saved` | Trace Lab analysis explicitly saved/updated in `ws_trace_analyses` (analysis id, sample/report hashes, mode, file name/path, family label/source, `feature_count: 84`, `has_score`, `scored_at`, `family_only: true`, local-only note). |
+| `trace_analysis_deleted` | Trace Lab analysis explicitly deleted (analysis id, sample SHA-256, file name, label/source, `had_score`, note that case data/models/synced records were not modified). |
 | `candidate_saved` | Training candidate registered in `ws_candidates` with `status: "candidate"` (model/manifest SHA-256 recorded; model hash checked against manifest `model.sha256` when present). |
 | `job_completed` | Engine job finished (kind, ok, exit code, result recorded, stderr line count). |
 | `job_cancelled` | Analyst cancelled a running job. |
@@ -219,6 +277,9 @@ analyst.
 | Candidate registration | Registered only in `ws_candidates` with `status: "candidate"`; its model and manifest SHA-256 values are computed and recorded, and the model hash is rejected if it disagrees with the manifest's `model.sha256`. Never promoted automatically. | `workstation.rs::save_candidate` |
 | Promotion | **Not implemented as automatic behaviour.** The UI labels candidates as awaiting analyst review; there is no silent active-model overwrite path. | `ModelVault.tsx`, `TrainingStudio.tsx` |
 | Dataset overwrite | No command replaces an existing dataset file; version numbers are chosen by scanning existing files and `create_new` fails on collision. | `staging.rs` |
+| Trace Lab saving | Extracted trace analyses are shown in memory only; persistence requires an explicit *Save to library* / *Save all N* action. Saved records are local workstation history, are not auto-used as training labels, and can be deleted only with explicit confirmation. | `trace.rs::save_trace_analysis` / `delete_trace_analysis`, `TraceLab.tsx` |
+| Trace training | `trace_train` consumes a `trace-behavior-v1` feature store or raw extracted reports with explicit family labels (no benign/malicious labels, no model predictions as labels); requires ≥2 samples and ≥2 families; writes a candidate folder + manifest only; never modifies active models/registry and never auto-promotes. | `engine/trace_train.py` |
+| Trace scoring | Family-only: requires an already-active `trace` model row; returns ranked family probabilities/top-3/feature contributions with `family_only: true`; no verdict/threat/risk score; not used by Machine Test/Test Bench. | `engine/trace_scoring.py`, `TraceLab.tsx` |
 
 ### Removed engines
 
@@ -271,7 +332,15 @@ Full signing workflow: [UPDATER_AND_SIGNING.md](UPDATER_AND_SIGNING.md).
   (sync, workspace switch, engine jobs, labelling, staging, candidate
   registration, updates, data-pack check/install, optional Sysmon installation,
   report writes to disk, DB writes) is disabled with an honest message instead
-  of being simulated.
+  of being simulated. Trace Lab preview disables extraction, saving, scoring and
+  deletion (API persistence calls reject with `"Trace analysis persistence is
+  available in the desktop app."`), shows the static saved library snapshot, and
+  states that those operations require the desktop app; JSON export remains a
+  local browser download.
+- Trace Lab is family-only in the UI as well as in Rust: badges/notices label
+  output as family-only, no benign/malicious verdict or risk score is shown or
+  stored, and the no-active-trace-model state leaves extraction/history usable
+  while disabling family scoring with an explanatory title.
 - External links are opened through `tauri-plugin-opener`; reports can be
   saved with the native dialog or downloaded in preview.
 - Error boundary wraps the shell; job events are scoped by `job_id`.

@@ -86,6 +86,8 @@ export function engineLabel(engine: string | null | undefined): string {
       return "Memory";
     case "cmdline":
       return "Command Line";
+    case "trace":
+      return "Behavior Trace";
     default:
       return humanize(engine);
   }
@@ -99,7 +101,7 @@ export function safeJson(value: unknown): string {
   }
 }
 
-export function engineTone(engine: string | null | undefined): "pulse" | "violet" | "bronze" | "slate" {
+export function engineTone(engine: string | null | undefined): "pulse" | "violet" | "bronze" | "mint" | "slate" {
   switch ((engine || "").toLowerCase()) {
     case "eventlog":
       return "pulse";
@@ -107,6 +109,8 @@ export function engineTone(engine: string | null | undefined): "pulse" | "violet
       return "violet";
     case "cmdline":
       return "bronze";
+    case "trace":
+      return "mint";
     default:
       return "slate";
   }

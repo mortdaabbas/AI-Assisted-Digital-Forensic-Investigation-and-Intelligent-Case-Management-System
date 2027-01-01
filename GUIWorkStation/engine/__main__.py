@@ -73,6 +73,8 @@ def _dispatch(request: dict[str, Any]) -> int:
     from context import Emitter, JobContext, JobError
     from machine_scan import run_machine_scan
     from scoring import run_test_batch, run_test_single
+    from trace_scoring import run_trace_extract, run_trace_test
+    from trace_train import run_train_trace
     from train import run_train
 
     job_id = str(request.get("job_id") or "job")
@@ -87,6 +89,9 @@ def _dispatch(request: dict[str, Any]) -> int:
         "test_single": run_test_single,
         "test_batch": run_test_batch,
         "machine_scan": run_machine_scan,
+        "trace_extract": run_trace_extract,
+        "trace_train": run_train_trace,
+        "trace_test": run_trace_test,
     }
     handler = handlers.get(kind)
     if handler is None:

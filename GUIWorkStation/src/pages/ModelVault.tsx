@@ -39,6 +39,7 @@ import { ScoreDial } from "@/components/ui/Meter";
 import { JsonViewer } from "@/components/ui/JsonViewer";
 import { ValidationScopeNotice, ValidationWarningsNotice } from "@/components/ui/Notices";
 import {
+  engineLabel,
   formatDateTime,
   formatNumber,
   formatPercent,
@@ -58,6 +59,49 @@ import type { Model } from "@/types";
 
 type VaultFilter = "all" | "active" | "retired" | "attention";
 
+const ENGINE_CARDS = [
+  {
+    engine: "eventlog",
+    title: "Event Log",
+    description: "Host and window event log features scored as malicious vs benign.",
+    scope: "binary verdict engine",
+  },
+  {
+    engine: "memory",
+    title: "Memory",
+    description: "Volatility memory plugin features (Fast / Full profiles) scored as malicious vs benign.",
+    scope: "binary verdict engine",
+  },
+  {
+    engine: "cmdline",
+    title: "Command Line",
+    description: "Command-line behavioural features scored as malicious vs benign.",
+    scope: "binary verdict engine",
+  },
+  {
+    engine: "trace",
+    title: "Behavior Trace — Malware Family Classifier",
+    description:
+      "Offline WinMET/MALVADA trace-behavior-v1 features scored into ranked malware-family probabilities. Not wired into Machine Test, Test Bench or the 80/65 decision thresholds.",
+    scope: "malware-family classification only",
+  },
+] as const;
+
+const ENGINE_ORDER = ["eventlog", "memory", "cmdline", "trace"];
+
+function normalizeEngine(engine: string | null | undefined): string {
+  return (engine || "").trim().toLowerCase();
+}
+
+function isMulticlassModel(model: Model): boolean {
+  return (
+    normalizeEngine(model.engine) === "trace" ||
+    Boolean(model.metrics?.per_family) ||
+    typeof model.metrics?.class_count === "number" ||
+    model.manifest?.family_only === true
+  );
+}
+
 function metricValue(value: unknown): string {
   return typeof value === "number" ? formatPercent(value) : "—";
 }
@@ -70,9 +114,9 @@ export function ModelVault() {
   const [search, setSearch] = useState("");
   const [copied, setCopied] = useState(false);
 
-  const models = data?.models || [];
-  const candidates = data?.candidates || [];
-  const registry = data?.registry || [];
+  const models = useMemo(() => data?.models || [], [data]);
+  const candidates = useMemo(() => data?.candidates || [], [data]);
+  const registry = useMemo(() => data?.registry || [], [data]);
 
   const selectedId = useMemo(() => {
     const requested = Number(searchParams.get("model"));
@@ -82,7 +126,34 @@ export function ModelVault() {
   }, [models, searchParams]);
 
   const selected = models.find((item) => item.id === selectedId) || null;
-  const engines = useMemo(() => Array.from(new Set(models.map((item) => item.engine))).sort(), [models]);
+  const engineOptions = useMemo(() => {
+    const seen = new Set<string>(ENGINE_ORDER);
+    for (const model of models) {
+      const key = normalizeEngine(model.engine);
+      if (key) seen.add(key);
+    }
+    return [...seen].sort((left, right) => {
+      const leftIndex = ENGINE_ORDER.indexOf(left);
+      const rightIndex = ENGINE_ORDER.indexOf(right);
+      if (leftIndex !== -1 && rightIndex !== -1) return leftIndex - rightIndex;
+      if (leftIndex !== -1) return -1;
+      if (rightIndex !== -1) return 1;
+      return left.localeCompare(right);
+    });
+  }, [models]);
+
+  const engineCards = useMemo(
+    () =>
+      ENGINE_CARDS.map((card) => {
+        const matching = models.filter((model) => normalizeEngine(model.engine) === card.engine);
+        return {
+          ...card,
+          total: matching.length,
+          active: matching.filter((model) => isActiveModel(model)),
+        };
+      }),
+    [models],
+  );
 
   const stats = useMemo(() => modelVaultStats(models), [models]);
   const variantEngines = useMemo(() => activeVariantEngines(models), [models]);
@@ -93,10 +164,11 @@ export function ModelVault() {
       if (filter === "active" && !isActiveModel(model)) return false;
       if (filter === "retired" && isActiveModel(model)) return false;
       if (filter === "attention" && !needsAttention(model, models)) return false;
-      if (engineFilter !== "all" && model.engine !== engineFilter) return false;
+      if (engineFilter !== "all" && normalizeEngine(model.engine) !== engineFilter) return false;
       if (needle) {
         const haystack = [
           model.engine,
+          engineLabel(model.engine),
           model.version,
           model.validation_status,
           model.validation_note,
@@ -223,10 +295,98 @@ export function ModelVault() {
       {variantEngines.length > 0 && (
         <p className="rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-2.5 text-[11px] leading-relaxed text-mist-400">
           Active slots include multiple schema variants for{" "}
-          {variantEngines.map((item) => `${humanize(item.engine)} (${item.count} active slots)`).join(", ")}. Each active
+          {variantEngines.map((item) => `${engineLabel(item.engine)} (${item.count} active slots)`).join(", ")}. Each active
           slot is listed, hash-checked and validated independently; the slot count is not a count of distinct engines.
         </p>
       )}
+
+      <Reveal delay={0.03}>
+        <Panel className="p-4" data-testid="engine-classification">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <div className="eyebrow">Engine classification</div>
+              <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-mist-400">
+                Four engine slots: three binary malicious/benign verdict engines and the family-only Behavior Trace
+                classifier. Behavior Trace is always listed here, even when no trace model is registered or active.
+              </p>
+            </div>
+            <Pill tone="slate">
+              {engineCards.filter((card) => card.active.length > 0).length} of {engineCards.length} engines active
+            </Pill>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {engineCards.map((card) => {
+              const isTraceCard = card.engine === "trace";
+              return (
+                <div
+                  key={card.engine}
+                  data-testid={`engine-card-${card.engine}`}
+                  className={cn(
+                    "flex flex-col rounded-2xl border p-3.5",
+                    isTraceCard
+                      ? "border-mint-400/22 bg-mint-400/[0.045]"
+                      : "border-white/6 bg-white/[0.02]",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <EngineBadge engine={card.engine} />
+                    {card.active.length > 0 ? (
+                      <Pill tone="mint" dot>
+                        {card.active.length} active
+                      </Pill>
+                    ) : (
+                      <Pill tone={isTraceCard ? "amber" : "slate"}>
+                        {isTraceCard ? "no active model" : "not active"}
+                      </Pill>
+                    )}
+                  </div>
+                  <h3 className="mt-2.5 text-[12.5px] font-semibold leading-snug text-mist-50">{card.title}</h3>
+                  <p className="mt-1 flex-1 text-[10.5px] leading-relaxed text-mist-400">{card.description}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Pill tone={isTraceCard ? "mint" : "slate"}>{card.scope}</Pill>
+                    {card.total > 0 && (
+                      <Pill tone="slate">
+                        {card.total} on record
+                      </Pill>
+                    )}
+                  </div>
+                  {card.active.length > 0 ? (
+                    <div className="mt-2 truncate font-mono text-[9.5px] text-mist-500">
+                      Active: {card.active.map((model) => `#${model.id} ${model.version || "unversioned"}`).join(" · ")}
+                    </div>
+                  ) : (
+                    <div className="mt-2 text-[10px] leading-relaxed text-mist-500">
+                      {isTraceCard
+                        ? "Extraction and saved history stay usable in Trace Lab; family scoring turns on only after a trace candidate is explicitly promoted."
+                        : "No active model is registered for this engine."}
+                    </div>
+                  )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {isTraceCard ? (
+                      <Link to="/trace-lab" className="btn !py-1.5 !text-[11px]" data-testid="open-trace-lab-link">
+                        <Fingerprint className="h-3.5 w-3.5" /> Open Trace Lab
+                      </Link>
+                    ) : (
+                      <Link to="/test-bench" className="btn !py-1.5 !text-[11px]">
+                        <BrainCircuit className="h-3.5 w-3.5" /> Test Bench
+                      </Link>
+                    )}
+                    {card.total > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost !py-1.5 !text-[11px]"
+                        onClick={() => setEngineFilter(card.engine)}
+                      >
+                        Show models
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      </Reveal>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(300px,0.72fr)_minmax(0,1.28fr)]">
         {/* Model list */}
@@ -238,7 +398,7 @@ export function ModelVault() {
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search models, versions, datasets…"
+                  placeholder="Search models, versions, families, datasets…"
                   className="input !py-2 !pl-9 !text-xs"
                   aria-label="Search models"
                 />
@@ -277,8 +437,8 @@ export function ModelVault() {
                 aria-label="Filter by engine"
               >
                 <option value="all">All engines</option>
-                {engines.map((engine) => (
-                  <option key={engine} value={engine}>{humanize(engine)}</option>
+                {engineOptions.map((engine) => (
+                  <option key={engine} value={engine}>{engineLabel(engine)}</option>
                 ))}
               </select>
               <div className="text-[10.5px] text-mist-500">
@@ -334,6 +494,9 @@ export function ModelVault() {
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9.5px] text-mist-500">
                       <span>{model.dataset_name || "no dataset"}</span>
                       {typeof model.metrics?.accuracy === "number" && <span>acc {formatPercent(model.metrics.accuracy)}</span>}
+                      {normalizeEngine(model.engine) === "trace" && typeof model.metrics?.class_count === "number" && (
+                        <span>{formatNumber(model.metrics.class_count)} families</span>
+                      )}
                       {model.trained_at && <span>{formatDateTime(model.trained_at)}</span>}
                     </div>
                   </button>
@@ -354,7 +517,7 @@ export function ModelVault() {
             <EmptyState
               icon={<ShieldCheck className="h-6 w-6" />}
               title="No models in the vault"
-              description="The integrated database has no model records. Sync a project workspace with trained models to inspect their provenance."
+              description="The integrated database has no model records. Sync a project workspace with trained models to inspect their provenance, or train a candidate in Training Studio."
             />
           ) : (
             <>
@@ -370,75 +533,14 @@ export function ModelVault() {
               </Reveal>
 
               <Reveal delay={0.07}>
-                <Panel className="p-5">
-                  <div className="eyebrow mb-3">Recorded validation metrics</div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {[
-                      ["Accuracy", selected.metrics?.accuracy],
-                      ["Macro F1", selected.metrics?.macro_f1],
-                      ["Malicious recall", selected.metrics?.recall_malicious],
-                      ["Malicious precision", selected.metrics?.precision_malicious],
-                      ["ROC AUC", selected.metrics?.roc_auc],
-                      ["PR AUC", selected.metrics?.pr_auc],
-                      ["Weighted F1", selected.metrics?.weighted_f1],
-                      ["Benign F1", selected.metrics?.f1_benign],
-                    ].map(([label, value]) => (
-                      <div key={String(label)} className="rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3">
-                        <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
-                        <div className="mt-1 font-mono text-lg font-semibold text-mist-50">{metricValue(value)}</div>
-                      </div>
-                    ))}
-                  </div>
-                  {selected.metrics?.confusion_matrix && (
-                    <div className="mt-4">
-                      <div className="eyebrow mb-2">Confusion matrix (as recorded)</div>
-                      <div className="grid max-w-md grid-cols-3 gap-1.5 font-mono text-[11px]">
-                        <span />
-                        <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred benign</span>
-                        <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred malicious</span>
-                        <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual benign</span>
-                        <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
-                          {formatNumber(selected.metrics.confusion_matrix.tn ?? 0)} <span className="text-[9px] text-mist-500">TN</span>
-                        </span>
-                        <span className="rounded-lg border border-white/6 bg-amber-400/[0.06] px-2 py-1.5 text-center text-amber-200">
-                          {formatNumber(selected.metrics.confusion_matrix.fp ?? 0)} <span className="text-[9px] text-mist-500">FP</span>
-                        </span>
-                        <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual malicious</span>
-                        <span className="rounded-lg border border-white/6 bg-coral-500/[0.07] px-2 py-1.5 text-center text-coral-200">
-                          {formatNumber(selected.metrics.confusion_matrix.fn ?? 0)} <span className="text-[9px] text-mist-500">FN</span>
-                        </span>
-                        <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
-                          {formatNumber(selected.metrics.confusion_matrix.tp ?? 0)} <span className="text-[9px] text-mist-500">TP</span>
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  {selected.validation_note && (
-                    <>
-                      {validationKind(selected.validation_status) === "validated" ? (
-                        <ValidationScopeNotice note={selected.validation_note} compact className="mt-4" />
-                      ) : (
-                        <ValidationWarningsNotice
-                          warnings={[selected.validation_note]}
-                          title={
-                            ["failed", "unvalidated"].includes(validationKind(selected.validation_status))
-                              ? "Validation warning"
-                              : "Validation note"
-                          }
-                          compact
-                          className="mt-4"
-                        />
-                      )}
-                    </>
-                  )}
-                </Panel>
+                <RecordedMetrics model={selected} />
               </Reveal>
 
               <Reveal delay={0.09}>
                 <Panel className="p-5">
                   <div className="eyebrow mb-3">Provenance & linkage</div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <KeyValue label="Engine">{humanize(selected.engine)}</KeyValue>
+                    <KeyValue label="Engine">{engineLabel(selected.engine)}</KeyValue>
                     <KeyValue label="Version" mono>{selected.version || "—"}</KeyValue>
                     <KeyValue label="Dataset">
                       {selected.dataset_id ? (
@@ -463,6 +565,9 @@ export function ModelVault() {
                     <KeyValue label="Activated at" mono>{formatDateTime(selected.registry?.activated_at)}</KeyValue>
                     <KeyValue label="Provenance source">{humanize(selected.provenance_source)}</KeyValue>
                     <KeyValue label="Retired at" mono>{formatDateTime(selected.retired_at)}</KeyValue>
+                    {isMulticlassModel(selected) && (
+                      <KeyValue label="Output scope">family-only · no benign/malicious verdict or risk score</KeyValue>
+                    )}
                   </div>
                   {selected.provenance_note && (
                     <p className="mt-3 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5 text-[11px] leading-relaxed text-mist-400">
@@ -524,7 +629,7 @@ export function ModelVault() {
               <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-mist-400">
                 Candidates produced by Training Studio are written to separate paths and listed here for review. They are not
                 active models and cannot affect Test Bench or Machine Test until an analyst explicitly promotes them through
-                the registry workflow.
+                the registry workflow. Behavior Trace candidates are family-only and are scored from Trace Lab once promoted.
               </p>
             </div>
             <Link to="/training" className="btn !py-1.5 !text-[11px]">
@@ -537,39 +642,258 @@ export function ModelVault() {
             </div>
           ) : (
             <div className="mt-4 grid gap-3 md:grid-cols-2">
-              {candidates.map((candidate) => (
-                <div key={candidate.candidate_id} className="rounded-2xl border border-white/6 bg-white/[0.02] p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <EngineBadge engine={candidate.engine} />
-                    <span className="break-all font-mono text-[10.5px] text-mist-200">{candidate.candidate_id}</span>
-                    <StatusBadge status={candidate.status} />
-                    {candidate.validation_status && <ValidationBadge status={candidate.validation_status} />}
-                  </div>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <KeyValue label="Dataset SHA-256" mono>{candidate.dataset_sha256 || "—"}</KeyValue>
-                    <KeyValue label="Created" mono>{formatDateTime(candidate.created_at)}</KeyValue>
-                    <KeyValue label="Model path" mono>{candidate.model_path || "—"}</KeyValue>
-                    <KeyValue label="Manifest" mono>{candidate.manifest_path || "—"}</KeyValue>
-                  </div>
-                  {candidate.metrics && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {typeof candidate.metrics.accuracy === "number" && <Pill tone="pulse">acc {formatPercent(candidate.metrics.accuracy)}</Pill>}
-                      {typeof candidate.metrics.macro_f1 === "number" && <Pill tone="violet">macro F1 {formatPercent(candidate.metrics.macro_f1)}</Pill>}
-                      {typeof candidate.metrics.recall_malicious === "number" && <Pill tone="amber">recall {formatPercent(candidate.metrics.recall_malicious)}</Pill>}
+              {candidates.map((candidate) => {
+                const traceCandidate =
+                  normalizeEngine(candidate.engine) === "trace" ||
+                  Boolean(candidate.manifest?.family_only);
+                return (
+                  <div key={candidate.candidate_id} className="rounded-2xl border border-white/6 bg-white/[0.02] p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <EngineBadge engine={candidate.engine} />
+                      <span className="break-all font-mono text-[10.5px] text-mist-200">{candidate.candidate_id}</span>
+                      <StatusBadge status={candidate.status} />
+                      {candidate.validation_status && <ValidationBadge status={candidate.validation_status} />}
+                      {traceCandidate && <Pill tone="mint">family-only</Pill>}
                     </div>
-                  )}
-                  {(candidate.warnings || []).length > 0 && (
-                    <ul className="mt-2 list-disc space-y-1 pl-4 text-[10.5px] leading-relaxed text-amber-200/90">
-                      {(candidate.warnings || []).map((warning, index) => <li key={index}>{warning}</li>)}
-                    </ul>
-                  )}
-                </div>
-              ))}
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <KeyValue label="Dataset SHA-256" mono>{candidate.dataset_sha256 || "—"}</KeyValue>
+                      <KeyValue label="Created" mono>{formatDateTime(candidate.created_at)}</KeyValue>
+                      <KeyValue label="Model path" mono>{candidate.model_path || "—"}</KeyValue>
+                      <KeyValue label="Manifest" mono>{candidate.manifest_path || "—"}</KeyValue>
+                    </div>
+                    {candidate.metrics && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {typeof candidate.metrics.accuracy === "number" && <Pill tone="pulse">acc {formatPercent(candidate.metrics.accuracy)}</Pill>}
+                        {typeof candidate.metrics.macro_f1 === "number" && <Pill tone="violet">macro F1 {formatPercent(candidate.metrics.macro_f1)}</Pill>}
+                        {traceCandidate ? (
+                          <>
+                            {typeof candidate.metrics.weighted_f1 === "number" && (
+                              <Pill tone="slate">weighted F1 {formatPercent(candidate.metrics.weighted_f1)}</Pill>
+                            )}
+                            {typeof candidate.metrics.top3_accuracy === "number" && (
+                              <Pill tone="mint">top-3 {formatPercent(candidate.metrics.top3_accuracy)}</Pill>
+                            )}
+                            {typeof candidate.metrics.class_count === "number" && (
+                              <Pill tone="bronze">{formatNumber(candidate.metrics.class_count)} families</Pill>
+                            )}
+                          </>
+                        ) : (
+                          typeof candidate.metrics.recall_malicious === "number" && (
+                            <Pill tone="amber">recall {formatPercent(candidate.metrics.recall_malicious)}</Pill>
+                          )
+                        )}
+                      </div>
+                    )}
+                    {(candidate.warnings || []).length > 0 && (
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-[10.5px] leading-relaxed text-amber-200/90">
+                        {(candidate.warnings || []).map((warning, index) => <li key={index}>{warning}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </Panel>
       </Reveal>
     </div>
+  );
+}
+
+function RecordedMetrics({ model }: { model: Model }) {
+  const metrics = model.metrics || {};
+  const multiclass = isMulticlassModel(model);
+  const perFamilyEntries = multiclass && metrics.per_family ? Object.entries(metrics.per_family) : [];
+  const offDiagonal = metrics.confusion_top_offdiag || [];
+  const validationNote = model.validation_note ? (
+    <>
+      {validationKind(model.validation_status) === "validated" ? (
+        <ValidationScopeNotice note={model.validation_note} compact className="mt-4" />
+      ) : (
+        <ValidationWarningsNotice
+          warnings={[model.validation_note]}
+          title={
+            ["failed", "unvalidated"].includes(validationKind(model.validation_status))
+              ? "Validation warning"
+              : "Validation note"
+          }
+          compact
+          className="mt-4"
+        />
+      )}
+    </>
+  ) : null;
+
+  return (
+    <Panel className="p-5">
+      <div className="eyebrow mb-3">
+        {multiclass ? "Recorded validation metrics · family-only multiclass" : "Recorded validation metrics"}
+      </div>
+      {multiclass ? (
+        <>
+          <div className="mb-3 flex items-start gap-2 rounded-xl border border-mint-400/18 bg-mint-400/[0.04] px-3 py-2.5 text-[11px] leading-relaxed text-mist-300">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-300" />
+            <span>
+              <span className="font-semibold text-mist-100">Family-only classifier:</span> outputs rank malware-family
+              probabilities among the classes seen in training. No benign/malicious verdict, threat level or risk score is
+              defined for Behavior Trace, and it is not wired into Machine Test or Test Bench decisioning.
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Accuracy", metrics.accuracy],
+              ["Macro F1", metrics.macro_f1],
+              ["Weighted F1", metrics.weighted_f1],
+              ["Top-3 accuracy", metrics.top3_accuracy],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3">
+                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
+                <div className="mt-1 font-mono text-lg font-semibold text-mist-50">{metricValue(value)}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <Pill tone="mint">
+              {formatNumber(metrics.class_count ?? perFamilyEntries.length)} families
+            </Pill>
+            {typeof metrics.test_rows === "number" && (
+              <Pill tone="slate">{formatNumber(metrics.test_rows)} test rows</Pill>
+            )}
+            {typeof metrics.confusion_offdiag_total === "number" && (
+              <Pill tone="slate">{formatNumber(metrics.confusion_offdiag_total)} off-diagonal errors</Pill>
+            )}
+            <Pill tone="mint">family-only · no verdict or risk score</Pill>
+          </div>
+          {perFamilyEntries.length > 0 && (
+            <div className="mt-4">
+              <div className="eyebrow mb-2">Per-family metrics (as recorded)</div>
+              <div className="scroll-slim max-h-[340px] overflow-auto rounded-xl border border-white/6">
+                <table className="w-full border-collapse text-left font-mono text-[10.5px]">
+                  <thead className="sticky top-0 bg-ink-900/95 text-[9px] uppercase tracking-wider text-mist-500">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Family</th>
+                      <th className="px-2 py-2 text-right font-semibold">Precision</th>
+                      <th className="px-2 py-2 text-right font-semibold">Recall</th>
+                      <th className="px-2 py-2 text-right font-semibold">F1</th>
+                      <th className="px-3 py-2 text-right font-semibold">Support</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.045] text-mist-300">
+                    {perFamilyEntries.map(([family, row]) => {
+                      const f1 = typeof row.f1 === "number" ? row.f1 : null;
+                      return (
+                        <tr key={family}>
+                          <td className="max-w-[190px] truncate px-3 py-1.5 font-semibold text-mist-100" title={family}>
+                            {family}
+                          </td>
+                          <td className="px-2 py-1.5 text-right">{formatPercent(row.precision, 1)}</td>
+                          <td className="px-2 py-1.5 text-right">{formatPercent(row.recall, 1)}</td>
+                          <td
+                            className={cn(
+                              "px-2 py-1.5 text-right",
+                              f1 === null
+                                ? "text-mist-500"
+                                : f1 < 0.5
+                                  ? "text-coral-300"
+                                  : f1 >= 0.8
+                                    ? "text-mint-300"
+                                    : "text-amber-200",
+                            )}
+                          >
+                            {formatPercent(f1, 1)}
+                          </td>
+                          <td className="px-3 py-1.5 text-right">{formatNumber(row.support ?? 0)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          <div className="mt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="eyebrow">Off-diagonal confusions (as recorded)</div>
+              <span className="font-mono text-[10px] text-mist-500">
+                {formatNumber(metrics.confusion_offdiag_total ?? 0)} misclassified samples
+              </span>
+            </div>
+            {offDiagonal.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-white/8 px-3 py-3 text-[11px] text-mist-500">
+                No off-diagonal family confusions are recorded for this model.
+              </div>
+            ) : (
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {offDiagonal.slice(0, 12).map((item, index) => (
+                  <div
+                    key={`${item.actual}->${item.predicted}-${index}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px]"
+                  >
+                    <span className="min-w-0 truncate text-mist-300" title={`${item.actual} → ${item.predicted}`}>
+                      <span className="text-mist-100">{item.actual}</span>{" "}
+                      <span className="text-mist-500">→</span>{" "}
+                      <span className="text-amber-200">{item.predicted}</span>
+                    </span>
+                    <span className="shrink-0 text-coral-300">×{formatNumber(item.count)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {offDiagonal.length > 12 && (
+              <p className="mt-2 text-[10px] text-mist-500">
+                Showing the top 12 of {formatNumber(offDiagonal.length)} recorded family-pair confusions; the full manifest is
+                available below and in the exported manifest.
+              </p>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Accuracy", metrics.accuracy],
+              ["Macro F1", metrics.macro_f1],
+              ["Malicious recall", metrics.recall_malicious],
+              ["Malicious precision", metrics.precision_malicious],
+              ["ROC AUC", metrics.roc_auc],
+              ["PR AUC", metrics.pr_auc],
+              ["Weighted F1", metrics.weighted_f1],
+              ["Benign F1", metrics.f1_benign],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3">
+                <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
+                <div className="mt-1 font-mono text-lg font-semibold text-mist-50">{metricValue(value)}</div>
+              </div>
+            ))}
+          </div>
+          {metrics.confusion_matrix && (
+            <div className="mt-4">
+              <div className="eyebrow mb-2">Confusion matrix (as recorded)</div>
+              <div className="grid max-w-md grid-cols-3 gap-1.5 font-mono text-[11px]">
+                <span />
+                <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred benign</span>
+                <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred malicious</span>
+                <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual benign</span>
+                <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
+                  {formatNumber(metrics.confusion_matrix.tn ?? 0)} <span className="text-[9px] text-mist-500">TN</span>
+                </span>
+                <span className="rounded-lg border border-white/6 bg-amber-400/[0.06] px-2 py-1.5 text-center text-amber-200">
+                  {formatNumber(metrics.confusion_matrix.fp ?? 0)} <span className="text-[9px] text-mist-500">FP</span>
+                </span>
+                <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual malicious</span>
+                <span className="rounded-lg border border-white/6 bg-coral-500/[0.07] px-2 py-1.5 text-center text-coral-200">
+                  {formatNumber(metrics.confusion_matrix.fn ?? 0)} <span className="text-[9px] text-mist-500">FN</span>
+                </span>
+                <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
+                  {formatNumber(metrics.confusion_matrix.tp ?? 0)} <span className="text-[9px] text-mist-500">TP</span>
+                </span>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {validationNote}
+    </Panel>
   );
 }
 
@@ -591,6 +915,7 @@ function ModelHeader({
   const status = hashStatus(model, models);
   const actual = model.artifact_sha256_actual;
   const historical = !isActiveModel(model);
+  const traceModel = normalizeEngine(model.engine) === "trace";
   return (
     <Panel className="relative overflow-hidden p-5 sm:p-6">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(207,165,94,0.12),rgba(78,210,228,0.05)_45%,transparent_60%)]" />
@@ -604,9 +929,10 @@ function ModelHeader({
               <Pill tone={status.tone}>
                 {status.label}
               </Pill>
+              {traceModel && <Pill tone="mint" icon={<ShieldCheck className="h-3 w-3" />}>family-only · no verdict</Pill>}
             </div>
             <h1 className="display mt-2 break-words text-2xl font-semibold text-mist-50">
-              {humanize(model.engine)} <span className="text-bronze-200">{model.version || `model #${model.id}`}</span>
+              {engineLabel(model.engine)} <span className="text-bronze-200">{model.version || `model #${model.id}`}</span>
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-mist-500">
               <span>model #{model.id}</span>
@@ -628,7 +954,11 @@ function ModelHeader({
           </div>
           {typeof model.metrics?.accuracy === "number" && (
             <div className="flex flex-col items-center">
-              <ScoreDial value={Math.round(model.metrics.accuracy * 1000) / 10} label="recorded acc." size={126} />
+              <ScoreDial
+                value={Math.round(model.metrics.accuracy * 1000) / 10}
+                label={traceModel ? "family acc." : "recorded acc."}
+                size={126}
+              />
             </div>
           )}
         </div>
@@ -669,9 +999,15 @@ function ModelHeader({
             <Download className="h-3.5 w-3.5" /> Export manifest
           </button>
           {active && (
-            <Link to="/test-bench" className="btn !py-1.5 !text-[11px]">
-              <BrainCircuit className="h-3.5 w-3.5" /> Test in Test Bench
-            </Link>
+            traceModel ? (
+              <Link to="/trace-lab" className="btn !py-1.5 !text-[11px]">
+                <Fingerprint className="h-3.5 w-3.5" /> Open Trace Lab
+              </Link>
+            ) : (
+              <Link to="/test-bench" className="btn !py-1.5 !text-[11px]">
+                <BrainCircuit className="h-3.5 w-3.5" /> Test in Test Bench
+              </Link>
+            )
           )}
           <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] text-mist-500">
             <Lock className="h-3.5 w-3.5 text-mint-400" /> registry is never modified from this screen

@@ -24,8 +24,8 @@ REPO_ROOT = WS_ROOT.parent
 SOURCE_DB = REPO_ROOT / "data" / "cases.db"
 SEED_DB = WS_ROOT / "src-tauri" / "resources" / "seed.db"
 PUBLIC_DEV = WS_ROOT / "public" / "dev-data.json"
-APP_VERSION = "1.1.2-beta.1"
-DISPLAY_VERSION = "1.1.2beta"
+APP_VERSION = "1.2.0-beta.1"
+DISPLAY_VERSION = "1.2.0beta"
 
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -96,6 +96,23 @@ CREATE TABLE IF NOT EXISTS ws_candidates (
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     activated_at  TEXT
 );
+CREATE TABLE IF NOT EXISTS ws_trace_analyses (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    analysis_id    TEXT NOT NULL UNIQUE,
+    created_at     TEXT NOT NULL,
+    updated_at     TEXT,
+    mode           TEXT,
+    file_name      TEXT,
+    input_path     TEXT,
+    sample_sha256  TEXT,
+    report_sha256  TEXT,
+    label          TEXT,
+    label_source   TEXT,
+    feature_schema TEXT,
+    payload_json   TEXT NOT NULL,
+    score_json     TEXT,
+    scored_at      TEXT
+);
 CREATE TABLE IF NOT EXISTS ws_audit_log (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     ts          TEXT NOT NULL,
@@ -106,6 +123,7 @@ CREATE TABLE IF NOT EXISTS ws_audit_log (
     entry_hash  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_ws_scan_artifacts_scan ON ws_scan_artifacts(scan_id);
+CREATE INDEX IF NOT EXISTS idx_ws_trace_analyses_sample ON ws_trace_analyses(sample_sha256);
 CREATE INDEX IF NOT EXISTS idx_ws_audit_kind ON ws_audit_log(kind);
 """
 
@@ -553,6 +571,18 @@ def build_preview(seed_path: Path, seed_digest: str) -> dict[str, Any]:
             }
             for row in conn.execute("SELECT * FROM ws_candidates ORDER BY id DESC")
         ]
+        trace_analyses = [
+            {
+                **{
+                    key: value
+                    for key, value in dict(row).items()
+                    if key not in ("payload_json", "score_json")
+                },
+                "payload": load_json(row["payload_json"], None),
+                "score": load_json(row["score_json"], None),
+            }
+            for row in conn.execute("SELECT * FROM ws_trace_analyses ORDER BY id DESC")
+        ]
         jobs = [
             {
                 **{
@@ -626,6 +656,7 @@ def build_preview(seed_path: Path, seed_digest: str) -> dict[str, Any]:
                 "feature_values": counts.get("feature_values", 0),
                 "scans": counts.get("ws_scans", 0),
                 "candidates": counts.get("ws_candidates", 0),
+                "trace_analyses": counts.get("ws_trace_analyses", 0),
             },
             "models": models,
             "registry": [
@@ -642,6 +673,7 @@ def build_preview(seed_path: Path, seed_digest: str) -> dict[str, Any]:
             "tables": tables,
             "scans": scans,
             "candidates": candidates,
+            "trace_analyses": trace_analyses,
             "jobs": jobs,
             "audit_log": audit_log,
         }

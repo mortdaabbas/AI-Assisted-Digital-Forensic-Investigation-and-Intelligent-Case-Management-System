@@ -95,6 +95,23 @@ CREATE TABLE IF NOT EXISTS ws_candidates (
     created_at        TEXT NOT NULL DEFAULT (datetime('now')),
     activated_at      TEXT
 );
+CREATE TABLE IF NOT EXISTS ws_trace_analyses (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    analysis_id    TEXT NOT NULL UNIQUE,
+    created_at     TEXT NOT NULL,
+    updated_at     TEXT,
+    mode           TEXT,
+    file_name      TEXT,
+    input_path     TEXT,
+    sample_sha256  TEXT,
+    report_sha256  TEXT,
+    label          TEXT,
+    label_source   TEXT,
+    feature_schema TEXT,
+    payload_json   TEXT NOT NULL,
+    score_json     TEXT,
+    scored_at      TEXT
+);
 CREATE TABLE IF NOT EXISTS ws_audit_log (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     ts          TEXT NOT NULL,
@@ -105,6 +122,7 @@ CREATE TABLE IF NOT EXISTS ws_audit_log (
     entry_hash  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_ws_scan_artifacts_scan ON ws_scan_artifacts(scan_id);
+CREATE INDEX IF NOT EXISTS idx_ws_trace_analyses_sample ON ws_trace_analyses(sample_sha256);
 CREATE INDEX IF NOT EXISTS idx_ws_audit_kind ON ws_audit_log(kind);
 CREATE TRIGGER IF NOT EXISTS ws_audit_log_no_update
 BEFORE UPDATE ON ws_audit_log

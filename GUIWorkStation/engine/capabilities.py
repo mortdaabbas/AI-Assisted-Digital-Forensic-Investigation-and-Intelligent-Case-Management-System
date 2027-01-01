@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 from memory_plugins import parse_volatility_plugins, plugin_catalog_summary
+from trace_features import TRACE_FEATURE_COUNT, TRACE_FEATURE_SCHEMA
 
 
 def _which(*names: str) -> str | None:
@@ -251,6 +252,20 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
         "powershell_available": powershell_available,
         "memory_requires_volatility": True,
         "read_only": True,
+        "trace": {
+            "feature_schema": TRACE_FEATURE_SCHEMA,
+            "feature_count": TRACE_FEATURE_COUNT,
+            "family_only": True,
+            "extract_requires_model": False,
+            "scoring_requires_active_model": True,
+            "label_source_modes": ["auto", "avclass", "cape", "embedded"],
+            "auto_label_precedence": [
+                "consensus_avclass",
+                "embedded_avclass",
+                "embedded_cape_primary",
+                "consensus_cape",
+            ],
+        },
         "reasons": reasons,
         "tools": {
             "wevtutil": wevtutil_path,

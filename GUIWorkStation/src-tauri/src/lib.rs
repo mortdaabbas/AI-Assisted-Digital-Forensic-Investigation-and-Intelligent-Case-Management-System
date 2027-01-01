@@ -14,6 +14,7 @@ mod staging;
 mod state;
 mod sync;
 mod sysmon;
+mod trace;
 mod updater;
 mod util;
 mod workstation;
@@ -66,6 +67,8 @@ pub fn run() {
             workstation::save_candidate,
             workstation::label_scan,
             workstation::stage_labeled_scans,
+            trace::save_trace_analysis,
+            trace::delete_trace_analysis,
             updater::check_for_updates,
             updater::install_update,
             jobs::machine_capabilities,

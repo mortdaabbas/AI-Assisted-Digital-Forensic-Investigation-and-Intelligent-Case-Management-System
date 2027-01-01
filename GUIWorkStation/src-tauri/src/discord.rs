@@ -176,6 +176,26 @@ pub fn activity_copy(token: &str) -> Option<ActivityCopy> {
             details: "Running Test Bench",
             state: "Evaluating captures",
         },
+        "trace_lab" => Copy {
+            details: "In Trace Lab",
+            state: "Behavior trace workspace",
+        },
+        "trace_lab:extract" => Copy {
+            details: "Analyzing trace features",
+            state: "Trace Lab",
+        },
+        "trace_lab:score" => Copy {
+            details: "Scoring trace families",
+            state: "Trace Lab",
+        },
+        "trace_lab:complete" => Copy {
+            details: "Trace analysis ready",
+            state: "Trace Lab",
+        },
+        "trace_lab:other" => Copy {
+            details: "In Trace Lab",
+            state: "Working",
+        },
         _ => return None,
     })
 }
@@ -509,6 +529,7 @@ mod tests {
             "scans",
             "training",
             "test_bench",
+            "trace_lab",
             "models",
             "datasets",
             "database",
@@ -532,6 +553,10 @@ mod tests {
             "test_bench:summarize",
             "test_bench:complete",
             "test_bench:other",
+            "trace_lab:extract",
+            "trace_lab:score",
+            "trace_lab:complete",
+            "trace_lab:other",
         ] {
             assert!(activity_copy(token).is_some(), "missing token {token}");
         }
@@ -550,6 +575,7 @@ mod tests {
             "scans",
             "training",
             "test_bench",
+            "trace_lab",
             "models",
             "datasets",
             "database",

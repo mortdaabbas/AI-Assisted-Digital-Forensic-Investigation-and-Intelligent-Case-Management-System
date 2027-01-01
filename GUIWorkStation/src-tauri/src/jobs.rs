@@ -20,7 +20,15 @@ use crate::db;
 use crate::state::{AppState, BackgroundProbe, CapabilityCache, CapabilityClaim, RunningJob};
 use crate::util::{find_in_path, git_commit, hidden_command, model_resource_dirs, now_iso};
 
-const ALLOWED_KINDS: [&str; 4] = ["train", "test_single", "test_batch", "machine_scan"];
+const ALLOWED_KINDS: [&str; 7] = [
+    "train",
+    "test_single",
+    "test_batch",
+    "machine_scan",
+    "trace_extract",
+    "trace_train",
+    "trace_test",
+];
 
 pub enum EngineRuntime {
     Binary(PathBuf),
@@ -140,6 +148,9 @@ fn title_for_kind(kind: &str) -> String {
         "test_single" => "Test single capture",
         "test_batch" => "Test batch",
         "machine_scan" => "Machine Test - live capture",
+        "trace_extract" => "Trace Lab - extract trace features",
+        "trace_train" => "Trace Lab - training candidate",
+        "trace_test" => "Trace Lab - family scoring",
         other => other,
     }
     .to_string()
@@ -1059,5 +1070,24 @@ mod tests {
         assert_eq!(args.len(), 2);
         assert_eq!(args[0], "-u");
         assert_eq!(Path::new(&args[1]), script.as_path());
+    }
+
+    #[test]
+    fn trace_and_existing_job_kinds_are_allowlisted_with_titles() {
+        for (kind, title) in [
+            ("train", "Training candidate"),
+            ("test_single", "Test single capture"),
+            ("test_batch", "Test batch"),
+            ("machine_scan", "Machine Test - live capture"),
+            ("trace_extract", "Trace Lab - extract trace features"),
+            ("trace_train", "Trace Lab - training candidate"),
+            ("trace_test", "Trace Lab - family scoring"),
+        ] {
+            assert!(ALLOWED_KINDS.contains(&kind), "missing job kind {kind}");
+            assert_eq!(title_for_kind(kind), title);
+        }
+        assert_eq!(ALLOWED_KINDS.len(), 7);
+        assert!(!ALLOWED_KINDS.contains(&"trace_delete"));
+        assert!(!ALLOWED_KINDS.contains(&"train_trace"));
     }
 }

@@ -1,11 +1,12 @@
 # AI-Assisted Digital Forensic Investigation and Intelligent Case Management System — Forensic Workstation (`GUIWorkStation/`)
 
-> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.1.2beta (`1.1.2-beta.1`)  
+> **Product:** AI-Assisted Digital Forensic Investigation and Intelligent Case Management System · **Version:** 1.2.0beta (`1.2.0-beta.1`)  
 > **Created by:** [Abdullah Fadil Korjy](https://github.com/lllFreemanlll) ([@lllFreemanlll](https://github.com/lllFreemanlll)) and [Mortada Abbas Fadil](https://github.com/mortdaabbas) ([@mortdaabbas](https://github.com/mortdaabbas), contributor)  
 > **Platform:** Windows x64 desktop application (Tauri v2)
 
 A digital forensics workstation for Windows event logs, command
-lines, memory images, case databases and machine-learning model candidates.
+lines, memory images, WinMET/MALVADA-style family trace reports, case
+databases and machine-learning model candidates.
 The workstation is self-contained: it ships its own clean integrated SQLite
 database, runs a frozen Python engine sidecar for ML/parser jobs, and keeps
 all evidence on the analyst's computer. Nothing is uploaded automatically.
@@ -43,11 +44,14 @@ install through the setup executable.
 
 Release and update notes:
 
+- `1.2.0-beta.1` (`1.2.0beta`) is the Trace Lab / Behavior Trace beta release,
+  published from tag `v1.2.0-beta.1` by the signed release workflow.
 - Release assets are downloaded from the public GitHub **Releases** page. The
-  versioned `v1.1.2-beta.1` prerelease hosts the setup executable, `.sig`, Sync
-  Data Pack, SBOM, signed `latest.json` and `SHA256SUMS.txt`; the legacy
-  `1.0beta` release keeps the earlier `1.0.0-beta.1` assets. The rolling `beta`
-  prerelease serves the current beta updater manifest at
+  versioned `v1.2.0-beta.1` prerelease hosts the setup executable, `.sig`, Sync
+  Data Pack, SBOM, signed `latest.json` and `SHA256SUMS.txt`; the earlier
+  `v1.1.2-beta.1` prerelease keeps its immutable assets and the legacy `1.0beta`
+  release keeps the earlier `1.0.0-beta.1` assets. The rolling `beta`
+  prerelease serves the current beta updater manifest (`1.2.0-beta.1`) at
   `/releases/download/beta/latest.json`.
 - The Tauri updater endpoints are unauthenticated GitHub release URLs looking
   for `latest.json`. The desktop app checks automatically once per session on
@@ -55,9 +59,9 @@ Release and update notes:
   signed release is announced, **Install update** downloads the installer from
   the signed manifest, verifies its updater signature against the embedded
   production public key, runs the NSIS installer in passive mode and restarts
-  only after explicit confirmation. Installed `1.0.0-beta.1` and `1.1.1-beta.1`
-  builds can check the beta channel for `1.1.2-beta.1`; the current
-  `1.1.2-beta.1` manifest and build report up to date. Publishing a newer version requires a version bump
+  only after explicit confirmation. Installed older beta builds check the same
+  beta channel endpoint and are offered `1.2.0-beta.1`; the current
+  `1.2.0-beta.1` manifest and build report up to date. Publishing a newer version requires a version bump
   and a signed `v<version>` release workflow run.
 - The installer is Tauri-updater-signed (signature verifies installer bytes) but
   has no Authenticode certificate, so SmartScreen may show **“Unknown
@@ -77,9 +81,10 @@ Release and update notes:
 | **Cases / Dossiers** | Browse case records, findings, linked evidence and per-case detail. |
 | **Machine Test** | Live acquisition of this PC without changing it during a scan: Windows event logs via `wevtutil`, optional command lines via PowerShell/CIM, and an existing memory image only when Volatility 3 is installed. Memory parsing uses a curated Volatility plugin allow-list with **Fast** (`windows.info` + `windows.pslist` + `windows.malfind`, 10-feature partial vector) or **Full** (`windows.info` + nine scoring plugin families, 49-feature vector) profiles plus separately selected optional deep plugins; each plugin runs in an isolated subprocess with timeout/output caps, raw JSON artifacts are hashed, and missing/failed required plugins make memory honestly unavailable while optional failures show incomplete coverage. Unavailable sources are reported honestly and never counted as evidence. A local `vol.exe`/`vol.py` can be selected in the Welcome pre-flight gate, Settings, or Machine Test itself. When Sysmon is missing, a separate **Install Sysmon** action requires accepting the Microsoft Sysinternals license terms and explicit confirmation, then downloads the official archive over HTTPS, verifies the Microsoft Authenticode signature before execution, installs a bundled conservative config and records the change in the audit log. Normal scans never install Sysmon automatically. |
 | **Scan History** | Every completed scan is saved **unlabelled**. Analysts assign ground-truth labels; labelled scans are staged into new immutable, versioned datasets. |
-| **Training Studio** | Native dataset picker + drag-and-drop, schema validation, SHA-256 hashing, grouped-split checks, streaming phase/log console, cancellation, and candidate-only outputs. Never overwrites active models. |
-| **Test Bench** | Single-capture and batch testing with per-engine probabilities, verdicts, flags, evidence, honest validation warnings, and JSON/HTML reports. |
-| **Model Vault** | Query-only registry of active models and candidates with manifests, metrics, split strategy and on-disk hash verification. Promotion is never automatic. |
+| **Training Studio** | Native dataset picker + drag-and-drop, schema validation, SHA-256 hashing, grouped-split checks, streaming phase/log console, cancellation, and candidate-only outputs. Never overwrites active models. Supports four engines: Event Log, Memory, Command Line and **Behavior Trace** (fourth option: `trace-behavior-v1` feature-store file or raw extracted WinMET/MALVADA report folder, label source, optional consensus labels/max files; multiclass OOF metrics, per-family PRF/support and off-diagonal confusion on a candidate only). |
+| **Test Bench** | Single-capture and batch testing with per-engine probabilities, verdicts, flags, evidence, honest validation warnings, and JSON/HTML reports. Behavior Trace is family-only and intentionally not part of Machine Test or Test Bench. |
+| **Trace Lab** | Offline analysis workspace for extracted WinMET/MALVADA-shaped CAPE JSON reports (not a sandbox; never executes samples or opens `.7z`). Parses bounded reports into the 84-feature `trace-behavior-v1` vector, shows warnings, and saves only on explicit **Save to library** / **Save all N** into the local-only `ws_trace_analyses` table. Saved analyses are scored with an active `trace` model for family-only ranked probabilities, top-3 families and top feature contributions — no benign/malicious verdict, threat level or risk score. Browser preview shows the static library snapshot with extraction/saving/scoring disabled; with no active trace model, extraction/history remain usable and family scoring is disabled with a notice. |
+| **Model Vault** | Query-only registry of active models and candidates with manifests, metrics, split strategy and on-disk hash verification. Promotion is never automatic. Shows four engine classification cards (Event Log, Memory, Command Line, Behavior Trace); the Behavior Trace card is always visible (showing "no active model" when empty) and links to Trace Lab, and multiclass trace metrics/candidates render family-only PRF, weighted F1, top-3 accuracy and confusion data instead of binary verdict metrics. |
 | **Datasets** | Dataset provenance, label counts, paths and hashes. |
 | **Evidence Locker** | Content-addressed scan artefacts and evidence files with hashes and sizes. |
 | **Timeline** | Combined investigation timeline across cases, runs and analyst activity. |
@@ -138,7 +143,20 @@ feature or exiting the app clears the activity.
   chain.
 - **Calibrated thresholds unchanged:** **80 / 65 / 55** — `MALICIOUS` at
   ≥ 80, `SUSPICIOUS/HIGH` at ≥ 65, `SUSPICIOUS/MEDIUM` at ≥ 55, otherwise
-  `BENIGN/LOW`.
+  `BENIGN/LOW`. These binary thresholds do not apply to Behavior Trace, which is
+  family-only and emits no verdict, threat level or risk score.
+- **Family-only, local-only trace classification.** Trace Lab and `trace_train`
+  accept only extracted CAPE JSON reports / labeled `trace-behavior-v1` feature
+  stores with explicit family labels; labels such as `(n/a)` are excluded and
+  label/detection fields are never used as features. Saved analyses live in the
+  workstation-owned `ws_trace_analyses` table (validated in Rust as 84 finite
+  features, `family_only: true`, no verdict/risk fields, 64-hex sample hash),
+  are preserved across local sync, never travel in Sync Data Packs, and never
+  become training data automatically. `trace_train` writes a fresh candidate
+  folder (`cand-trace-*`) and never promotes it; family scoring requires an
+  explicitly active `trace` model. No raw WinMET/MALVADA reports, feature store,
+  `.7z` archive or active trace model are bundled (see the WinMET licence caveat
+  in [docs/TRACE_LAB.md](docs/TRACE_LAB.md)).
 - **Signed updates only.** Tauri v2 updater artifacts are verified against
   the embedded publisher public key before installation, and installation
   always requires explicit confirmation. **Stable** (Latest non-prerelease) and
@@ -173,15 +191,15 @@ GUIWorkStation/
 ├── src/                     React frontend (pages, components, store, lib)
 ├── src/test/                Vitest unit tests
 ├── public/                  Static preview data and logo
-├── engine/                  Python sidecar package + pinned requirements
-│   └── tests/               Python unittest suite (176 tests)
+├── engine/                  Python sidecar package + pinned requirements (trace parser/features/train/scoring)
+│   └── tests/               Python unittest suite (228 tests)
 ├── scripts/
 │   ├── build_sidecar.py     PyInstaller freeze + --capabilities probe
 │   ├── build_seed_db.py     Clean seed DB + browser preview payload
 │   ├── generate_icons.py    Brand icon generator
 │   └── tests/               Release/data-pack helper tests
 ├── src-tauri/               Rust backend
-│   ├── src/                 db, sync, jobs, staging, workstation, updater, data_pack, sysmon, bootstrap, state, util
+│   ├── src/                 db, sync, jobs, staging, workstation, trace, updater, data_pack, sysmon, bootstrap, state, util
 │   ├── resources/seed.db    Bundled clean seed database
 │   ├── resources/models/    Bundled active model JSONs, manifest and feature stats
 │   ├── capabilities/        Tauri permission capability (main window)
@@ -189,7 +207,7 @@ GUIWorkStation/
 │   ├── installer/           Custom dark NSIS template, sidebar, OFL fonts + licenses, forensic_ui branding plugin
 │   ├── tauri.conf.json      Product config, CSP, updater endpoints, bundle/installer settings
 │   └── Cargo.toml           Rust dependencies (rust-version = 1.94)
-├── docs/                    Architecture, build, sync, signing, security, protocol, CI docs
+├── docs/                    Architecture, build, sync, signing, security, protocol, CI, Trace Lab docs
 └── release/                 Local build artifacts (gitignored): standalone EXE, setup EXE + .sig
 ```
 
@@ -198,6 +216,7 @@ Tooling outside this folder:
 - `.github/workflows/ci.yml` — CI (frontend, Python engine + scripts, Rust).
 - `.github/workflows/release.yml` — signed Windows release pipeline.
 - `.github/scripts/` — data pack builder, `latest.json`, SBOM, checksums, config patcher.
+- `../scripts/build_trace_dataset.py` — offline developer/analyst builder that converts extracted WinMET/MALVADA CAPE JSON reports into a `trace-behavior-v1` feature store (JSONL/CSV, resumable; not shipped in the installer and not bundled with raw data).
 
 ---
 
@@ -235,6 +254,11 @@ npm run test
 # 6. Run the desktop app from an elevated (Administrator) terminal
 #    (patch the updater pubkey first for signed testing)
 npx tauri dev   # or: npm run tauri dev
+
+# Optional (from the repository root): build a trace-behavior-v1 feature store
+# from extracted WinMET/MALVADA CAPE JSON reports for Training Studio / Trace Lab
+# (extract .7z archives first — WinMET uses password "infected")
+..\.venv\Scripts\python.exe ..\scripts\build_trace_dataset.py <reports-folder> -o trace_feature_store.jsonl
 ```
 
 The browser preview (`npm run dev` without Tauri) serves the clean seed
@@ -255,25 +279,26 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
   such as `1.0.0`).
 - **Beta channel:** `https://github.com/<owner>/<repo>/releases/download/beta/latest.json`,
   published from a rolling `beta` prerelease carrying only `latest.json`. Each
-  versioned prerelease tag (for example `v1.1.2-beta.1`) keeps its immutable
+  versioned prerelease tag (for example `v1.2.0-beta.1`) keeps its immutable
   installer + `.sig` and its manifest points at that versioned tag.
 - **In-app selector:** Settings → *Signed app updates* offers **Auto / Stable /
   Beta**. Auto resolves to beta for prerelease versions (the current
-  `1.1.2-beta.1` build) and stable for plain versions. Installation always
+  `1.2.0-beta.1` build) and stable for plain versions. Installation always
   requires explicit confirmation and signature verification.
 - **Release pipeline:** pushing a `v<version>` tag matching
   `tauri.conf.json` triggers `.github/workflows/release.yml`, which freezes the
   sidecar, builds the EXE, builds and signs the custom NSIS installer, packages
   the Sync Data Pack/SBOM/checksums/`latest.json`, and publishes the versioned
   release plus (for beta) the rolling `beta` prerelease.
-- **Current release feed:** the versioned `v1.1.2-beta.1` prerelease holds the
-  signed `1.1.2-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums and
-  `latest.json`; the rolling `beta` prerelease serves the same signed
-  `latest.json` at the beta endpoint. The legacy `1.0beta` release keeps the
-  earlier `1.0.0-beta.1` installer and manifest (and serves it at the stable
-  endpoint while it remains the latest non-prerelease release). Installed
-  `1.0.0-beta.1` and `1.1.1-beta.1` builds are offered `1.1.2-beta.1` on the
-  beta channel; the `1.1.2-beta.1` build reports up to date.
+- **Current release feed:** the versioned `v1.2.0-beta.1` prerelease holds the
+  signed `1.2.0-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums and
+  `latest.json`; the rolling `beta` prerelease serves the `1.2.0-beta.1` signed
+  `latest.json` at the beta endpoint. The earlier `v1.1.2-beta.1` prerelease
+  keeps its immutable `1.1.2-beta.1` assets, and the legacy `1.0beta` release
+  keeps the earlier `1.0.0-beta.1` installer and manifest (and serves it at the
+  stable endpoint while it remains the latest non-prerelease release). Installed
+  older beta builds check the beta channel and are offered `1.2.0-beta.1`; the
+  `1.2.0-beta.1` build reports up to date.
 - **In-app installer pull:** after explicit confirmation in Settings, the
   Tauri updater downloads the signed installer from the manifest URL, verifies
   its signature before execution and launches it in passive mode; evidence and
@@ -293,13 +318,14 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 | [docs/SECURITY_PROVENANCE_AUDIT.md](docs/SECURITY_PROVENANCE_AUDIT.md) | Threat model, evidence integrity, audit hash chain, human-in-the-loop, data-pack security. |
 | [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md) | Local diagnostics, known verification gaps, honest limitations. |
 | [docs/CI_RELEASE.md](docs/CI_RELEASE.md) | CI workflow, release workflow, required secrets, SBOM and checksum assets. |
+| [docs/TRACE_LAB.md](docs/TRACE_LAB.md) | Trace Lab / Behavior Trace: WinMET/MALVADA provenance and licence caveat, 84-feature `trace-behavior-v1` schema, label precedence, parser/folder bounds, `ws_trace_analyses` persistence and validation, `trace_extract`/`trace_train`/`trace_test`, offline dataset builder, limitations. |
 
 ---
 
 ## Version and branding
 
-- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.1.2beta`.
-- Package versions: `1.1.2-beta.1` in `package.json`, `src-tauri/Cargo.toml`
+- Display brand: **AI-Assisted Digital Forensic Investigation and Intelligent Case Management System** — `1.2.0beta`.
+- Package versions: `1.2.0-beta.1` in `package.json`, `src-tauri/Cargo.toml`
   and `src-tauri/tauri.conf.json`.
 - Visual identity: dark detective / cyber / Mesopotamian theme — ziggurat,
   eight-pointed star and cuneiform/circuit motifs in bronze/gold (`#CFA55E`
@@ -319,7 +345,7 @@ and [docs/BUILD_AND_RUNTIME.md](docs/BUILD_AND_RUNTIME.md).
 Verified locally on Windows (Python 3.15.2 build environment, Node, Rust stable
 with MSVC, WebView2, PyInstaller 6.22.3):
 
-- Frontend: `npm run typecheck`, `npm run test` (15 files / 82 tests) and
+- Frontend: `npm run typecheck`, `npm run test` (18 files / 101 tests) and
   `npm run build`; tests include the pure pre-flight assessment, the
   forced Administrator RuntimeGate / Access Denied screen, the "Starting
   engine..." progress state, the desktop Welcome gate (entry blocked while
@@ -329,25 +355,46 @@ with MSVC, WebView2, PyInstaller 6.22.3):
   metadata/changelog, speed/ETA, indeterminate downloads, honest failures),
   memory profile selection/catalog availability/result details,
   optional Sysmon EULA-gated confirmation/cancel/error/disabled-state flows,
-  validation scope/warnings/policy notices, Log Changes, and Discord presence
-  route/job-phase mapping plus the default enabled setting.
-- Engine: `python -m unittest discover -s engine/tests` (176 tests, including
+  validation scope/warnings/policy notices, Log Changes, Discord presence
+  route/job-phase mapping plus the default enabled setting, Trace Lab
+  no-model/preview/library/save/score flows, the fourth Behavior Trace engine
+  and multiclass results in Training Studio, and four Model Vault engine cards
+  with family-only trace metrics/candidates.
+- Engine: `python -m unittest discover -s engine/tests` (228 tests, including
   UTF-8 protocol under a CP1252 host locale, curated memory plugin registry,
   profiles, 10/49/netscan feature formulas, isolated plugin runner
-  failure/output-cap/timeout cleanup, Volatility heartbeat/timeout reporting
-  and frozen-build `.py` handling).
+  failure/output-cap/timeout cleanup, Volatility heartbeat/timeout reporting,
+  frozen-build `.py` handling, and Trace Lab parser bounds/report markers,
+  the 84-feature `trace-behavior-v1` schema and label precedence,
+  `trace_extract`/`trace_train`/`trace_test` contracts, multiclass XGBoost
+  training/OOF metrics, family-only scoring and the offline dataset builder).
+- Trace dataset builder smoke test: `../scripts/build_trace_dataset.py` run
+  against a real extracted MALVADA CAPE JSON sample (24 rows across 13
+  families from 25 reports), verifying resume fast-path, JSONL and chunked
+  `.csv.gz` output, and that the resulting store trains in `trace_train`.
+- Trace Lab browser preview: the Vite dev server was checked against the
+  regenerated static `public/dev-data.json` (zero bundled trace models and
+  analyses) — `/trace-lab` shows the no-active-trace-model notice and empty
+  library with extraction/saving/scoring disabled, `/models` shows four engine
+  cards including Behavior Trace with its Trace Lab link, and `/training`
+  offers the Behavior Trace fourth engine with its trace input panel.
 - Release/data-pack helper scripts: `python -m unittest discover -s
-  scripts/tests` (16 tests, including stable/beta updater manifest channels)
+  scripts/tests` (21 tests, including stable/beta updater manifest channels and changelog rendering)
   plus workflow YAML validation.
-- Rust: `cargo test --lib` (34 tests, including lossy stream reading, UTF-8
+- Rust: `cargo test --lib` (41 tests, including lossy stream reading, UTF-8
   sidecar environment, Windows elevation check/argv quoting, Administrator
   command guard, capability cache/prewarm cancellation, updater channel
   selection and progress payload/formatting helpers, optional Sysmon
-  Microsoft-signature/official-host/conservative-config/zip-extraction checks
-  and Discord presence token allow-listing/copy checks), release build and
-  full `tauri build --bundles nsis --ci` using the production updater key
-  patched in temporarily (the committed `tauri.conf.json` keeps the
-  placeholder).
+  Microsoft-signature/official-host/conservative-config/zip-extraction checks,
+  Discord presence token allow-listing/copy checks, and trace analysis
+  save/delete validation, family-only enforcement, audit, bootstrap and
+  workspace-engine allow-list checks). Release build and full
+  `tauri build --bundles nsis --ci` using the production updater key patched
+  in temporarily were verified for `1.1.2-beta.1` (the committed
+  `tauri.conf.json` keeps the placeholder). The `v1.2.0-beta.1` release workflow
+  builds, signs and publishes the `1.2.0-beta.1` installer, Sync Data Pack,
+  SBOM and updater manifests on GitHub Actions (see
+  [docs/CI_RELEASE.md](docs/CI_RELEASE.md)).
 - Discord Rich Presence: local Discord desktop IPC handshake (connect, set
   activity with the `forensic_detective_logo` large-image asset, clear activity, close)
   verified against the running Discord desktop client with the committed
@@ -399,11 +446,12 @@ optional tool (see
 [docs/DIAGNOSTICS_AND_LIMITATIONS.md](docs/DIAGNOSTICS_AND_LIMITATIONS.md)):
 
 - Real end-to-end installation of a newer auto-update: the signed beta
-  `latest.json` feed publishes `1.1.2-beta.1` pointing at the immutable
-  `v1.1.2-beta.1` prerelease, and the installed `1.0.0-beta.1` build's
-  automatic/manual update check was verified against the earlier manifest.
-  Downloading and installing the newer signed `1.1.2-beta.1` build through the
-  updater was not exercised locally; the post-release VM checklist covers it.
+  `latest.json` feed publishes `1.2.0-beta.1` pointing at the immutable
+  `v1.2.0-beta.1` prerelease (the earlier `v1.1.2-beta.1` prerelease keeps its
+  assets), and the installed `1.0.0-beta.1` build's automatic/manual update
+  check was verified against the earlier manifest. Downloading and installing
+  the newer signed `1.2.0-beta.1` build through the updater was not exercised
+  locally; the post-release VM checklist covers it.
 - End-to-end Sysmon installation on a host: not executed locally because it
   requires accepting Microsoft's license terms and intentionally changing the
   host. The installed app's Sysmon status and EULA-gated confirmation flow were
@@ -421,3 +469,10 @@ optional tool (see
   scores carry the validation warning and must not be treated as reliable.
   Retraining is deferred until a suitable labelled memory dataset is supplied;
   no validation result is fabricated.
+- Real Behavior Trace training and active trace model: Trace Lab extraction,
+  family scoring and `trace_train` are implemented and covered by fixture and
+  synthetic tests, but no full WinMET/MALVADA dataset, feature store or real
+  trace model is bundled or trained, and the seed/preview intentionally ship
+  with zero trace models and analyses. Training awaits an analyst-supplied
+  extracted dataset path. The WinMET licence signals conflict (Zenodo metadata
+  `gpl-3.0-or-later` vs MDPI paper CC BY-NC 4.0); verify terms before use.

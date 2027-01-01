@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS models (
     engine                 TEXT NOT NULL,
     version                TEXT,
     path                   TEXT,
+    manifest_path          TEXT,
     sha256                 TEXT,
     params_json            TEXT,
     metrics_json           TEXT,
@@ -171,14 +172,15 @@ def create_db(
             )
         for model in models:
             connection.execute(
-                "INSERT INTO models(id, engine, version, path, sha256, params_json, metrics_json, "
+                "INSERT INTO models(id, engine, version, path, manifest_path, sha256, params_json, metrics_json, "
                 "validation_status, validation_note, feature_schema_version, retired_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     model["id"],
                     model["engine"],
                     model.get("version"),
                     model.get("path"),
+                    model.get("manifest_path"),
                     model.get("sha256"),
                     model.get("params_json"),
                     model.get("metrics_json"),

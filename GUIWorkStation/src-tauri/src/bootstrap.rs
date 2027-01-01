@@ -1174,6 +1174,19 @@ fn build_candidates(conn: &Connection) -> Result<Vec<Value>, String> {
     Ok(candidates)
 }
 
+fn build_trace_analyses(conn: &Connection) -> Result<Vec<Value>, String> {
+    let rows = query_maps(conn, "SELECT * FROM ws_trace_analyses ORDER BY id DESC")?;
+    let mut analyses: Vec<Value> = Vec::new();
+    for mut item in rows {
+        let payload = take_json(&mut item, "payload_json", Value::Null);
+        let score = take_json(&mut item, "score_json", Value::Null);
+        item.insert("payload".to_string(), payload);
+        item.insert("score".to_string(), score);
+        analyses.push(Value::Object(item));
+    }
+    Ok(analyses)
+}
+
 fn build_jobs(conn: &Connection) -> Result<Vec<Value>, String> {
     let rows = query_maps(conn, "SELECT * FROM ws_jobs ORDER BY id DESC LIMIT 50")?;
     let mut jobs: Vec<Value> = Vec::new();
@@ -1272,6 +1285,7 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
     let tables = build_tables(&conn, &counts)?;
     let scans = build_scans(&conn)?;
     let candidates = build_candidates(&conn)?;
+    let trace_analyses = build_trace_analyses(&conn)?;
     let jobs = build_jobs(&conn)?;
     let audit_log = build_audit_log(&conn)?;
     let meta = build_meta(&conn);
@@ -1306,6 +1320,7 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
         "feature_values": count_of("feature_values"),
         "scans": count_of("ws_scans"),
         "candidates": count_of("ws_candidates"),
+        "trace_analyses": count_of("ws_trace_analyses"),
     });
 
     let workspace_name = root
@@ -1328,7 +1343,7 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
         },
         "app": {
             "version": env!("CARGO_PKG_VERSION"),
-            "display_version": "1.1.2beta",
+            "display_version": "1.2.0beta",
             "brand": "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System",
             "name": "Forensic Workstation",
             "meta": meta,
@@ -1356,6 +1371,7 @@ pub fn build_bootstrap(state: &AppState) -> Result<Value, String> {
         "tables": tables,
         "scans": scans,
         "candidates": candidates,
+        "trace_analyses": trace_analyses,
         "jobs": jobs,
         "audit_log": audit_log,
     }))
@@ -1613,5 +1629,45 @@ mod tests {
             .unwrap()
             .iter()
             .all(|link| link["source"] != "run:77" || link["kind"] == "has_run"));
+    }
+
+    #[test]
+    fn build_trace_analyses_decodes_payload_score_and_flattened_columns() {
+        let conn = Connection::open_in_memory().expect("open memory db");
+        db::ensure_ws_schema(&conn).expect("create workstation schema");
+        conn.execute(
+            "INSERT INTO ws_trace_analyses(analysis_id, created_at, updated_at, mode, file_name, \
+             input_path, sample_sha256, report_sha256, label, label_source, feature_schema, \
+             payload_json, score_json, scored_at) VALUES \
+             ('trace-old', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z', 'single', 'old.json', \
+              'C:/trace/old.json', ?1, ?2, 'emotet', 'consensus_avclass', 'trace-behavior-v1', \
+              '{\"kind\":\"trace_analysis\",\"family_only\":true}', NULL, NULL), \
+             ('trace-new', '2027-01-01T00:05:00Z', '2027-01-01T00:06:00Z', 'folder', 'new.json', \
+              'C:/trace/batch', ?1, ?2, 'qakbot', 'embedded_cape', 'trace-behavior-v1', \
+              '{\"kind\":\"trace_analysis\",\"family_only\":true}', \
+              '{\"family_only\":true,\"predicted_family\":\"qakbot\"}', '2027-01-01T00:06:00Z')",
+            params!["a".repeat(64), "b".repeat(64)],
+        )
+        .expect("insert trace analyses");
+        let analyses = build_trace_analyses(&conn).expect("build trace analyses");
+        assert_eq!(analyses.len(), 2);
+        // Newest saved row first.
+        assert_eq!(analyses[0]["analysis_id"], json!("trace-new"));
+        assert_eq!(analyses[0]["mode"], json!("folder"));
+        assert_eq!(analyses[0]["payload"]["kind"], json!("trace_analysis"));
+        assert_eq!(analyses[0]["score"]["predicted_family"], json!("qakbot"));
+        assert_eq!(analyses[0]["scored_at"], json!("2027-01-01T00:06:00Z"));
+        assert!(analyses[0].get("payload_json").is_none());
+        assert!(analyses[0].get("score_json").is_none());
+        assert_eq!(analyses[1]["analysis_id"], json!("trace-old"));
+        assert_eq!(analyses[1]["score"], Value::Null);
+        assert_eq!(analyses[1]["sample_sha256"], json!("a".repeat(64)));
+        assert_eq!(analyses[1]["label_source"], json!("consensus_avclass"));
+        let counts = table_counts(&conn).expect("counts");
+        assert_eq!(counts.get("ws_trace_analyses"), Some(&2));
+        let tables = build_tables(&conn, &counts).expect("tables");
+        assert!(tables
+            .iter()
+            .any(|table| table["name"] == json!("ws_trace_analyses")));
     }
 }

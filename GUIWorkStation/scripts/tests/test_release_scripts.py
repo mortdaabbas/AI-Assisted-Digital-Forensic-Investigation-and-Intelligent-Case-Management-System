@@ -250,13 +250,13 @@ class ChangelogTests(unittest.TestCase):
 
     def test_committed_changelog_and_rendered_outputs(self) -> None:
         releases = build_changelog.load_changelog()
-        top = build_changelog.select_release(releases, "1.1.2-beta.1")
-        self.assertEqual(top["version"], "1.1.2-beta.1")
-        self.assertEqual(top["label"], "1.1.2beta")
+        top = build_changelog.select_release(releases, "1.2.0-beta.1")
+        self.assertEqual(top["version"], "1.2.0-beta.1")
+        self.assertEqual(top["label"], "1.2.0beta")
         self.assertEqual(len(top["changes"]), 10)
         self.assertTrue(
-            any("What's new" in change for change in top["changes"]),
-            "top release must document the installer changelog page",
+            any("Behavior Trace" in change for change in top["changes"]),
+            "top release must document the Behavior Trace engine",
         )
 
         updater_notes = build_changelog.render_updater_notes(top)
@@ -266,9 +266,9 @@ class ChangelogTests(unittest.TestCase):
             self.assertIn(f"- {change}", updater_notes)
 
         github_body = build_changelog.render_github_body(top)
-        self.assertIn("# Forensic Workstation 1.1.2-beta.1", github_body)
-        self.assertIn("**Release date:** 2026-12-28", github_body)
-        self.assertIn("## What's changed in 1.1.2beta", github_body)
+        self.assertIn("# Forensic Workstation 1.2.0-beta.1", github_body)
+        self.assertIn("**Release date:** 2027-01-01", github_body)
+        self.assertIn("## What's changed in 1.2.0beta", github_body)
         self.assertNotIn("AI-Assisted Digital Forensic Investigation", github_body)
         self.assertNotIn("sbom.cdx.json", github_body)
 
@@ -286,9 +286,9 @@ class ChangelogTests(unittest.TestCase):
             )
         # A leading "v" is accepted because git tags carry it.
         top = build_changelog.select_release(
-            build_changelog.load_changelog(), "v1.1.2-beta.1"
+            build_changelog.load_changelog(), "v1.2.0-beta.1"
         )
-        self.assertEqual(top["version"], "1.1.2-beta.1")
+        self.assertEqual(top["version"], "1.2.0-beta.1")
 
     def test_cli_writes_requested_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -299,7 +299,7 @@ class ChangelogTests(unittest.TestCase):
             code = build_changelog.main(
                 [
                     "--version",
-                    "1.1.2-beta.1",
+                    "1.2.0-beta.1",
                     "--updater-notes-out",
                     str(notes),
                     "--github-body-out",
@@ -309,8 +309,8 @@ class ChangelogTests(unittest.TestCase):
                 ]
             )
             self.assertEqual(code, 0)
-            self.assertIn("- Hardened Volatility 3", notes.read_text(encoding="utf-8"))
-            self.assertIn("## What's changed in 1.1.2beta", body.read_text(encoding="utf-8"))
+            self.assertIn("- Added the fourth engine", notes.read_text(encoding="utf-8"))
+            self.assertIn("## What's changed in 1.2.0beta", body.read_text(encoding="utf-8"))
             self.assertIn("!macro FUI_CHANGELOG_FILL EDIT", nsis.read_text(encoding="utf-8"))
 
     def test_rejects_bad_changelog_entries(self) -> None:

@@ -35,10 +35,13 @@ loop, no remote polling and no automatic upload of evidence, labels or scans.
    without modification under the alias `live`. The following tables are copied into the
    staged snapshot with explicit column lists:
    `ws_meta`, `ws_scans` (labels/reports/evidence dirs), `ws_scan_artifacts`,
-   `ws_jobs`, `ws_candidates`, `ws_audit_log` (hash chain intact), plus any
-   analyst-staged dataset registrations in `datasets`
+   `ws_jobs`, `ws_candidates`, `ws_trace_analyses` (local Trace Lab analyses,
+   never synced project/case content), `ws_audit_log` (hash chain intact), plus
+   any analyst-staged dataset registrations in `datasets`
    (`label_counts_json LIKE '%workstation_labeled_scans%'`). A row-count delta
-   across content tables is computed for `SyncStatus.changed`.
+   across content tables is computed for `SyncStatus.changed`. The sync status
+   message and counts report preserved trace analysis records alongside scans
+   and candidates.
 5. **Atomic replacement with rollback.** Sidecar files (`-wal`, `-shm`,
    `-journal`) are removed. The current database is renamed to
    `workstation.db.prev`, the staged snapshot is renamed into place. The
@@ -69,7 +72,21 @@ logic runs on every sync and covers:
 The source result JSON files in the project were scrubbed as well, so
 re-syncing cannot reintroduce removed engines. The clean seed
 (`src-tauri/resources/seed.db`) and browser preview (`public/dev-data.json`)
-are generated from the clean database.
+are generated from the clean database and include an empty `trace_analyses`
+list (`ws_trace_analyses` is workstation-owned and starts empty); they carry no
+trace models, raw reports or feature stores.
+
+### Trace Lab library and sync
+
+`ws_trace_analyses` is a workstation-owned library of local Trace Lab analyses.
+It follows the same rule as the other `ws_*` tables: local sync and data-pack
+merges **preserve** existing trace analysis rows from the live integrated
+database, while a pack's `payload/data/cases.db` cannot add, replace or read
+them. Trace analyses never enter the project/case database, are never written
+into a signed Sync Data Pack by `.github/scripts/build_data_pack.py`, and are
+never imported into training automatically. A saved analysis is family-only
+local history (payload + optional family score), with `trace_analysis_saved` /
+`trace_analysis_deleted` audit entries.
 
 ### SyncStatus
 
@@ -130,8 +147,8 @@ and path traversal (`..`, absolute paths, `\`, `:`, NUL) are rejected.
 {
   "format": "forensic-sync-data-pack",
   "schema_version": 1,
-  "pack_version": "1.1.2-beta.1",
-  "app_version": "1.1.2-beta.1",
+  "pack_version": "1.2.0-beta.1",
+  "app_version": "1.2.0-beta.1",
   "created_at": "2026-12-18T00:00:00Z",
   "source_commit": "<40-hex git sha or 'unknown'>",
   "thresholds": { "malicious": 80, "suspicious_high": 65, "suspicious_low": 55 },
@@ -251,6 +268,9 @@ pack.* button. Clicking it requires explicit confirmation and then calls
   materialized; executable/script/config paths are rejected by the allow-list.
 - Packs are **not** fetched or polled from the network automatically. They are
   explicitly selected local files.
+- Packs never carry or overwrite the local Trace Lab library (`ws_trace_analyses`)
+  or raw WinMET/MALVADA reports/feature stores; preserved trace analyses come
+  only from the analyst's existing integrated database.
 - Packs do not certify truth or replace analyst judgement; they carry clean
   snapshots signed by the project's release key.
 

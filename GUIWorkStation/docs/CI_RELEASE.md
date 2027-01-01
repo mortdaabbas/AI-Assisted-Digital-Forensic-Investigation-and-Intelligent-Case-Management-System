@@ -33,7 +33,8 @@ cancels superseded runs per ref.
   `engine/requirements-build.txt`.
 - Installs `requirements-build.txt` (which includes `requirements.txt` plus
   `pyinstaller==6.22.3`).
-- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (176 tests).
+- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (228 tests,
+  including the Trace Lab parser/features/training/scoring suites).
 - `python -m unittest discover -s GUIWorkStation/scripts/tests -v` (release
   helper + data pack/sidecar tests).
 - `python -m py_compile` on all `.github/scripts/*.py` and
@@ -64,18 +65,20 @@ Rust build steps to `--locked` is a reasonable hardening follow-up.
 ### Trigger contract
 
 - Tag must be `v<version>` where `<version>` equals `tauri.conf.json`
-  `"version"` (currently `1.1.2-beta.1`, so tag `v1.1.2-beta.1`). A mismatch
-  fails immediately.
+  `"version"` (currently `1.2.0-beta.1`, so the release tag is
+  `v1.2.0-beta.1`). A mismatch fails immediately.
 - The workflow derives `RELEASE_CHANNEL` from the version: a semver prerelease
   (`-beta.N`, `-rc.N`, …) maps to `beta`; a plain `x.y.z` version maps to
   `stable`. The same rule is enforced again by `build_latest_json.py`.
 - Updater clients fetch either channel's `latest.json` without
   authentication, so the repository/release assets must be publicly reachable.
-  This repository is public. The versioned `v1.1.2-beta.1` prerelease holds the
-  immutable `1.1.2-beta.1` installer, `.sig`, Sync Data Pack, SBOM, checksums
-  and `latest.json`; the rolling `beta` prerelease serves the same signed
-  `latest.json` for the beta channel. The legacy `1.0beta` release keeps the
-  earlier `1.0.0-beta.1` assets and manifest.
+  This repository is public. The versioned `v1.2.0-beta.1` prerelease holds the
+  immutable `1.2.0-beta.1` (Trace Lab / Behavior Trace) installer, `.sig`, Sync
+  Data Pack, SBOM, checksums and `latest.json`; the rolling `beta` prerelease
+  serves the `1.2.0-beta.1` signed `latest.json` for the beta channel. The
+  earlier `v1.1.2-beta.1` prerelease keeps its immutable `1.1.2-beta.1` assets,
+  and the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` assets and
+  manifest.
 - Required repository secrets (fail fast if missing/empty/placeholder):
 
 | Secret | Purpose |
@@ -274,10 +277,10 @@ Run them with:
      return 404.
 2. Download `SHA256SUMS.txt` through a separate channel and verify each asset
    (`Get-FileHash <asset> -Algorithm SHA256`).
-3. Install the previous `1.1.1-beta.1` build on a clean Windows VM, select
-   Auto/Stable/Beta in Settings (auto resolves to beta for that prerelease
-   build), open the channel-specific install progress window for
-   `1.1.2-beta.1`, verify its release metadata/changelog, progress/speed/ETA
+3. Install an earlier beta build (for example `1.1.1-beta.1`) on a clean
+   Windows VM, select Auto/Stable/Beta in Settings (auto resolves to beta for
+   that prerelease build), open the channel-specific install progress window
+   for `1.2.0-beta.1`, verify its release metadata/changelog, progress/speed/ETA
    and stage log, confirm the update installs and relaunches, and confirm
    `Audit & Health` shows `update_verified` and `update_installed` with the
    selected channel and endpoint.

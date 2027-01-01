@@ -33,6 +33,7 @@ const TITLES: Array<{ test: (path: string) => boolean; title: string; eyebrow: s
   { test: (p) => p === "/scans", title: "Scan History", eyebrow: "Engine room · Analyst review & staging" },
   { test: (p) => p === "/training", title: "Training Studio", eyebrow: "Engine room" },
   { test: (p) => p === "/test-bench", title: "Test Bench", eyebrow: "Engine room" },
+  { test: (p) => p === "/trace-lab", title: "Trace Lab", eyebrow: "Engine room · Behavior Trace (family-only)" },
   { test: (p) => p === "/models", title: "Model Vault", eyebrow: "Engine room" },
   { test: (p) => p === "/datasets", title: "Datasets & Provenance", eyebrow: "Engine room" },
   { test: (p) => p === "/database", title: "Database Explorer", eyebrow: "System" },
@@ -67,8 +68,8 @@ export function TopBar() {
   const changelogRef = useRef<HTMLDivElement>(null);
   const [installDialog, setInstallDialog] = useState<TopBarUpdateDialog | null>(null);
   const [installMessage, setInstallMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const versionLabel = data?.app.display_version || "1.1.2beta";
-  const versionFull = data?.app.version || "1.1.2-beta.1";
+  const versionLabel = data?.app.display_version || "1.2.0beta";
+  const versionFull = data?.app.version || "1.2.0-beta.1";
   const preview = Boolean(data?.preview || !api.isTauri());
   const autoUpdateChannel: "stable" | "beta" = (data?.app.version || "").includes("-") ? "beta" : "stable";
   const effectiveUpdateChannel: "stable" | "beta" =

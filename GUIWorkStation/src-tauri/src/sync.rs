@@ -30,7 +30,7 @@ pub struct PackSyncInfo {
 /// Workstation-owned tables copied from the live integrated database into the
 /// freshly staged snapshot. Column lists are explicit so a legacy schema can
 /// never shift data into the wrong column.
-const WS_COPY: [(&str, &str); 6] = [
+const WS_COPY: [(&str, &str); 7] = [
     ("ws_meta", "key, value"),
     (
         "ws_scans",
@@ -52,6 +52,11 @@ const WS_COPY: [(&str, &str); 6] = [
         "id, candidate_id, engine, name, model_path, manifest_path, manifest_json, metrics_json, \
          warnings_json, dataset_path, dataset_sha256, validation_status, status, created_at, \
          activated_at",
+    ),
+    (
+        "ws_trace_analyses",
+        "id, analysis_id, created_at, updated_at, mode, file_name, input_path, sample_sha256, \
+         report_sha256, label, label_source, feature_schema, payload_json, score_json, scored_at",
     ),
     (
         "ws_audit_log",
@@ -157,6 +162,7 @@ fn reset_ws_tables(staging: &Connection) -> Result<(), String> {
         "ws_scans",
         "ws_jobs",
         "ws_candidates",
+        "ws_trace_analyses",
         "ws_audit_log",
         "ws_meta",
     ] {
@@ -401,6 +407,7 @@ fn commit_synced_database(
     let documents = db::count_table(&conn, "documents");
     let scans = db::count_table(&conn, "ws_scans");
     let candidates = db::count_table(&conn, "ws_candidates");
+    let trace_analyses = db::count_table(&conn, "ws_trace_analyses");
     let root_name = root
         .file_name()
         .map(|value| value.to_string_lossy().to_string())
@@ -414,13 +421,14 @@ fn commit_synced_database(
         Some(info) => format!(
             "Installed signed Sync Data Pack {} and synced {root_name} from {source_name}: {cases} cases, \
              {runs} runs, {models} models, {datasets} datasets, {documents} documents. {scans} \
-             workstation scan(s), {candidates} candidate(s) and the audit chain were preserved.",
+             workstation scan(s), {candidates} candidate(s), {trace_analyses} trace analysis/analyses \
+             and the audit chain were preserved.",
             info.pack_version
         ),
         None => format!(
             "Synced {root_name} from {source_name}: {cases} cases, {runs} runs, {models} models, \
              {datasets} datasets, {documents} documents. {scans} workstation scan(s), {candidates} \
-             candidate(s) and the audit chain were preserved."
+             candidate(s), {trace_analyses} trace analysis/analyses and the audit chain were preserved."
         ),
     };
 
@@ -433,7 +441,7 @@ fn commit_synced_database(
     db::set_meta(&conn, "source_commit", &source_commit)?;
     db::set_meta(&conn, "sync_message", &message)?;
     db::set_meta(&conn, "app_version", env!("CARGO_PKG_VERSION"))?;
-    db::set_meta(&conn, "display_version", "1.1.2beta")?;
+    db::set_meta(&conn, "display_version", "1.2.0beta")?;
     db::set_meta(&conn, "brand", "AI-Assisted Digital Forensic Investigation and Intelligent Case Management System")?;
 
     db::audit_append(
@@ -457,8 +465,9 @@ fn commit_synced_database(
                 "documents": documents,
                 "scans": scans,
                 "candidates": candidates,
+                "trace_analyses": trace_analyses,
             },
-            "note": "Synced from the selected project database. Workstation scans, labels, candidates and the hash-chained audit log were preserved; removed engines were purged.",
+            "note": "Synced from the selected project database. Workstation scans, labels, candidates, trace analyses and the hash-chained audit log were preserved; removed engines were purged.",
         }),
     )?;
     if let Some(info) = pack {
@@ -717,4 +726,131 @@ pub async fn set_workspace(app: AppHandle, path: String) -> Result<SyncStatus, S
     })
     .await
     .map_err(|e| format!("The workspace task could not be joined: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn ws_copy_preserves_trace_analyses_and_resets_staging_schema() {
+        let root = std::env::temp_dir().join(format!(
+            "forensic-workstation-sync-test-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&root).expect("create temp dir");
+        let live_path = root.join("live.db");
+        let staging_path = root.join("staging.db");
+
+        // Live database with the current workstation schema and a saved trace analysis.
+        {
+            let live = db::open_db(&live_path).expect("open live db");
+            db::ensure_ws_schema(&live).expect("live schema");
+            live.execute(
+                "INSERT INTO ws_trace_analyses(analysis_id, created_at, updated_at, mode, file_name, \
+                 input_path, sample_sha256, report_sha256, label, label_source, feature_schema, \
+                 payload_json, score_json, scored_at) VALUES \
+                 ('trace-1', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z', 'single', 'report.json', \
+                  'C:/trace/report.json', ?1, ?2, 'emotet', 'embedded_avclass', 'trace-behavior-v1', \
+                  '{\"kind\":\"trace_analysis\",\"family_only\":true}', \
+                  '{\"family_only\":true,\"predicted_family\":\"emotet\"}', '2027-01-01T00:05:00Z')",
+                params!["a".repeat(64), "b".repeat(64)],
+            )
+            .expect("insert trace analysis");
+        }
+
+        // The staged snapshot starts from a legacy schema that predates ws_trace_analyses.
+        {
+            let staging = db::open_db(&staging_path).expect("open staging db");
+            staging
+                .execute_batch(
+                    "CREATE TABLE ws_meta (key TEXT PRIMARY KEY, value TEXT);\
+                     CREATE TABLE ws_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, \
+                        kind TEXT NOT NULL, subject TEXT, detail_json TEXT, prev_hash TEXT, entry_hash TEXT);\
+                     INSERT INTO ws_meta(key, value) VALUES ('stale', '1');\
+                     INSERT INTO ws_audit_log(ts, kind, subject, detail_json, prev_hash, entry_hash) \
+                        VALUES ('2027-01-01T00:00:00Z', 'stale', '', '{}', NULL, NULL);",
+                )
+                .expect("legacy staging schema");
+            reset_ws_tables(&staging).expect("reset staging tables");
+            assert!(db::table_exists(&staging, "ws_trace_analyses"));
+            let stale_meta: i64 = staging
+                .query_row("SELECT COUNT(*) FROM ws_meta", [], |row| row.get(0))
+                .unwrap();
+            let stale_audit: i64 = staging
+                .query_row("SELECT COUNT(*) FROM ws_audit_log", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(stale_meta, 0);
+            assert_eq!(stale_audit, 0);
+
+            let changed = attach_and_copy(&staging, &live_path).expect("copy workstation state");
+            // Workstation-owned rows never count as synced content deltas.
+            assert_eq!(changed, 0);
+            assert_eq!(db::count_table(&staging, "ws_trace_analyses"), 1);
+            let (analysis_id, mode, label, score_json): (String, String, String, Option<String>) =
+                staging
+                    .query_row(
+                        "SELECT analysis_id, mode, label, score_json FROM ws_trace_analyses",
+                        [],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                    )
+                    .expect("preserved trace analysis");
+            assert_eq!(analysis_id, "trace-1");
+            assert_eq!(mode, "single");
+            assert_eq!(label, "emotet");
+            assert!(score_json
+                .as_deref()
+                .is_some_and(|text| text.contains("predicted_family")));
+        }
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn ws_copy_lists_every_workstation_table_with_valid_columns() {
+        let root = std::env::temp_dir().join(format!(
+            "forensic-workstation-sync-schema-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        fs::create_dir_all(&root).expect("create temp dir");
+        let conn = db::open_db(&root.join("workstation.db")).expect("open db");
+        db::ensure_ws_schema(&conn).expect("schema");
+        let mut tables: Vec<&str> = WS_COPY.iter().map(|(table, _)| *table).collect();
+        assert!(tables.contains(&"ws_trace_analyses"));
+        tables.sort_unstable();
+        assert_eq!(
+            tables,
+            vec![
+                "ws_audit_log",
+                "ws_candidates",
+                "ws_jobs",
+                "ws_meta",
+                "ws_scan_artifacts",
+                "ws_scans",
+                "ws_trace_analyses",
+            ]
+        );
+        for (table, columns) in WS_COPY {
+            let stmt = conn
+                .prepare(&format!(
+                    "SELECT {} FROM {} LIMIT 0",
+                    columns,
+                    db::quote_ident(table)
+                ))
+                .unwrap_or_else(|error| panic!("WS_COPY columns for {table} are invalid: {error}"));
+            let actual: Vec<String> = stmt
+                .column_names()
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            let listed: Vec<String> = columns
+                .split(',')
+                .map(|item| item.trim().to_string())
+                .filter(|item| !item.is_empty())
+                .collect();
+            assert_eq!(actual, listed, "column list mismatch for {table}");
+        }
+        drop(conn);
+        let _ = fs::remove_dir_all(root);
+    }
 }
