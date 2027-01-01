@@ -470,10 +470,13 @@ optional tool (see
   scores carry the validation warning and must not be treated as reliable.
   Retraining is deferred until a suitable labelled memory dataset is supplied;
   no validation result is fabricated.
-- Real Behavior Trace training and active trace model: Trace Lab extraction,
-  family scoring and `trace_train` are implemented and covered by fixture and
-  synthetic tests, but no full WinMET/MALVADA dataset, feature store or real
-  trace model is bundled or trained, and the seed/preview intentionally ship
-  with zero trace models and analyses. Training awaits an analyst-supplied
-  extracted dataset path. The WinMET licence signals conflict (Zenodo metadata
+- Real Behavior Trace training candidate: Trace Lab extraction, family scoring
+  and `trace_train` remain covered by fixture and synthetic tests. A real
+  WinMET/MALVADA candidate was trained from 24,007 labelled rows across 301
+  families (5-fold sample-grouped OOF: accuracy 0.7350, macro F1 0.5609,
+  weighted F1 0.7229, top-3 0.8862) and committed candidate-only at
+  `candidates/cand-trace-20270101T202317Z-16557f12/`; no full dataset, feature
+  store or active trace model is bundled, and the seed/preview still ship with
+  zero trace models and analyses. Activation remains an explicit analyst
+  action. The WinMET licence signals conflict (Zenodo metadata
   `gpl-3.0-or-later` vs MDPI paper CC BY-NC 4.0); verify terms before use.

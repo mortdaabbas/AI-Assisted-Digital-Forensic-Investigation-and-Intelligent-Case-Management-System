@@ -13,9 +13,10 @@ scoring surface exposed in the new **Trace Lab** page (`/trace-lab`).
 
 This build ships **no active trace model**. Extraction and the saved analysis library
 work without one; family scoring stays disabled until a trace model is explicitly
-registered and activated (promotion is never automatic). Real model training is
-deferred until a dataset path is supplied by the analyst; see
-[Deferred real training](#deferred-real-training).
+registered and activated (promotion is never automatic). A real WinMET/MALVADA
+candidate-only artifact is committed under
+`candidates/cand-trace-20270101T202317Z-16557f12/` (not bundled in the installer/seed
+and never auto-promoted); see [Real training candidate](#real-training-candidate).
 
 ---
 
@@ -527,21 +528,28 @@ the extraction hint; no raw data is copied.
 
 ---
 
-## Deferred real training
+## Real training candidate
 
-Real WinMET/MALVADA model training and activation are **deferred** until the user
-supplies an extracted dataset path (or feature store). This build has been verified
-with synthetic/fixture reports and a fixture multiclass model covering extraction,
-training, scoring/contributions and persistence validation, and the offline builder
-was smoke-tested against a small real MALVADA sample (24 labelled rows across 13
-families from 25 report files, including resume and `.csv.gz` output). No real
-trace model is registered in the bundled seed/preview (`trace_models = 0`,
-`trace_analyses = 0`); Trace Lab handles that state gracefully.
+A real WinMET/MALVADA candidate was trained locally on all five extracted volumes
+using a derived labeled feature-store subset that keeps families with at least 5
+samples (24,007 rows, 301 families; 1,126 rows from 716 rare families excluded).
+The resulting candidate-only artifact is committed under
+`candidates/cand-trace-20270101T202317Z-16557f12/`:
 
-When a real dataset is supplied:
+- `xgboost_trace_candidate.json` (90,834,497 bytes, SHA-256 `3bf5370b8818444b5f2335e1a36d097b8ddeead881260c44b3b4e58fd5d958fe`)
+- `manifest.json` (model/dataset provenance, 301 classes, per-family metrics, warnings)
+- `trace_train_result.json` (full `trace_train` result payload)
 
-1. Extract the `.7z` volumes (password `infected`) outside the repository.
-2. Either point Training Studio → Behavior Trace (raw folder mode) at the extracted
+Validation is `validated_oof` (5-fold stratified, grouped by `sample_sha256`):
+accuracy 0.734994, macro F1 0.560943, weighted F1 0.722855, top-3 accuracy 0.8862.
+This candidate is not registered or activated; the bundled seed/preview still has
+`trace_models = 0`, `trace_analyses = 0`, and Trace Lab handles that state gracefully.
+Raw WinMET/MALVADA reports and feature stores remain outside the repository.
+
+Activation remains an explicit analyst/release decision:
+
+1. Extract any future `.7z` volumes (password `infected`) outside the repository.
+2. Either point Training Studio -> Behavior Trace (raw folder mode) at the extracted
    folder with consensus labels, or prebuild a feature store with
    `scripts/build_trace_dataset.py` and train from it.
 3. Review the candidate's OOF metrics, per-family table, confusions and warnings.
@@ -588,8 +596,8 @@ xgboost 3.4.1, Node, Rust stable):
 
 Not yet verified / not claimed:
 
-- Real WinMET/MALVADA training run, real dataset-wide metrics and real trace model
-  activation (deferred until a dataset is supplied).
+- Real trace model registration/activation in the desktop app (the committed
+  candidate remains inactive; bundled seed/preview unchanged).
 - Running the `1.2.0-beta.1` desktop installer or frozen sidecar interactively on
   a clean Windows desktop VM; the release artifacts are produced by the
   `v1.2.0-beta.1` GitHub Actions release workflow (see
