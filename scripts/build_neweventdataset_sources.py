@@ -18,11 +18,17 @@ Sources used:
 * ``zenodo-package.zip`` (24h AD baseline, Wazuh JSON): benign 4-hour windows
   per host -> label 0.  Attack condition A/B files contain only event IDs
   (4662) outside the 7-family taxonomy and are not used as event-log rows.
+* ``data_cmd/`` (14 parquet shards, full PowerShell scripts): the script
+  bodies are not command lines, so only derived CommandLineEngine feature rows
+  are written (``data/results/cmdline_data_cmd_features.csv.gz``); raw script
+  text is never stored.  Rows are grouped by ``content_sha256`` because
+  filenames collide heavily across labels.  Three expected shards are absent
+  from the source directory (two train, one test) and are not replaced.
 
 Command-line extraction uses Sysmon Event ID 1 / Security Event ID 4688
 ``CommandLine`` values from the same real captures, preserving the source
-labels and grouping.  Full script bodies from ``data_cmd`` are not command
-lines and are excluded.
+labels and grouping.  CommandLineEngine feature rows derived from ``data_cmd``
+scripts are written separately for the command-line training script.
 
 Usage:
     python scripts\\build_neweventdataset_sources.py
@@ -33,6 +39,7 @@ import argparse
 import collections
 import csv
 import gzip
+import hashlib
 import io
 import json
 import sys
@@ -45,6 +52,7 @@ import xml.etree.ElementTree as ET
 
 import ijson
 import pandas as pd
+import pyarrow.parquet as pq
 from evtx import PyEvtxParser
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -60,7 +68,15 @@ from app.parsers.eventlog_parser import (  # noqa: E402
     event_to_family,
     parse_event_time,
 )
-from dataset_export_utils import write_dataframe_gz  # noqa: E402
+from app.engines.cmdline_engine import CommandLineEngine  # noqa: E402
+from dataset_export_utils import (  # noqa: E402
+    empty_cells,
+    label_counts,
+    sha256_file,
+    update_manifest_entry,
+    utc_now,
+    write_dataframe_gz,
+)
 
 DEFAULT_ROOT = Path(r"E:\AI-dataset\neweventdataset")
 MODELS_DIR = PROJECT_ROOT / "backend" / "app" / "models"
@@ -75,6 +91,14 @@ OUTPUT_FIELDS = [
 CMD_COLUMNS = [
     "command", "label", "host", "case_id", "capture_id", "source",
     "source_file", "image", "process_guid", "event_time_utc",
+]
+CMD_DERIVED_COLUMNS = [
+    *CommandLineEngine.FEATURE_NAMES, "label", "host", "case_id", "capture_id",
+    "source", "source_file", "content_sha256", "content_chars",
+]
+DATA_CMD_EXPECTED_SHARDS = [
+    "train-00000-of-00010.parquet", "train-00001-of-00010.parquet",
+    "test-00001-of-00007.parquet",
 ]
 XML_NS = "{http://schemas.microsoft.com/win/2004/08/events/event}"
 COMMAND_EVENT_IDS = {1, 4688}
@@ -593,6 +617,75 @@ def build_zenodo_baseline(root: Path, eventlog_rows: list[dict], stats: dict) ->
         stats["zenodo_events"] += counts["total_events"]
 
 
+def build_data_cmd(root: Path, stats: dict) -> pd.DataFrame:
+    """Stream data_cmd parquet shards and emit derived CommandLineEngine rows.
+
+    Only the ten numeric features and provenance/label metadata are kept; raw
+    PowerShell script text is never written to disk or committed.
+    """
+    directory = root / "data_cmd"
+    if not directory.is_dir():
+        raise FileNotFoundError(directory)
+    shards = sorted(directory.glob("*.parquet"))
+    present = {path.name for path in shards}
+    missing = [name for name in DATA_CMD_EXPECTED_SHARDS if name not in present]
+    stats["data_cmd_shards"] = len(shards)
+    stats["data_cmd_missing_shards"] = ",".join(missing)
+    print(f"Reading {len(shards)} data_cmd parquet shards in place "
+          f"(missing expected: {missing or 'none'}) ...")
+    t0 = time.time()
+    rows: list[dict] = []
+    feature_names = CommandLineEngine.FEATURE_NAMES
+    content_labels: dict[str, set[int]] = collections.defaultdict(set)
+    content_counts: collections.Counter = collections.Counter()
+    for shard in shards:
+        parquet = pq.ParquetFile(shard)
+        shard_rows = 0
+        for batch in parquet.iter_batches(
+            batch_size=64, columns=["content", "label"]
+        ):
+            contents = batch.column(0).to_pylist()
+            labels = batch.column(1).to_pylist()
+            for content, label in zip(contents, labels):
+                text = content or ""
+                label_int = int(label)
+                digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                features = CommandLineEngine.extract_features(text).iloc[0].tolist()
+                group = f"data_cmd/{digest}"
+                rows.append({
+                    **{name: float(value) for name, value in zip(feature_names, features)},
+                    "label": label_int,
+                    "host": group,
+                    "case_id": group,
+                    "capture_id": group,
+                    "source": "data_cmd",
+                    "source_file": shard.name,
+                    "content_sha256": digest,
+                    "content_chars": len(text),
+                })
+                content_labels[digest].add(label_int)
+                content_counts[digest] += 1
+                shard_rows += 1
+        stats["data_cmd_rows"] += shard_rows
+        print(f"  {shard.name}: {shard_rows:,} rows")
+    frame = pd.DataFrame(rows, columns=CMD_DERIVED_COLUMNS)
+    stats["data_cmd_unique_contents"] = len(content_labels)
+    stats["data_cmd_duplicate_contents"] = int(
+        sum(1 for count in content_counts.values() if count > 1)
+    )
+    stats["data_cmd_conflicting_content_labels"] = int(
+        sum(1 for values in content_labels.values() if len(values) > 1)
+    )
+    stats["data_cmd_conflicting_content_rows"] = int(sum(
+        content_counts[digest] for digest, values in content_labels.items()
+        if len(values) > 1
+    ))
+    stats["data_cmd_time_seconds"] = round(time.time() - t0, 1)
+    print(f"  data_cmd derived rows: {len(frame):,} "
+          f"({stats['data_cmd_time_seconds']}s)")
+    return frame
+
+
 def build(root: Path) -> dict:
     stats: dict = collections.Counter()
     stats["root"] = str(root)
@@ -609,6 +702,7 @@ def build(root: Path) -> dict:
     build_evtx_to_mitre(root, evtx_eventlog, evtx_cmd, stats)
     zenodo_eventlog: list[dict] = []
     build_zenodo_baseline(root, zenodo_eventlog, stats)
+    data_cmd_frame = build_data_cmd(root, stats)
 
     write_eventlog_csv(MODELS_DIR / "eventlog_aau_maldata.csv", aau_eventlog)
     write_eventlog_csv(MODELS_DIR / "eventlog_sysrunlab_data.csv", sysrun_eventlog)
@@ -618,6 +712,51 @@ def build(root: Path) -> dict:
 
     cmd_frame = pd.DataFrame(aau_cmd + echolake_cmd + evtx_cmd, columns=CMD_COLUMNS)
     write_dataframe_gz(cmd_frame, PROJECT_ROOT / "data" / "results" / "cmdline_neweventdataset_sources.csv.gz")
+    data_cmd_output = (
+        PROJECT_ROOT / "data" / "results" / "cmdline_data_cmd_features.csv.gz"
+    )
+    write_dataframe_gz(data_cmd_frame, data_cmd_output)
+    missing_shards = [
+        name for name in DATA_CMD_EXPECTED_SHARDS
+        if not (root / "data_cmd" / name).is_file()
+    ]
+    update_manifest_entry({
+        "dataset": "cmdline_data_cmd_features",
+        "filename": data_cmd_output.name,
+        "source_path": str(root / "data_cmd"),
+        "source_root": str(root),
+        "export_timestamp_utc": utc_now(),
+        "row_count": int(len(data_cmd_frame)),
+        "label_counts": label_counts(data_cmd_frame["label"]),
+        "columns": CMD_DERIVED_COLUMNS,
+        "empty_cells": empty_cells(data_cmd_frame),
+        "sha256": sha256_file(data_cmd_output),
+        "size_bytes": data_cmd_output.stat().st_size,
+        "label_normalization": (
+            "data_cmd original parquet labels (0/1), preserved as-is; no "
+            "mapping, relabelling or imputation."
+        ),
+        "notes": [
+            "Derived CommandLineEngine ten-feature rows computed from full "
+            "PowerShell scripts in data_cmd parquet shards read in place; raw "
+            "script bodies are never written or committed.",
+            "Rows are grouped by content_sha256 (host/case_id/capture_id = "
+            "data_cmd/<content_sha256>) because filenames collide across labels "
+            "in the source.",
+            "14 of 17 expected parquet shards are present; missing shards: "
+            "train-00000-of-00010.parquet, train-00001-of-00010.parquet, "
+            "test-00001-of-00007.parquet. Missing shards are not fabricated.",
+            "These rows are not command lines: they are training features for "
+            "the shared ten-feature CommandLineEngine contract.",
+        ],
+        "source_counts": {
+            str(k): int(v)
+            for k, v in data_cmd_frame["source"].value_counts().sort_index().items()
+        },
+        "content_groups": int(data_cmd_frame["content_sha256"].nunique()),
+        "missing_expected_shards": missing_shards,
+        "raw_scripts_stored": False,
+    })
 
     stats["eventlog_rows_total"] = (
         len(aau_eventlog) + len(sysrun_eventlog) + len(echolake_eventlog)
@@ -631,6 +770,14 @@ def build(root: Path) -> dict:
     summary["command_source_counts"] = {
         str(k): int(v) for k, v in cmd_frame["source"].value_counts().sort_index().items()
     }
+    summary["data_cmd_rows"] = int(len(data_cmd_frame))
+    summary["data_cmd_label_counts"] = {
+        str(k): int(v) for k, v in data_cmd_frame["label"].value_counts().sort_index().items()
+    }
+    summary["data_cmd_source_counts"] = {
+        str(k): int(v) for k, v in data_cmd_frame["source"].value_counts().sort_index().items()
+    }
+    summary["data_cmd_columns"] = CMD_DERIVED_COLUMNS
     summary["eventlog_sources"] = {
         "aau-maldata": {"rows": len(aau_eventlog),
                         "label_counts": {str(k): int(v) for k, v in pd.Series([r["label"] for r in aau_eventlog]).value_counts().sort_index().items()}},
@@ -657,7 +804,9 @@ def main() -> None:
     for key in ("eventlog_rows_total", "aau_samples", "aau_events", "sysrunlab_rows",
                 "echolake_rows", "echolake_events", "evtx_to_mitre_rows",
                 "evtx_to_mitre_events", "zenodo_rows", "command_rows_total",
-                "command_label_counts", "command_source_counts"):
+                "command_label_counts", "command_source_counts",
+                "data_cmd_rows", "data_cmd_label_counts", "data_cmd_source_counts",
+                "data_cmd_missing_shards"):
         print(f"  {key}: {summary.get(key)}")
     print(f"  summary: {SUMMARY_PATH}")
 

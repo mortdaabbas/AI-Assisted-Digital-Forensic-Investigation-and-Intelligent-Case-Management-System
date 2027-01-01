@@ -126,12 +126,20 @@ class CommandLineEngine:
         argv0 = tokens[0].lower() if tokens else ""
         arguments = tokens[1:]
         length = len(text)
+        counts = Counter(text)
+        entropy = (
+            -sum((count / length) * math.log2(count / length)
+                 for count in counts.values())
+            if length else 0.0
+        )
         values = [
             length,
-            cls.calculate_entropy(text),
-            sum(char in cls.SPECIAL_CHARS for char in text) / length if length else 0.0,
+            entropy,
+            sum(count for char, count in counts.items()
+                if char in cls.SPECIAL_CHARS) / length if length else 0.0,
             len(cls.behaviour_evidence(tokens)),
-            sum(char.isupper() for char in text) / length if length else 0.0,
+            sum(count for char, count in counts.items()
+                if char.isupper()) / length if length else 0.0,
             cls.has_encoded_payload(text, arguments),
             int(any(marker in argv0 for marker in cls.SYSTEM_MARKERS)),
             int(any(marker in token.lower() for token in arguments for marker in cls.USER_WRITABLE_MARKERS)),

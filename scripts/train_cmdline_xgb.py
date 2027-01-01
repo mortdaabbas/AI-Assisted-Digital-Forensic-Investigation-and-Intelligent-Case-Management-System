@@ -1,15 +1,24 @@
-"""Train the command-line model on real Cerberus Trace NLME Sysmon command lines.
+"""Train the command-line model on real command lines and data_cmd scripts.
 
 The ten-feature contract lives in ``CommandLineEngine.extract_features`` so
-training and inference cannot drift.  Validation is capture/host aware:
+training and inference cannot drift.  Training rows come from two real tables:
 
-* 5-fold grouped out-of-fold CV grouped by host/case_id (all 5 hosts have both
-  benign and malicious command lines).
-* an explicit held-out-host test: the last host alphabetically is removed from
-  training and scored once; the deployed model is then refit on all hosts.
+* ``cmdline_training_data.csv.gz``: Cerberus Trace NLME Sysmon EID 1 command
+  lines plus neweventdataset AAU MalData / EchoLake ART / EVTX-to-MITRE
+  commands, grouped by host/case_id.
+* ``cmdline_data_cmd_features.csv.gz``: derived ten-feature rows computed from
+  full PowerShell scripts in ``data_cmd`` (raw script bodies are not stored),
+  grouped by ``content_sha256`` because filenames collide across labels.
 
-No synthetic rows are generated.  Labels and hosts come from the original
-Cerberus Trace NLME dataset (Sysmon Event ID 1 joined to NLME.csv).
+Validation is capture/host aware:
+
+* 5-fold grouped out-of-fold CV grouped by host/case_id for command lines and
+  by ``data_cmd/<content_sha256>`` for scripts.
+* an explicit held-out-host test on the largest mixed-label command-line host;
+  ``data_cmd`` content groups are excluded from holdout selection.  The
+  deployed model is then refit on all rows.
+
+No synthetic rows are generated.
 """
 from __future__ import annotations
 
@@ -30,11 +39,15 @@ from app.engines.cmdline_engine import CommandLineEngine  # noqa: E402
 from model_manifest import (  # noqa: E402
     classification_metrics,
     label_counts,
+    relative_path,
+    sha256_file,
     split_record,
     write_manifest,
 )
 
 INPUT_CSV = PROJECT_ROOT / "data" / "results" / "cmdline_training_data.csv.gz"
+DATA_CMD_FEATURES = PROJECT_ROOT / "data" / "results" / "cmdline_data_cmd_features.csv.gz"
+DATA_CMD_SOURCE = "data_cmd"
 MODEL_PATH = PROJECT_ROOT / "backend" / "app" / "models" / "xgboost_cmdline_model.json"
 FEATURE_NAMES = CommandLineEngine.FEATURE_NAMES
 N_SPLITS = 5
@@ -106,20 +119,59 @@ def main() -> None:
         raise FileNotFoundError(
             f"{INPUT_CSV} not found. Run scripts/build_cerberus_cmdline_dataset.py first."
         )
+    if not DATA_CMD_FEATURES.exists():
+        raise FileNotFoundError(
+            f"{DATA_CMD_FEATURES} not found. Run scripts/build_neweventdataset_sources.py first."
+        )
     df = pd.read_csv(INPUT_CSV)
     required = {"command", "label", "host", "case_id", "capture_id", "source"}
     missing = sorted(required - set(df.columns))
     if missing:
         raise ValueError(f"Command-line training table lacks columns: {missing}")
-    y = df["label"].astype(int)
-    if sorted(y.unique().tolist()) != [0, 1]:
-        raise ValueError(f"Expected binary 0/1 labels, got {sorted(y.unique().tolist())}")
+    data_cmd = pd.read_csv(DATA_CMD_FEATURES)
+    required_data_cmd = {
+        *FEATURE_NAMES, "label", "host", "case_id", "capture_id", "source",
+        "content_sha256",
+    }
+    missing_data_cmd = sorted(required_data_cmd - set(data_cmd.columns))
+    if missing_data_cmd:
+        raise ValueError(
+            f"data_cmd derived feature table lacks columns: {missing_data_cmd}"
+        )
+    if not len(data_cmd):
+        raise ValueError("data_cmd derived feature table is empty")
 
     print(f"Loading {INPUT_CSV} ({len(df):,} rows, {df['host'].nunique()} hosts)")
-    X = build_features(df["command"])
+    print(f"Loading {DATA_CMD_FEATURES} ({len(data_cmd):,} derived script rows, "
+          f"{data_cmd['content_sha256'].nunique():,} content groups)")
+    command_X = build_features(df["command"])
+    data_cmd_X = data_cmd[FEATURE_NAMES].astype(float).reset_index(drop=True)
+    X = pd.concat([command_X, data_cmd_X], ignore_index=True)
     if X.isna().any().any():
         raise ValueError("Command-line features contain NaN")
-    groups = df["case_id"].astype(str)
+    meta = pd.concat(
+        [
+            df[["label", "host", "case_id", "capture_id", "source"]],
+            data_cmd[["label", "host", "case_id", "capture_id", "source"]],
+        ],
+        ignore_index=True,
+    )
+    y = meta["label"].astype(int)
+    if sorted(y.unique().tolist()) != [0, 1]:
+        raise ValueError(f"Expected binary 0/1 labels, got {sorted(y.unique().tolist())}")
+    groups = meta["case_id"].astype(str)
+    source_series = meta["source"].astype(str)
+    command_hosts_mask = source_series != DATA_CMD_SOURCE
+    source_counts = {
+        str(k): int(v) for k, v in source_series.value_counts().sort_index().items()
+    }
+    source_label_counts = {
+        str(source): label_counts(y[source_series == source])
+        for source in sorted(source_series.unique().tolist())
+    }
+    print(f"Combined training rows: {len(X):,} "
+          f"({len(df):,} command lines + {len(data_cmd):,} data_cmd scripts); "
+          f"sources={source_counts}")
     params = model_params()
 
     oof_probabilities, folds = grouped_oof(X, y, groups, params)
@@ -129,18 +181,22 @@ def main() -> None:
     print(f"Grouped CV ROC AUC : {roc_auc_score(y, oof_probabilities):.4f}")
     print(f"Grouped CV PR AUC  : {average_precision_score(y, oof_probabilities):.4f}")
 
-    hosts = sorted(df["host"].astype(str).unique().tolist())
-    # Pick the largest host that carries both labels; single-class capture hosts
-    # cannot support a held-out classification estimate.
-    mixed = df.groupby(df["host"].astype(str))["label"].agg(
+    command_hosts = sorted(
+        meta.loc[command_hosts_mask, "host"].astype(str).unique().tolist()
+    )
+    # Pick the largest command-line host that carries both labels; single-class
+    # capture hosts and data_cmd content groups cannot support a held-out
+    # external-host classification estimate.
+    command_meta = meta.loc[command_hosts_mask]
+    mixed = command_meta.groupby(command_meta["host"].astype(str))["label"].agg(
         lambda values: values.nunique() > 1
     )
-    candidates = [host for host in hosts if bool(mixed.get(host, False))]
+    candidates = [host for host in command_hosts if bool(mixed.get(host, False))]
     if not candidates:
         raise ValueError("No host/case group contains both benign and malicious rows")
-    host_rows = df["host"].astype(str).value_counts()
+    host_rows = command_meta["host"].astype(str).value_counts()
     holdout_host = sorted(candidates, key=lambda host: (-int(host_rows[host]), host))[0]
-    holdout_mask = df["host"].astype(str) == holdout_host
+    holdout_mask = meta["host"].astype(str) == holdout_host
     train_mask = ~holdout_mask
     holdout_model = xgb.XGBClassifier(**params)
     holdout_model.fit(X[train_mask], y[train_mask])
@@ -150,12 +206,34 @@ def main() -> None:
         holdout_labels, (holdout_probabilities >= 0.5).astype(int), holdout_probabilities
     )
     print(f"\n=== Held-out host: {holdout_host} "
-          f"({int(holdout_mask.sum()):,} rows, trained on {len(hosts) - 1} hosts) ===")
+          f"({int(holdout_mask.sum()):,} rows, trained on {len(command_hosts) - 1} "
+          f"command-line hosts plus data_cmd) ===")
     print(classification_report(
         holdout_labels, (holdout_probabilities >= 0.5).astype(int), digits=4, zero_division=0
     ))
     print(f"Held-out ROC AUC : {roc_auc_score(holdout_labels, holdout_probabilities):.4f}")
     print(f"Held-out PR AUC  : {average_precision_score(holdout_labels, holdout_probabilities):.4f}")
+
+    oof_by_source = {}
+    for source in sorted(source_series.unique().tolist()):
+        source_mask = (source_series == source).to_numpy()
+        source_y = y[source_mask]
+        source_prob = oof_probabilities[source_mask]
+        source_metrics = classification_metrics(
+            source_y, (source_prob >= 0.5).astype(int), source_prob
+        )
+        oof_by_source[source] = {
+            "rows": int(source_mask.sum()),
+            "label_counts": label_counts(source_y),
+            "metrics": source_metrics,
+            "operating_points": operating_points(source_y, source_prob),
+        }
+        roc = source_metrics["roc_auc"]
+        pr = source_metrics["pr_auc"]
+        roc_text = f"{roc:.4f}" if roc is not None else "n/a"
+        pr_text = f"{pr:.4f}" if pr is not None else "n/a"
+        print(f"OOF[{source}]: rows={int(source_mask.sum()):,} "
+              f"ROC AUC={roc_text} PR AUC={pr_text}")
 
     # Deployed model: refit on all real rows after the validation estimates.
     model = xgb.XGBClassifier(**params)
@@ -165,15 +243,16 @@ def main() -> None:
 
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     model.save_model(MODEL_PATH)
-    print(f"\nSaved {MODEL_PATH.name} ({len(df):,} rows, {len(FEATURE_NAMES)} features)")
+    print(f"\nSaved {MODEL_PATH.name} ({len(X):,} rows, {len(FEATURE_NAMES)} features)")
 
     manifest = write_manifest(
         MODEL_PATH,
         engine="cmdline",
         dataset_name="cmdline_training_data",
         dataset_path=INPUT_CSV,
-        dataset_rows=len(df),
+        dataset_rows=len(X),
         dataset_label_counts=label_counts(y),
+        dataset_sha256=sha256_file(INPUT_CSV),
         feature_names=FEATURE_NAMES,
         feature_schema_version="cmdline-nlme-v1",
         features_mode="command-line-10",
@@ -181,34 +260,63 @@ def main() -> None:
             "host_group_kfold_plus_holdout",
             train_rows=int(train_mask.sum()),
             test_rows=int(holdout_mask.sum()),
-            train_cases=[h for h in hosts if h != holdout_host],
+            train_cases=[h for h in command_hosts if h != holdout_host],
             test_cases=[holdout_host],
             folds=N_SPLITS,
             fit_scope="all_rows_refit",
             case_aware=True,
             notes=(
-                "Grouped 5-fold CV by host/case_id for out-of-fold metrics; one "
-                "explicit mixed-label held-out host for a separate test estimate. "
-                "The saved model is refit on all hosts after validation."
+                "Grouped 5-fold CV by host/case_id for command lines and by "
+                "data_cmd/<content_sha256> for data_cmd script feature rows; one "
+                "explicit mixed-label command-line held-out host for a separate "
+                "test estimate. data_cmd groups are excluded from holdout "
+                "selection. The saved model is refit on all rows after validation."
             ),
         ),
         params=params,
         metrics=oof_metrics,
         seed=42,
         notes=(
-            "Metrics are grouped out-of-fold by host/case_id; the saved model is "
-            "refit on all rows. An explicit held-out-host estimate is stored in "
-            "extra.holdout_test. Labels are the sources' original labels: "
-            "Cerberus Trace NLME event-level labels; AAU MalData, EchoLake ART "
-            "and EVTX-to-MITRE capture-level weak labels. No synthetic command "
-            "lines."
+            "Metrics are grouped out-of-fold by host/case_id plus data_cmd "
+            "content_sha256; the saved model is refit on all rows. An explicit "
+            "held-out command-line host estimate is stored in extra.holdout_test; "
+            "per-source OOF metrics are stored in extra.oof_by_source. Labels are "
+            "the sources' original labels: Cerberus Trace NLME event-level labels; "
+            "AAU MalData, EchoLake ART, EVTX-to-MITRE and data_cmd capture-level "
+            "weak labels. data_cmd contributes derived ten-feature rows from full "
+            "PowerShell scripts, not command strings; raw script bodies are not "
+            "stored. No synthetic rows."
         ),
         extra={
             "dataset_source": (
                 "Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) plus "
-                "neweventdataset AAU MalData / EchoLake ART / EVTX-to-MITRE captures"
+                "neweventdataset AAU MalData / EchoLake ART / EVTX-to-MITRE "
+                "captures plus data_cmd derived script features"
             ),
-            "group_column": "case_id (host capture)",
+            "group_column": (
+                "case_id (host capture) for command lines; "
+                "data_cmd/<content_sha256> for data_cmd"
+            ),
+            "source_counts": source_counts,
+            "source_label_counts": source_label_counts,
+            "derived_feature_tables": [
+                {
+                    "source": DATA_CMD_SOURCE,
+                    "path": relative_path(DATA_CMD_FEATURES),
+                    "sha256": sha256_file(DATA_CMD_FEATURES),
+                    "rows": int(len(data_cmd)),
+                    "label_counts": label_counts(data_cmd["label"]),
+                    "group_column": "content_sha256",
+                    "group_prefix": "data_cmd/",
+                    "columns": list(data_cmd.columns),
+                    "raw_scripts_stored": False,
+                    "missing_expected_shards": [
+                        "train-00000-of-00010.parquet",
+                        "train-00001-of-00010.parquet",
+                        "test-00001-of-00007.parquet",
+                    ],
+                }
+            ],
             "fold_records": folds,
             "heldout_test": {
                 "host": holdout_host,
@@ -217,6 +325,7 @@ def main() -> None:
                 "operating_points": operating_points(holdout_labels, holdout_probabilities),
             },
             "oof_operating_points": operating_points(y, oof_probabilities),
+            "oof_by_source": oof_by_source,
             "feature_gain": {
                 str(k): float(v) for k, v in gains.sort_values(ascending=False).items()
             },

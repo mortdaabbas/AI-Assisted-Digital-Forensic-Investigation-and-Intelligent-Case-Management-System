@@ -8,7 +8,7 @@
   "aau_benign_samples": 2483,
   "aau_synthetic_samples": 1,
   "aau_cmd_rows": 183738,
-  "aau_time_seconds": 30.3,
+  "aau_time_seconds": 30.0,
   "sysrunlab_rows": 563,
   "sysrunlab_events": 1138887,
   "sysrunlab_benign_rows": 115,
@@ -16,12 +16,20 @@
   "echolake_rows": 1653,
   "echolake_events": 3983202,
   "echolake_cmd_rows": 11251,
-  "echolake_time_seconds": 226.1,
+  "echolake_time_seconds": 250.9,
   "evtx_to_mitre_rows": 293,
   "evtx_to_mitre_events": 12812,
   "evtx_to_mitre_cmd_rows": 848,
   "zenodo_rows": 14,
   "zenodo_events": 8943,
+  "data_cmd_shards": 14,
+  "data_cmd_missing_shards": "train-00000-of-00010.parquet,train-00001-of-00010.parquet,test-00001-of-00007.parquet",
+  "data_cmd_rows": 30715,
+  "data_cmd_unique_contents": 27236,
+  "data_cmd_duplicate_contents": 1631,
+  "data_cmd_conflicting_content_labels": 6,
+  "data_cmd_conflicting_content_rows": 113,
+  "data_cmd_time_seconds": 595.4,
   "eventlog_rows_total": 7497,
   "command_rows_total": 195837,
   "command_label_counts": {
@@ -33,6 +41,33 @@
     "echolake-art": 11251,
     "evtx-to-mitre": 848
   },
+  "data_cmd_label_counts": {
+    "0": 21748,
+    "1": 8967
+  },
+  "data_cmd_source_counts": {
+    "data_cmd": 30715
+  },
+  "data_cmd_columns": [
+    "length",
+    "entropy",
+    "special_ratio",
+    "token_hits",
+    "upper_ratio",
+    "has_b64",
+    "is_system32_binary",
+    "references_user_writable_dir",
+    "has_script_extension_arg",
+    "arg_count",
+    "label",
+    "host",
+    "case_id",
+    "capture_id",
+    "source",
+    "source_file",
+    "content_sha256",
+    "content_chars"
+  ],
   "eventlog_sources": {
     "aau-maldata": {
       "rows": 4974,

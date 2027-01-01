@@ -10,7 +10,10 @@ Current real sources (read in place, never copied or extracted to disk):
 * Command line: ``E:/AI-dataset/cerberus-trace-main.zip`` (NLME EVTX + CSV)
   -> ``cmdline_training_data.csv.gz``
   real Sysmon Event ID 1 command lines + original labels + host/case/source
-  grouping columns.
+  grouping columns. ``data_cmd`` PowerShell scripts are reduced separately by
+  ``build_neweventdataset_sources.py`` to ``cmdline_data_cmd_features.csv.gz``
+  (derived ten-feature rows only, grouped by content hash) and combined by
+  ``train_cmdline_xgb.py``; this script preserves that manifest entry.
 
 The Event Log export entry is produced by ``export_atomic_red_results.py`` and
 is preserved untouched when this script updates ``manifest.json``.

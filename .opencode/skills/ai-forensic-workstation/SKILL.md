@@ -82,7 +82,7 @@ scores are capped at `SUSPICIOUS`.
 | Dataset | Rows | Source / location |
 |---|---:|---|
 | Event Log training | 13,546 | `data/results/eventlog_training_data.csv.gz`; built from Windows-APT, Atomic, AInception, Atomic-EVTX, Splunk attack_data, OTRF Security-Datasets, neweventdataset (AAU MalData, SysRunLab, EchoLake ART, EVTX-to-MITRE, Zenodo baseline) |
-| Command Line training | 216,793 | `data/results/cmdline_training_data.csv.gz`; Cerberus Trace NLME read from `E:\AI-dataset\cerberus-trace-main.zip` + neweventdataset AAU MalData / EchoLake ART / EVTX-to-MITRE (`cmdline_neweventdataset_sources.csv.gz`) |
+| Command Line training | 247,508 model rows (216,793 exported command lines + 30,715 `data_cmd` derived features) | `data/results/cmdline_training_data.csv.gz`; Cerberus Trace NLME read from `E:\AI-dataset\cerberus-trace-main.zip` + neweventdataset AAU MalData / EchoLake ART / EVTX-to-MITRE (`cmdline_neweventdataset_sources.csv.gz`); `data_cmd` shards read in place -> derived 10-feature rows (`cmdline_data_cmd_features.csv.gz`, grouped by `content_sha256`, raw scripts not stored) |
 | Memory training | 58,611 | `data/results/memory_training_data.csv.gz`; 58,596 MalMem2022 + 15 real Volatility 3 rows from `E:\AI-dataset\newmemorydataset` |
 
 Memory label split: 29,302 benign / 29,309 malware; 32,152 `case_id` groups.

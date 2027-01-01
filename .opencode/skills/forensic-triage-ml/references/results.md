@@ -90,25 +90,40 @@ This is why same-machine claims must be tagged `holdout_same_machine_suspected`.
 
 ## Command Line
 
-Dataset: 216,793 real command lines (109,830 malicious / 106,963 benign) across
-3,938 host/case groups; 26,940 distinct commands. Sources: 20,956 Cerberus
-Trace NLME Sysmon EventID 1 event-level labels (5 hosts) plus 195,837
-neweventdataset commands (AAU MalData 183,738 capture-level weak labels,
-EchoLake ART 11,251, EVTX-to-MITRE 848; capture-level attack labels).
+Dataset: 247,508 rows (118,797 malicious / 128,711 benign) across 3,938
+command-line host/case groups plus 27,236 `data_cmd` content-hash groups.
+Sources: 20,956 Cerberus Trace NLME Sysmon EventID 1 event-level labels (5
+hosts), 195,837 neweventdataset commands (AAU MalData 183,738 capture-level
+weak labels, EchoLake ART 11,251, EVTX-to-MITRE 848; capture-level attack
+labels), and 30,715 derived ten-feature rows from `data_cmd` PowerShell scripts
+(8,967 malicious / 21,748 benign; 14 of 17 expected parquet shards; raw script
+bodies not stored; grouped by `content_sha256`).
 Model: `xgboost_cmdline_model.json`, `cmdline-nlme-v1`, 10 features.
 
 | Estimate | Rows | ROC AUC | PR AUC | Accuracy | Malicious recall | Benign recall |
 |---|---|---|---|---|---|---|
-| Grouped 5-fold OOF by host/case_id | 216,793 | 0.9695 | 0.9644 | 0.9258 | 0.9750 | 0.8753 |
-| Held-out host WKSTN-5.COFFEE.LOCAL | 4,482 | 0.9904 | 0.9608 | 0.9183 | 0.9900 | 0.8860 |
+| Grouped 5-fold OOF by host/case_id + data_cmd content_sha256 | 247,508 | 0.9726 | 0.9654 | 0.9292 | 0.9660 | 0.8952 |
+| Held-out host WKSTN-5.COFFEE.LOCAL (trained with data_cmd included) | 4,482 | 0.9885 | 0.9720 | 0.9168 | 0.9900 | 0.8837 |
 
-Saved model is refit on all hosts after validation. Held-out host selection
-picks the largest host that carries both labels (Cerberus WKSTN-5); the
-neweventdataset hosts each carry a single capture-level label. The previous
-Cerberus-only 20,956-row model scored grouped OOF ROC AUC 0.9960 / PR AUC
-0.9887 / accuracy 0.9766 and held-out host ROC AUC 0.9959 / PR AUC 0.9907 /
-accuracy 0.9596. Adding cross-source weak labels lowered grouped OOF; treat the
-combined metric as same-dataset cross-source evidence, not an external test.
+Per-source OOF: AAU MalData 183,738 rows ROC AUC 0.9646 / PR AUC 0.9564 /
+accuracy 0.9268; Cerberus Trace 20,956 rows ROC AUC 0.9885 / PR AUC 0.9549 /
+accuracy 0.9188; `data_cmd` 30,715 rows ROC AUC 0.9857 / PR AUC 0.9762 /
+accuracy 0.9605; EchoLake ART 11,251 attack-only rows ROC AUC n/a / PR AUC
+1.0000 / accuracy 0.9059; EVTX-to-MITRE 848 attack-only rows ROC AUC n/a / PR
+AUC 1.0000 / accuracy 0.8667. Grouped OOF operating points: @0.80 recall
+0.8474 / benign FPR 0.0618; @0.55 recall 0.9641 / FPR 0.1038. Held-out host
+@0.80 recall 0.9627 / FPR 0.0687; @0.55 recall 0.9878 / FPR 0.1144.
+
+Saved model is refit on all rows after validation. Held-out host selection
+picks the largest command-line host that carries both labels (Cerberus WKSTN-5);
+`data_cmd` groups are excluded from holdout selection and neweventdataset hosts
+each carry a single capture-level label. The previous 216,793-row model scored
+grouped OOF ROC AUC 0.9695 / PR AUC 0.9644 / accuracy 0.9258 and held-out host
+ROC AUC 0.9904 / PR AUC 0.9608 / accuracy 0.9183; the previous Cerberus-only
+20,956-row model scored grouped OOF ROC AUC 0.9960 / PR AUC 0.9887 / accuracy
+0.9766 and held-out host ROC AUC 0.9959 / PR AUC 0.9907 / accuracy 0.9596.
+Treat the combined metric as same-dataset cross-source evidence, not an
+external test.
 
 ## Memory
 

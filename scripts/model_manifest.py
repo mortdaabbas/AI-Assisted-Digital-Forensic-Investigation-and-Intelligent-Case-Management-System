@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -112,11 +113,13 @@ def classification_metrics(y_true: Any, y_pred: Any, y_prob: Any = None) -> dict
     }
     if y_prob is not None:
         try:
-            metrics["roc_auc"] = float(roc_auc_score(y_true, y_prob))
+            roc = float(roc_auc_score(y_true, y_prob))
+            metrics["roc_auc"] = roc if math.isfinite(roc) else None
         except ValueError:
             pass
         try:
-            metrics["pr_auc"] = float(average_precision_score(y_true, y_prob))
+            pr = float(average_precision_score(y_true, y_prob))
+            metrics["pr_auc"] = pr if math.isfinite(pr) else None
         except ValueError:
             pass
     return metrics

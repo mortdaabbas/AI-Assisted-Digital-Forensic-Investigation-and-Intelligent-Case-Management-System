@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2027-01-01T11:34:36Z",
+  "generated_at_utc": "2027-01-01T12:22:53Z",
   "generator": "scripts/export_training_datasets.py",
   "raw_source_root": "E:\\AI-dataset",
   "output_directory": "E:\\AI-test\\data\\results",
@@ -258,8 +258,9 @@
       "filename": "cmdline_training_data.csv.gz",
       "source_path": "E:\\AI-dataset\\cerberus-trace-main.zip",
       "additional_sources": "E:\\AI-test\\data\\results\\cmdline_neweventdataset_sources.csv.gz",
+      "derived_data_cmd_features": "E:\\AI-test\\data\\results\\cmdline_data_cmd_features.csv.gz",
       "source_root": "E:\\AI-dataset",
-      "export_timestamp_utc": "2027-01-01T11:34:36Z",
+      "export_timestamp_utc": "2027-01-01T12:22:53Z",
       "row_count": 216793,
       "label_counts": {
         "1": 109830,
@@ -299,6 +300,7 @@
         "Primary source: Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) read in place from cerberus-trace-main.zip; raw EVTX bytes are never copied or committed. One row per Sysmon Event ID 1 matched 1:1 to the original NLME.csv event-level label by (Computer, ProcessGuid).",
         "Additional real sources (pre-built by build_neweventdataset_sources.py from neweventdataset archives read in place): AAU MalData Sysmon EID 1 (Contagious label 1, Pure label 0, Synthetic benign session label 0; capture-level weak labels), EchoLake ART Security 4688/Sysmon EID 1 (label 1), EVTX-to-MITRE Sysmon EID 1 / Security 4688 (label 1). EchoLake and EVTX-to-MITRE labels are capture-level attack labels, not event-confirmed malicious commands.",
         "Labels are the sources' original 0/1 labels (0=benign, 1=malicious); no rows were synthesised, rendered or relabelled.",
+        "data_cmd full PowerShell scripts are not command lines and are not rows of this table. build_neweventdataset_sources.py writes derived ten-feature rows to cmdline_data_cmd_features.csv.gz (grouped by content_sha256, raw script text not stored); train_cmdline_xgb.py combines those rows with this command-line table.",
         "host/case_id/capture_id group each real capture for grouped training and cross-host evaluation; source_file records which archive member each row came from.",
         "Distinct command strings: 26,940; 1,023 strings (123,286 rows) occur under both labels across sources and are kept as-is, not relabelled."
       ],
@@ -36459,6 +36461,80 @@
       "sha256": "6209520c69ceb05cffe9e17a6d305f56a386d76e0739bb5091d396151688bdaf",
       "label_normalization": "labels are already 0/1; nothing was remapped",
       "notes": "Windows-APT 2025 combined.csv aggregated per host per 4-hour window with channel-aware event-ID family counts, high-signal event counts and an equal-length preceding-window baseline, plus the 8 Atomic Red Team captures, 1,128 Atomic-EVTX archive rows (1,064 attack test captures and 64 benign 4-hour windows, EVTX members streamed from the ZIP) and 2,326 AInception SL300 windows from variants 7 and 10 (5 benign days + 1 attack day per variant, winlogbeat ECS JSON), plus 1,789 attack rows (label=1) from Splunk attack_data (attack_data-master.zip) read in place: 1,420 Windows capture folders aggregated per (capture folder, host) across XML, legacy key=value and JSONL logs; non-Windows channels and explicit negative-control captures are excluded; baseline is unavailable (zero) and window_minutes is the observed event span, plus 310 attack rows (label=1) from OTRF Security-Datasets (Security-Datasets-master.zip) read in place: 134 Windows host captures (atomic Windows host logs, APT29/APT3, LSASS campaigns, Log4Shell Windows logs, GoldenSAML WindowsEvents) aggregated per (capture archive, host); AWS/Linux/PCAP/Zeek/cloud/macOS members and one duplicate inner log are skipped; baseline is unavailable (zero) and window_minutes is the observed event span, plus 7,497 rows from neweventdataset archives read in place by build_neweventdataset_sources.py: 4,974 AAU MalData Sysmon/ELK capture rows (Contagious malicious 2,490; Pure benign 2,483; Synthetic benign session 1; capture-level weak labels, 9 samples without usable timestamps skipped), 563 SysRunLab quality-pass reduced Sysmon runs (448 ransomware / 115 benign, run-level weak labels, grouped by sample group_id), 1,653 EchoLake ART attack captures (label=1, 3,983,202 native Windows XML events), 293 EVTX-to-MITRE attack captures (label=1, 12,812 events), and 14 Zenodo 24h AD baseline 4-hour windows (label=0) with preceding-window baseline. Rows with a single capture span have baseline unavailable (zero) or preceding-window baseline as noted. Labels: 1 = window/capture has a MITRE-tagged or dataset-labelled malicious event, 0 = no tag. Stored as raw family/signal/baseline counts plus window_minutes; the trainer derives the 26 derived-v2 features (shares, rates, deltas) through app/parsers/eventlog_features.py."
+    },
+    {
+      "dataset": "cmdline_data_cmd_features",
+      "filename": "cmdline_data_cmd_features.csv.gz",
+      "source_path": "E:\\AI-dataset\\neweventdataset\\data_cmd",
+      "source_root": "E:\\AI-dataset\\neweventdataset",
+      "export_timestamp_utc": "2027-01-01T12:22:41Z",
+      "row_count": 30715,
+      "label_counts": {
+        "0": 21748,
+        "1": 8967
+      },
+      "columns": [
+        "length",
+        "entropy",
+        "special_ratio",
+        "token_hits",
+        "upper_ratio",
+        "has_b64",
+        "is_system32_binary",
+        "references_user_writable_dir",
+        "has_script_extension_arg",
+        "arg_count",
+        "label",
+        "host",
+        "case_id",
+        "capture_id",
+        "source",
+        "source_file",
+        "content_sha256",
+        "content_chars"
+      ],
+      "empty_cells": {
+        "total": 0,
+        "per_column": {
+          "length": 0,
+          "entropy": 0,
+          "special_ratio": 0,
+          "token_hits": 0,
+          "upper_ratio": 0,
+          "has_b64": 0,
+          "is_system32_binary": 0,
+          "references_user_writable_dir": 0,
+          "has_script_extension_arg": 0,
+          "arg_count": 0,
+          "label": 0,
+          "host": 0,
+          "case_id": 0,
+          "capture_id": 0,
+          "source": 0,
+          "source_file": 0,
+          "content_sha256": 0,
+          "content_chars": 0
+        }
+      },
+      "sha256": "b94f62c380e464c31e17e6b0c0e9e7647e39cbcb6c954df844ada958993b02f8",
+      "size_bytes": 2802913,
+      "label_normalization": "data_cmd original parquet labels (0/1), preserved as-is; no mapping, relabelling or imputation.",
+      "notes": [
+        "Derived CommandLineEngine ten-feature rows computed from full PowerShell scripts in data_cmd parquet shards read in place; raw script bodies are never written or committed.",
+        "Rows are grouped by content_sha256 (host/case_id/capture_id = data_cmd/<content_sha256>) because filenames collide across labels in the source.",
+        "14 of 17 expected parquet shards are present; missing shards: train-00000-of-00010.parquet, train-00001-of-00010.parquet, test-00001-of-00007.parquet. Missing shards are not fabricated.",
+        "These rows are not command lines: they are training features for the shared ten-feature CommandLineEngine contract."
+      ],
+      "source_counts": {
+        "data_cmd": 30715
+      },
+      "content_groups": 27236,
+      "missing_expected_shards": [
+        "train-00000-of-00010.parquet",
+        "train-00001-of-00010.parquet",
+        "test-00001-of-00007.parquet"
+      ],
+      "raw_scripts_stored": false
     }
   ]
 }

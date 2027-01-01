@@ -123,13 +123,45 @@ class ExportManifestTests(unittest.TestCase):
         })
         self.assertTrue((frame["command"].astype(str).str.strip() != "").all())
 
+    def test_data_cmd_derived_feature_table(self) -> None:
+        import pandas as pd
+
+        entry = self.entries["cmdline_data_cmd_features"]
+        self.assertEqual(entry["row_count"], 30715)
+        self.assertEqual(entry["label_counts"], {"0": 21748, "1": 8967})
+        self.assertEqual(entry["source_counts"], {"data_cmd": 30715})
+        self.assertEqual(len(entry["columns"]), 18)
+        self.assertFalse(entry["raw_scripts_stored"])
+        self.assertEqual(entry["missing_expected_shards"], [
+            "train-00000-of-00010.parquet",
+            "train-00001-of-00010.parquet",
+            "test-00001-of-00007.parquet",
+        ])
+        path = RESULTS / "cmdline_data_cmd_features.csv.gz"
+        self.assertTrue(path.is_file())
+        frame = pd.read_csv(path)
+        self.assertEqual(len(frame), 30715)
+        self.assertEqual(frame["label"].value_counts().sort_index().to_dict(), {
+            0: 21748, 1: 8967,
+        })
+        self.assertEqual(frame["source"].value_counts().to_dict(), {"data_cmd": 30715})
+        self.assertNotIn("content", frame.columns)
+        self.assertFalse(frame.isna().any().any())
+        self.assertTrue(
+            (frame["host"] == "data_cmd/" + frame["content_sha256"]).all()
+        )
+        self.assertEqual(frame["host"].nunique(), frame["content_sha256"].nunique())
+
 
 class ModelManifestTests(unittest.TestCase):
     def test_cmdline_manifest_records_grouped_host_holdout(self) -> None:
         manifest = load_json(MODELS / "xgboost_cmdline_model.manifest.json")
         self.assertEqual(manifest["engine"], "cmdline")
         self.assertEqual(manifest["dataset"]["name"], "cmdline_training_data")
-        self.assertEqual(manifest["dataset"]["rows"], 216793)
+        self.assertEqual(manifest["dataset"]["rows"], 247508)
+        self.assertEqual(manifest["dataset"]["label_counts"], {
+            "0": 128711, "1": 118797,
+        })
         self.assertEqual(manifest["features"]["schema_version"], "cmdline-nlme-v1")
         self.assertEqual(len(manifest["features"]["names"]), 10)
         split = manifest["split"]
@@ -138,10 +170,26 @@ class ModelManifestTests(unittest.TestCase):
         self.assertEqual(split["fit_scope"], "all_rows_refit")
         self.assertNotIn(split["test_cases"][0], split["train_cases"])
         self.assertEqual(len(split["test_cases"]), 1)
+        self.assertFalse(split["test_cases"][0].startswith("data_cmd/"))
         self.assertGreater(manifest["metrics"]["roc_auc"], 0.95)
         heldout = manifest["extra"]["heldout_test"]
         self.assertEqual(heldout["host"], split["test_cases"][0])
         self.assertGreater(heldout["metrics"]["roc_auc"], 0.98)
+        self.assertEqual(manifest["extra"]["source_counts"], {
+            "aau-maldata": 183738,
+            "cerberus-trace": 20956,
+            "data_cmd": 30715,
+            "echolake-art": 11251,
+            "evtx-to-mitre": 848,
+        })
+        derived = manifest["extra"]["derived_feature_tables"]
+        self.assertEqual(len(derived), 1)
+        self.assertEqual(derived[0]["source"], "data_cmd")
+        self.assertEqual(derived[0]["rows"], 30715)
+        self.assertEqual(derived[0]["group_column"], "content_sha256")
+        self.assertFalse(derived[0]["raw_scripts_stored"])
+        self.assertEqual(manifest["extra"]["oof_by_source"]["data_cmd"]["rows"], 30715)
+        self.assertEqual(manifest["extra"]["oof_by_source"]["cerberus-trace"]["rows"], 20956)
 
     def test_memory_manifests_support_full_and_partial_contracts(self) -> None:
         expected = {

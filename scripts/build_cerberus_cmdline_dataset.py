@@ -38,6 +38,7 @@ RAW_ROOT = Path(os.environ.get("AI_DATASET_ROOT", r"E:\AI-dataset"))
 CMDLINE_ARCHIVE = RAW_ROOT / "cerberus-trace-main.zip"
 OUTPUT_PATH = OUT_DIR / "cmdline_training_data.csv.gz"
 EXTRA_CMDLINE_PATH = OUT_DIR / "cmdline_neweventdataset_sources.csv.gz"
+DATA_CMD_FEATURES_PATH = OUT_DIR / "cmdline_data_cmd_features.csv.gz"
 
 CSV_MEMBER = "cerberus-trace-main/NLME.csv"
 EVTX_ZIP_MEMBER = "cerberus-trace-main/NLME EVTX.zip"
@@ -192,6 +193,11 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
         "event-confirmed malicious commands.",
         "Labels are the sources' original 0/1 labels (0=benign, 1=malicious); no "
         "rows were synthesised, rendered or relabelled.",
+        "data_cmd full PowerShell scripts are not command lines and are not rows "
+        "of this table. build_neweventdataset_sources.py writes derived ten-"
+        "feature rows to cmdline_data_cmd_features.csv.gz (grouped by "
+        "content_sha256, raw script text not stored); train_cmdline_xgb.py "
+        "combines those rows with this command-line table.",
         "host/case_id/capture_id group each real capture for grouped training and "
         "cross-host evaluation; source_file records which archive member each row "
         "came from.",
@@ -205,6 +211,9 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
         "source_path": str(CMDLINE_ARCHIVE),
         "additional_sources": (
             str(EXTRA_CMDLINE_PATH) if len(extra_frame) else []
+        ),
+        "derived_data_cmd_features": (
+            str(DATA_CMD_FEATURES_PATH) if DATA_CMD_FEATURES_PATH.is_file() else None
         ),
         "source_root": str(RAW_ROOT),
         "export_timestamp_utc": utc_now(),

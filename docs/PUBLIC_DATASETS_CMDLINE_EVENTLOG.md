@@ -10,7 +10,7 @@ Research date: 2026-12-31. This is a source survey, not a training result. Count
 - Splits must be grouped by capture, host, run, or case. Attack-only additions must not be presented as proof of benign generalization.
 - The deployed Event Log model consumes a 26-feature host/window contract derived from EVTX/ECS telemetry plus a preceding baseline window (`backend/app/parsers/eventlog_features.py`).
 - The deployed Command Line model consumes raw command strings through 10 features (`backend/app/engines/cmdline_engine.py`).
-- A table of pre-encoded numeric features, raw PowerShell scripts, or API-call traces is **not** directly compatible with either deployed contract.
+- A table of pre-encoded numeric features, raw PowerShell scripts, or API-call traces is **not** directly compatible with either deployed contract. PowerShell scripts can contribute only derived rows that exactly match the deployed 10-feature `CommandLineEngine` contract; `data_cmd` now does this and raw script bodies are never stored.
 
 ## Current baselines (already used)
 
@@ -29,11 +29,13 @@ Current table: **6,049 rows**, **3,620 malicious / 2,429 benign**, 40 columns, g
 
 ## Command Line
 
-Current table: **20,956 rows**, **16,176 benign / 4,780 malicious**, 5,174 distinct commands, 5 hosts, grouped OOF ROC AUC **0.9960**. This is a same-dataset cross-host estimate; no external command-line capture has been scored.
+Current training table: **247,508 rows** (**118,797 malicious / 128,711 benign**): 216,793 real command lines plus 30,715 derived ten-feature rows from `data_cmd` PowerShell scripts. `data_cmd` is grouped by `content_sha256`; command lines are grouped by host/case. Grouped 5-fold OOF: ROC AUC **0.9726**, PR AUC **0.9654**, accuracy 0.9292; held-out host `WKSTN-5.COFFEE.LOCAL` (4,482 rows): ROC AUC **0.9885**, PR AUC 0.9720. Per-source OOF ROC AUC: AAU MalData 0.9646, Cerberus Trace 0.9885, `data_cmd` 0.9857; attack-only EchoLake ART (11,251) and EVTX-to-MITRE (848) have undefined ROC AUC (PR AUC 1.0000). This is a same-dataset cross-source/cross-host estimate; no external command-line capture has been scored. `data_cmd` labels are capture-level weak labels and its scripts are not command-line arguments.
 
 | Source | Rows / shape | Role | Licence | Link |
 |---|---:|---|---|---|
-| Cerberus Trace NLME | 20,956 Sysmon Event ID 1 rows from `NLME.csv` + `NLME EVTX.zip` | Only current Command Line training source; benign + malicious, 5 hosts | Apache-2.0 | [bazz-066/cerberus-trace](https://github.com/bazz-066/cerberus-trace) |
+| Cerberus Trace NLME | 20,956 Sysmon Event ID 1 rows from `NLME.csv` + `NLME EVTX.zip` | Real command lines, event-level labels, 5 hosts | Apache-2.0 | [bazz-066/cerberus-trace](https://github.com/bazz-066/cerberus-trace) |
+| neweventdataset commands | 195,837 Sysmon EID 1 / Security 4688 CommandLine rows | AAU MalData 183,738, EchoLake ART 11,251, EVTX-to-MITRE 848; capture-level weak labels | see individual sources | see links below |
+| `data_cmd` (derived) | 30,715 rows (8,967 malicious / 21,748 benign) from 14 parquet shards | Full `.ps1` scripts reduced to the 10 `CommandLineEngine` features; grouped by `content_sha256`; raw scripts not stored; 3 expected shards absent | see individual source card | `E:\AI-dataset\neweventdataset\data_cmd` |
 
 ## Executive ranking
 
@@ -151,8 +153,8 @@ Current table: **20,956 rows**, **16,176 benign / 4,780 malicious**, 5,174 disti
 - Licence: **GPL-3.0-or-later**.
 - Size: **31,844 CAPE execution-trace JSON files** across five 7z volumes, ~13 GB compressed, ~750 GB uncompressed; archives are password-protected with password `infected`.
 - Contents: Malware-only CAPE sandbox traces with spawned processes, WinAPI/system calls, parameters, return values, and accessed OS resources.
-- Fit: Could support a separate process-behavior/API-call model, but is not a benign/malicious Event Log or command-line dataset. Huge storage and malware-only labels.
-- Verdict: **Not recommended for current pipelines.**
+- Fit: Malware-only CAPE API traces with no Windows Event Log fields and no benign traces, so Event Log ingestion is ruled out. Command lines appear inside CAPE arguments but the corpus is attack-only and huge; deferred. Treated as malware-only weak-labelled if ever used for a separate Command Line extraction, never as Event Log or benign evidence.
+- Verdict: **Not used; Event Log ruled out, Command Line deferred.**
 
 ### Small / niche / low-suitability
 
@@ -211,7 +213,7 @@ Current table: **20,956 rows**, **16,176 benign / 4,780 malicious**, 5,174 disti
 - **rr4433/Powershell_Malware_Detection_Dataset**: [Hugging Face](https://huggingface.co/datasets/rr4433/Powershell_Malware_Detection_Dataset). Columns `filename`, `content`, `label`; **25,832 train + 11,727 test** examples; about **8.0 GB**; licence not declared in the dataset card/API metadata.
 - **wwe123/Benign_and_malicious_PowerShell_scripts**: [Hugging Face](https://huggingface.co/datasets/wwe123/Benign_and_malicious_PowerShell_scripts). **30,595 scripts** (15,173 benign / 15,422 malicious), archive ~5.21 GB, one script per file with source split/shard identifiers in filenames; licence not declared in the dataset card/API metadata.
 
-Fit: Both are raw `.ps1` scripts, not command-line arguments, and would require a separate script-content model and a new feature contract. They are not drop-in replacements for Cerberus NLME. Licence clarification is required before redistribution or training use.
+Fit: Both are raw `.ps1` scripts, not command-line arguments, and are not drop-in replacements for Cerberus NLME. `data_cmd` (the local 14-shard PowerShell parquet set, 30,715 rows) is now ingested only as derived rows matching the exact 10-feature `CommandLineEngine` contract, grouped by `content_sha256`, with raw scripts never stored. Its labels are capture-level weak labels; known missing shards are not fabricated. Licence clarification is still required before any raw redistribution.
 
 ## Excluded or misleading sources
 
@@ -226,7 +228,7 @@ Fit: Both are raw `.ps1` scripts, not command-line arguments, and would require 
 1. **If the goal is more labelled benign/malicious Event Log data:** build an in-place importer for `rasmim` real runs first, excluding the synthetic file and keeping each malicious/normal baseline pair in one grouped fold. Then decide whether the 26-feature window contract or a separate ECS event model fits better.
 2. **If the goal is a larger Sysmon model with a clean licence:** prototype SILRAD as a separate numeric tabular benchmark, not as a replacement for the Event Log parser. Use a grouped split and record that features are pre-encoded.
 3. **If the goal is attack coverage and false-positive stress testing:** stream EchoLake ART, EVTX-ATTACK-SAMPLES, and EVTX-to-MITRE-Attack as attack-only evaluation sets. Keep them out of benign claims; report grouped attack-only transfer and parser coverage separately.
-4. **For Command Line:** prioritise extracting command-line rows from rasmim real runs and EchoLake 4688 attack samples, then evaluate on them as external sets without retraining on the same captures. Do not retrain Command Line on SILRAD, SysRunLab, WinMET, or PowerShell script corpora under the current contract.
+4. **For Command Line:** command-line rows from rasmim real runs and EchoLake 4688 are now in the training table (capture-level weak labels), alongside `data_cmd` derived script features. Future work should evaluate on truly external command-line captures, or add WinMET CAPE-derived command lines as an explicitly attack-only weak-labelled source. Do not retrain Event Log on pre-encoded tables or pilot SILRAD/SysRunLab numeric tables as raw logs.
 5. **Do not ingest hemmati** until licence terms are clarified and rows overlapping existing Splunk/OTRF captures are identified and removed or isolated.
 
 ## Link index

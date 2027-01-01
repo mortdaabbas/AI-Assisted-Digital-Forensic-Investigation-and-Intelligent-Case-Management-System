@@ -80,13 +80,16 @@ MODEL_VALIDATION = {
     ),
     "cmdline": (
         "validated_oof",
-        "Grouped 5-fold out-of-fold by host/case_id on 216,793 rows (Cerberus "
-        "Trace NLME + neweventdataset AAU MalData / EchoLake ART / "
-        "EVTX-to-MITRE): ROC AUC 0.9695, PR AUC 0.9644; explicit held-out host "
-        "WKSTN-5.COFFEE.LOCAL ROC AUC 0.9904, PR AUC 0.9608. AAU/attack-source "
-        "labels are capture-level weak labels; metrics are not a cross-dataset "
-        "generalisation estimate and no external command-line test capture was "
-        "scored.",
+        "Grouped 5-fold out-of-fold by host/case_id for command lines and by "
+        "data_cmd/<content_sha256> for data_cmd scripts on 247,508 rows "
+        "(216,793 Cerberus Trace NLME / AAU MalData / EchoLake ART / "
+        "EVTX-to-MITRE command lines plus 30,715 data_cmd derived script "
+        "features): ROC AUC 0.9726, PR AUC 0.9654, accuracy 0.9292; per-source "
+        "OOF ROC AUC: AAU 0.9646, Cerberus 0.9885, data_cmd 0.9857; explicit "
+        "held-out command-line host WKSTN-5.COFFEE.LOCAL ROC AUC 0.9885, PR "
+        "AUC 0.9720. AAU/attack-source and data_cmd labels are capture-level "
+        "weak labels; metrics are not a cross-dataset generalisation estimate "
+        "and no external command-line test capture was scored.",
     ),
 }
 SUPPORTED_ENGINES = frozenset(MODEL_VALIDATION)
@@ -183,18 +186,22 @@ DATASET_REGISTRY: list[dict] = [
         "origin": (
             "cerberus-trace-main.zip + neweventdataset archives "
             "(malwareDatasets-main.zip, echolake-datasets-main.zip, "
-            "EVTX-to-MITRE-Attack-master.zip) read in place"
+            "EVTX-to-MITRE-Attack-master.zip) + neweventdataset data_cmd "
+            "parquet shards read in place"
         ),
         "origin_display": (
             "cerberus-trace-main.zip (Cerberus Trace NLME) + neweventdataset "
-            "archives (AAU MalData, EchoLake ART, EVTX-to-MITRE)"
+            "archives (AAU MalData, EchoLake ART, EVTX-to-MITRE) + data_cmd "
+            "derived features"
         ),
-        "estimated_rows": 216793,
+        "estimated_rows": 247508,
         "note": (
             "Cerberus Trace NLME Sysmon Event ID 1 command lines joined 1:1 "
             "to original NLME.csv event-level labels, plus real Sysmon EID 1 / "
             "Security 4688 CommandLine rows from AAU MalData, EchoLake ART and "
-            "EVTX-to-MITRE (capture-level weak labels); grouped by "
+            "EVTX-to-MITRE (capture-level weak labels), plus 30,715 derived "
+            "ten-feature rows from data_cmd PowerShell scripts (grouped by "
+            "content_sha256; raw scripts not stored). Command lines grouped by "
             "host/case_id."
         ),
     },

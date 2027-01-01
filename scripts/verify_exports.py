@@ -31,12 +31,14 @@ EXPECTED_FILES = {
     "README.md",
     "neweventdataset_build_summary.json",
     "cmdline_neweventdataset_sources.csv.gz",
+    "cmdline_data_cmd_features.csv.gz",
 }
 # Pre-existing local scratch captures in data/results (untracked, not exports).
 SCRATCH_SUFFIX = "_engine_results.json"
 EXPECTED_COLUMN_COUNTS = {
     "memory_training_data": 8 + 55,
     "cmdline_training_data": 10,
+    "cmdline_data_cmd_features": 18,
     "eventlog_training_data": 40,
 }
 FORBIDDEN_SUFFIXES = {
@@ -111,7 +113,10 @@ def main() -> int:
             )
     # 2 - labels --------------------------------------------------------------
     print("\n2) label contains only 0 and 1")
-    for dataset in ("memory_training_data", "cmdline_training_data"):
+    for dataset in (
+        "memory_training_data", "cmdline_training_data",
+        "cmdline_data_cmd_features",
+    ):
         values = set(frames[dataset]["label"].dropna().unique().tolist())
         check(f"2) {dataset}: label values = {sorted(values)}",
               values <= {0, 1}, "" if values <= {0, 1} else f"unexpected {values}")
@@ -146,6 +151,28 @@ def main() -> int:
               for col in ("command", "label", "host", "case_id", "capture_id",
                           "source", "source_file")
           ))
+    if "cmdline_data_cmd_features" in frames:
+        data_cmd_frame = frames["cmdline_data_cmd_features"]
+        feature_columns = [
+            column for column in data_cmd_frame.columns
+            if column not in {
+                "label", "host", "case_id", "capture_id", "source",
+                "source_file", "content_sha256",
+            }
+        ]
+        check("3) cmdline_data_cmd_features: metadata populated and no raw script column",
+              all(
+                  (data_cmd_frame[col].notna()
+                   & (data_cmd_frame[col].astype(str).str.strip() != "")).all()
+                  for col in ("label", "host", "case_id", "capture_id",
+                              "source", "source_file", "content_sha256")
+              ) and "content" not in data_cmd_frame.columns
+              and not data_cmd_frame[feature_columns].isna().any().any())
+        check("3) cmdline_data_cmd_features: content-hash groups match host",
+              bool(
+                  (data_cmd_frame["host"]
+                   == "data_cmd/" + data_cmd_frame["content_sha256"]).all()
+              ))
 
     # 4 - row counts ----------------------------------------------------------
     print("\n4) Manifest row counts match the files")

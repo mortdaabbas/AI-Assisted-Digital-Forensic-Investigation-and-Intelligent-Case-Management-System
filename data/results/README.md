@@ -10,6 +10,7 @@ stored except small JSON documents).
 |------|---------|---------|
 | `memory_training_data.csv.gz` | `memory_training_data` | 8 identifiers + 55 VolMemLyzer features |
 | `cmdline_training_data.csv.gz` | `cmdline_training_data` | 10 columns: real command line + label + host/case/source metadata |
+| `cmdline_data_cmd_features.csv.gz` | `cmdline_data_cmd_features` | 18 columns: 10 derived `CommandLineEngine` features + label/group/source metadata + `content_sha256`/`content_chars`; no raw script text |
 | `eventlog_training_data.csv.gz` | `eventlog_training_data` | 7 family counts + 9 signal counts + baseline counts + `window_minutes` + `label` |
 | `manifest.json` | — | row/label counts, columns, SHA-256 |
 | `atomic_red_audit.json` | — | MITRE reference check per Atomic Red capture |
@@ -70,10 +71,14 @@ benign; run-level weak labels, grouped by `group_id`), EchoLake ART 1,653
 attack captures (native Windows Event XML), EVTX-to-MITRE 293 attack captures
 (raw EVTX), Zenodo 24h AD baseline 14 benign 4-hour windows. Host keys:
 `aau-maldata/<sample_key>`, `sysrunlab/<group_id>`, `echolake-art/<dataset>`,
-`evtx-to-mitre/<folder>/<stem>`, `zenodo-ad-2026/<host>`. Excluded:
-`edr` (synthetic generator), `data_cmd` (PowerShell scripts, domain mismatch,
-some shards AV-blocked), `Spark`, `Windows.tar.gz`, `Thunderbird`,
-`OpenStack`, `SSH`, `WinMET_volume_*.7z` (password-protected).
+`evtx-to-mitre/<folder>/<stem>`, `zenodo-ad-2026/<host>`. Excluded from Event
+Log: `edr` (synthetic generator), `data_cmd` (full PowerShell scripts have no
+event IDs, channels or timestamps; used only for Command Line derived
+features), `Spark`, `Windows.tar.gz`, `Thunderbird`, `OpenStack`, `SSH`.
+The local `Spark`, `Thunderbird` and `Windows` trees were deleted on request;
+`WinMET_volume_*.7z` (password `infected`, malware-only CAPE API traces) has no
+Windows Event Log fields and no benign traces, so Event Log use is ruled out
+and Command Line extraction is deferred.
 
 Total training table: **13,546 rows** (8,504 malicious / 5,042 benign). Source
 rows: Windows-APT 488, Atomic Red Team 8, Atomic-EVTX 1,128, AInception 2,326,
@@ -217,15 +222,33 @@ malicious commands. No empty commands, no synthetic or rendered scripts.
 Columns: `command, label, host, case_id, capture_id, source, source_file, image,
 process_guid, event_time_utc`.
 
+`data_cmd` contributes a separate derived table,
+`data/results/cmdline_data_cmd_features.csv.gz` (30,715 rows: 8,967 malicious /
+21,748 benign, 14 of 17 expected parquet shards present), built by
+`scripts/build_neweventdataset_sources.py` from the full PowerShell scripts read
+in place. Only the exact ten `CommandLineEngine` features plus `label, host,
+case_id, capture_id, source, source_file, content_sha256, content_chars` are
+stored; raw script bodies are never written. Rows are grouped by
+`data_cmd/<content_sha256>` because filenames collide heavily across labels;
+three expected shards (`train-00000`, `train-00001`, `test-00001`) are absent
+and are not fabricated.
+
 `scripts/train_cmdline_xgb.py` extracts the 10 features through
-`CommandLineEngine.extract_features`, validates with grouped 5-fold CV by
-host/case_id (OOF ROC AUC 0.9695, PR AUC 0.9644, accuracy 0.9258), reports an
-explicit held-out mixed-label host `WKSTN-5.COFFEE.LOCAL` (4,482 rows; ROC AUC
-0.9904, PR AUC 0.9608, accuracy 0.9183), then refits on all hosts. Adding the
-neweventdataset sources lowered grouped OOF from the Cerberus-only 0.9960
-(weak capture-level labels across sources); the held-out Cerberus host stays
-strong. This is a same-dataset cross-source/cross-host estimate, not an external
-test.
+`CommandLineEngine.extract_features` for the 216,793 command lines, combines
+them with the 30,715 derived `data_cmd` feature rows (247,508 rows total:
+118,797 malicious / 128,711 benign), validates with grouped 5-fold CV by
+host/case_id for command lines and `data_cmd/<content_sha256>` for scripts,
+reports an explicit held-out mixed-label command-line host
+`WKSTN-5.COFFEE.LOCAL` (data_cmd groups excluded from holdout selection), then
+refits on all rows. Grouped OOF (247,508 rows): ROC AUC 0.9726, PR AUC 0.9654,
+accuracy 0.9292, malicious recall 0.9660, benign recall 0.8952. Held-out host
+`WKSTN-5.COFFEE.LOCAL` (4,482 rows): ROC AUC 0.9885, PR AUC 0.9720, accuracy
+0.9168, malicious recall 0.9900, benign recall 0.8837. Per-source OOF ROC AUC:
+AAU MalData 0.9646, Cerberus Trace 0.9885, `data_cmd` 0.9857; EchoLake ART
+(11,251) and EVTX-to-MITRE (848) are attack-only, so ROC AUC is undefined
+(PR AUC 1.0000, accuracy 0.9059 / 0.8667). Per-source OOF metrics are recorded
+in the model manifest (`extra.oof_by_source`). This is a same-dataset
+cross-source/cross-host estimate, not an external test.
 
 ## Atomic-EVTX ingestion
 

@@ -203,6 +203,22 @@ all 20,956 labels matched with no unmatched or empty-command rows.
 - Features are computed by `CommandLineEngine.extract_features` (10 numeric
   features); no feature columns are stored in the CSV.
 
+### `data_cmd` derived feature table
+
+- Source: `E:\AI-dataset\neweventdataset\data_cmd\*.parquet` (14 of 17 expected
+  shards present; `train-00000`, `train-00001`, `test-00001` are absent in the
+  source directory and are not fabricated).
+- Written by `build_neweventdataset_sources.py` to
+  `data/results/cmdline_data_cmd_features.csv.gz`: 30,715 rows (8,967 malicious
+  / 21,748 benign), 18 columns. Only the 10 `CommandLineEngine` features,
+  label, grouping, `source_file`, `content_sha256`, and `content_chars` are
+  stored; raw script bodies are never written or committed.
+- Grouping: `host`/`case_id`/`capture_id` = `data_cmd/<content_sha256>`
+  (filenames collide heavily across labels in the source).
+- `train_cmdline_xgb.py` combines these feature rows with the 216,793 command
+  lines (247,508 rows total) and excludes `data_cmd` groups from held-out host
+  selection; per-source OOF metrics are recorded in the model manifest.
+
 ## Directory layout the scripts expect
 
 ```

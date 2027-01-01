@@ -91,10 +91,19 @@ New neweventdataset host keys: `aau-maldata/<sample_key>`, `sysrunlab/<group_id>
 `echolake-art/<dataset>`, `evtx-to-mitre/<folder>/<stem>`,
 `zenodo-ad-2026/<host>`. AAU and SysRunLab labels are weak capture/run-level
 labels; EchoLake and EVTX-to-MITRE are attack-only captures. Excluded from
-`neweventdataset`: `edr` (synthetic generator), `data_cmd` (full PowerShell
-scripts, domain mismatch; some shards AV-blocked), `Spark` (application logs),
-`Windows.tar.gz` (generic single log), `Thunderbird`/`OpenStack`/`SSH`
-(non-Windows), `WinMET_volume_*.7z` (password-protected; not inspectable).
+`neweventdataset` Event Log build: `edr` (synthetic generator), `Spark`
+(application logs), `Windows.tar.gz` (generic single log),
+`Thunderbird`/`OpenStack`/`SSH` (non-Windows) were excluded and the local
+`Spark`/`Thunderbird`/`Windows` trees were deleted on request. `data_cmd` full
+PowerShell scripts have no event IDs/channels/timestamps and are not Event Log
+rows; they are used only for the Command Line model as derived 10-feature rows
+(`cmdline_data_cmd_features.csv.gz`, 30,715 rows: 21,748 label 0 / 8,967 label
+1, grouped by `content_sha256`; raw script bodies are not stored). Three
+expected parquet shards are absent in the source directory and are not
+fabricated: `train-00000`, `train-00001`, `test-00001`.
+`WinMET_volume_*.7z` (password `infected`, malware-only CAPE API traces) has no
+Windows Event Log fields and no benign traces; Event Log use is ruled out.
+
 Atomic-EVTX comes from `E:\AI-dataset\atomic-evtx-main.zip`; all its rows use
 the single host group `atomic-evtx-main/Server002` so grouped CV keeps the whole
 VM together. Malicious capture windows are the parsed EVTX timestamp range and
@@ -121,6 +130,7 @@ Non-Event-Log real datasets (built by `scripts/export_training_datasets.py`):
 | MalMem2022.csv (CIC-MalMem-2022) | 58,596 (29,298 / 29,298) | 55 features + 8 identifiers; grouped by `case_id` (malware chunks stripped to dump; benign rows use deterministic `benign-<sha1>` groups) |
 | Cerberus Trace NLME (`NLME EVTX.zip` + `NLME.csv`) | 20,956 (4,780 malicious / 16,176 benign) | Sysmon EventID 1 command lines joined 1:1 by `(Computer, ProcessGuid)`; 5 hosts, 5,174 unique commands; 8 conflicting-label commands kept as-is |
 | neweventdataset cmdline (`cmdline_neweventdataset_sources.csv.gz`) | 195,837 (105,050 labelled 1 / 90,787 labelled 0) | AAU MalData 183,738 Sysmon EID 1 commands (capture-level weak labels), EchoLake ART 11,251 Security 4688/Sysmon EID 1 commands, EVTX-to-MITRE 848; no empty commands; labels are capture-level, not event-confirmed across sources |
+| `data_cmd` derived features (`cmdline_data_cmd_features.csv.gz`) | 30,715 (8,967 malicious / 21,748 benign) | 14 parquet shards of full `.ps1` scripts read in place; only derived 10-feature rows stored (no script bodies); grouped by `content_sha256` (`data_cmd/<hash>`) because filenames collide; missing shards `train-00000`, `train-00001`, `test-00001` not fabricated. Combined Command Line model table: 247,508 rows (118,797 malicious / 128,711 benign) |
 
 Detailed paths, counts, and column layouts: `references/data-sources.md`.
 
@@ -255,14 +265,16 @@ MALICIOUS/CRITICAL; TestBenign 88.28 SUSPICIOUS/HIGH (case BENIGN under
 corroboration). No threshold, hyperparameter or policy was tuned against the
 external captures.
 
-Command Line (Cerberus Trace NLME + neweventdataset, 216,793 rows / 3,938
-hosts): grouped 5-fold OOF ROC AUC 0.9695, PR AUC 0.9644, accuracy 0.9258;
-explicit held-out host `WKSTN-5.COFFEE.LOCAL` (4,482 rows) ROC AUC 0.9904, PR
-AUC 0.9608, accuracy 0.9183 (malicious recall 0.9900, benign recall 0.8860).
-Adding the AAU/EchoLake/EVTX-to-MITRE captures lowered grouped OOF from 0.9960
-(Cerberus-only) because AAU labels are capture-level weak labels and command
-distributions differ across sources; the held-out Cerberus host stays strong.
-Saved model is refit on all hosts.
+Command Line (Cerberus Trace NLME + neweventdataset + `data_cmd` derived
+features, 247,508 rows): grouped 5-fold OOF ROC AUC 0.9726, PR AUC 0.9654,
+accuracy 0.9292 (malicious recall 0.9660, benign recall 0.8952); explicit
+held-out command-line host `WKSTN-5.COFFEE.LOCAL` (4,482 rows) ROC AUC 0.9885,
+PR AUC 0.9720, accuracy 0.9168 (malicious recall 0.9900, benign recall 0.8837).
+Per-source OOF ROC AUC: AAU MalData 0.9646, Cerberus Trace 0.9885, `data_cmd`
+0.9857; EchoLake ART (11,251) and EVTX-to-MITRE (848) are attack-only so ROC
+AUC is undefined (PR AUC 1.0000). `data_cmd` contributes 30,715 derived
+ten-feature rows grouped by `content_sha256` (raw scripts not stored; 14 of 17
+expected shards present). Saved model is refit on all rows.
 
 Memory (real MalMem2022, 58,596 rows / 32,137 case groups): full 49-feature
 grouped OOF ROC AUC 1.0000, accuracy 0.9997; held-out fold 1 ROC AUC 1.0000.
