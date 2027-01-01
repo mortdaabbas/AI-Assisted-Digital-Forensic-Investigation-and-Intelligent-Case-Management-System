@@ -9,6 +9,7 @@ import subprocess
 import sys
 from typing import Any
 
+from ioc_layer import IOC_STORE_SCHEMA_VERSION
 from memory_plugins import parse_volatility_plugins, plugin_catalog_summary
 from trace_features import TRACE_FEATURE_COUNT, TRACE_FEATURE_SCHEMA
 
@@ -264,6 +265,20 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
                 "embedded_avclass",
                 "embedded_cape_primary",
                 "consensus_cape",
+            ],
+        },
+        "ioc": {
+            "store_schema": IOC_STORE_SCHEMA_VERSION,
+            "local_only": True,
+            "network_calls": 0,
+            "deterministic": True,
+            "trains_models": False,
+            "indicator_types": ["sha256"],
+            "feed_formats": [
+                "malwarebazaar_sha256",
+                "malwarebazaar_recent",
+                "generic_csv",
+                "generic_json",
             ],
         },
         "reasons": reasons,

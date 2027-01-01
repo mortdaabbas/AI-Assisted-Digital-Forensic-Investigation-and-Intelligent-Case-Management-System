@@ -20,7 +20,7 @@ use crate::db;
 use crate::state::{AppState, BackgroundProbe, CapabilityCache, CapabilityClaim, RunningJob};
 use crate::util::{find_in_path, git_commit, hidden_command, model_resource_dirs, now_iso};
 
-const ALLOWED_KINDS: [&str; 7] = [
+const ALLOWED_KINDS: [&str; 9] = [
     "train",
     "test_single",
     "test_batch",
@@ -28,6 +28,8 @@ const ALLOWED_KINDS: [&str; 7] = [
     "trace_extract",
     "trace_train",
     "trace_test",
+    "ioc_import",
+    "ioc_scan",
 ];
 
 pub enum EngineRuntime {
@@ -151,6 +153,8 @@ fn title_for_kind(kind: &str) -> String {
         "trace_extract" => "Trace Lab - extract trace features",
         "trace_train" => "Trace Lab - training candidate",
         "trace_test" => "Trace Lab - family scoring",
+        "ioc_import" => "IOC layer - import local feed",
+        "ioc_scan" => "IOC layer - match evidence hashes",
         other => other,
     }
     .to_string()
@@ -1082,11 +1086,13 @@ mod tests {
             ("trace_extract", "Trace Lab - extract trace features"),
             ("trace_train", "Trace Lab - training candidate"),
             ("trace_test", "Trace Lab - family scoring"),
+            ("ioc_import", "IOC layer - import local feed"),
+            ("ioc_scan", "IOC layer - match evidence hashes"),
         ] {
             assert!(ALLOWED_KINDS.contains(&kind), "missing job kind {kind}");
             assert_eq!(title_for_kind(kind), title);
         }
-        assert_eq!(ALLOWED_KINDS.len(), 7);
+        assert_eq!(ALLOWED_KINDS.len(), 9);
         assert!(!ALLOWED_KINDS.contains(&"trace_delete"));
         assert!(!ALLOWED_KINDS.contains(&"train_trace"));
     }

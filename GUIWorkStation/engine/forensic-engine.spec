@@ -21,10 +21,15 @@ hiddenimports = [
     "capabilities",
     "context",
     "features",
+    "ioc_layer",
     "machine_scan",
     "memory_plugins",
     "scoring",
     "taxonomy",
+    "trace_features",
+    "trace_parser",
+    "trace_scoring",
+    "trace_train",
     "train",
 ]
 

@@ -29,7 +29,7 @@ job state/results, appends audit entries and re-emits events to the UI.
 ```json
 {
   "job_id": "job-<32 hex>",
-  "kind": "train | test_single | test_batch | machine_scan | trace_extract | trace_train | trace_test",
+  "kind": "train | test_single | test_batch | machine_scan | trace_extract | trace_train | trace_test | ioc_import | ioc_scan",
   "payload": { },
   "workspace": "<workspace project root>",
   "project_root": "<workspace project root>",
@@ -125,6 +125,20 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
       "embedded_avclass",
       "embedded_cape_primary",
       "consensus_cape"
+    ]
+  },
+  "ioc": {
+    "store_schema": "ioc-store-v1",
+    "local_only": true,
+    "network_calls": 0,
+    "deterministic": true,
+    "trains_models": false,
+    "indicator_types": ["sha256"],
+    "feed_formats": [
+      "malwarebazaar_sha256",
+      "malwarebazaar_recent",
+      "generic_csv",
+      "generic_json"
     ]
   },
   "reasons": [

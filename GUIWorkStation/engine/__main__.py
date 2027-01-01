@@ -71,6 +71,7 @@ def _emit_capabilities(job_id: str) -> int:
 
 def _dispatch(request: dict[str, Any]) -> int:
     from context import Emitter, JobContext, JobError
+    from ioc_layer import run_ioc_import, run_ioc_scan
     from machine_scan import run_machine_scan
     from scoring import run_test_batch, run_test_single
     from trace_scoring import run_trace_extract, run_trace_test
@@ -92,6 +93,8 @@ def _dispatch(request: dict[str, Any]) -> int:
         "trace_extract": run_trace_extract,
         "trace_train": run_train_trace,
         "trace_test": run_trace_test,
+        "ioc_import": run_ioc_import,
+        "ioc_scan": run_ioc_scan,
     }
     handler = handlers.get(kind)
     if handler is None:
