@@ -1,0 +1,70 @@
+{
+  "root": "E:\\AI-dataset\\neweventdataset",
+  "aau_samples": 4973,
+  "aau_events": 882685,
+  "aau_malicious_samples": 2490,
+  "aau_samples_skipped_no_time": 9,
+  "aau_duplicate_keys_skipped": 8,
+  "aau_benign_samples": 2483,
+  "aau_synthetic_samples": 1,
+  "aau_cmd_rows": 183738,
+  "aau_time_seconds": 30.3,
+  "sysrunlab_rows": 563,
+  "sysrunlab_events": 1138887,
+  "sysrunlab_benign_rows": 115,
+  "sysrunlab_malicious_rows": 448,
+  "echolake_rows": 1653,
+  "echolake_events": 3983202,
+  "echolake_cmd_rows": 11251,
+  "echolake_time_seconds": 226.1,
+  "evtx_to_mitre_rows": 293,
+  "evtx_to_mitre_events": 12812,
+  "evtx_to_mitre_cmd_rows": 848,
+  "zenodo_rows": 14,
+  "zenodo_events": 8943,
+  "eventlog_rows_total": 7497,
+  "command_rows_total": 195837,
+  "command_label_counts": {
+    "0": 90787,
+    "1": 105050
+  },
+  "command_source_counts": {
+    "aau-maldata": 183738,
+    "echolake-art": 11251,
+    "evtx-to-mitre": 848
+  },
+  "eventlog_sources": {
+    "aau-maldata": {
+      "rows": 4974,
+      "label_counts": {
+        "0": 2484,
+        "1": 2490
+      }
+    },
+    "sysrunlab-20261028": {
+      "rows": 563,
+      "label_counts": {
+        "0": 115,
+        "1": 448
+      }
+    },
+    "echolake-art": {
+      "rows": 1653,
+      "label_counts": {
+        "1": 1653
+      }
+    },
+    "evtx-to-mitre": {
+      "rows": 293,
+      "label_counts": {
+        "1": 293
+      }
+    },
+    "zenodo-ad-2026": {
+      "rows": 14,
+      "label_counts": {
+        "0": 14
+      }
+    }
+  }
+}

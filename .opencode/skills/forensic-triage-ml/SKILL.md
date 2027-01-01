@@ -84,8 +84,17 @@ corroborate; an aggregate-only high score is capped at `SUSPICIOUS`.
 | AInception SL300 v10 | 1,161 (57 malicious) | different benign profile + attack day |
 | Splunk `attack_data` | 1,789 (1,789 malicious) | attack-only telemetry from `attack_data-master.zip`, read in place; XML/kv/JSONL Windows logs per `(capture folder, host)`; negative controls and non-Windows channels excluded; baseline unavailable |
 | OTRF Security-Datasets | 310 (310 malicious) | attack-only Windows host captures from `Security-Datasets-master.zip`, read in place; nested ZIP/tar.gz streamed; 134 captures per `(capture archive, host)`; AWS/Linux/PCAP/Zeek/memory/cloud/macOS members and one duplicate inner log excluded; baseline unavailable |
+| neweventdataset (5 archives, read in place) | 7,497 | `build_neweventdataset_sources.py`; AAU MalData 4,974 rows (Contagious 2,490 malicious / Pure 2,483 benign / Synthetic benign session 1; capture-level weak labels), SysRunLab 563 quality-pass reduced runs (448 ransomware / 115 benign; run-level weak labels, grouped by `group_id`), EchoLake ART 1,653 attack captures, EVTX-to-MITRE 293 attack captures, Zenodo 24h AD baseline 14 benign 4-hour windows |
 
-Total Event Log training: **6,049 rows** (3,620 malicious / 2,429 benign).
+Total Event Log training: **13,546 rows** (8,504 malicious / 5,042 benign).
+New neweventdataset host keys: `aau-maldata/<sample_key>`, `sysrunlab/<group_id>`,
+`echolake-art/<dataset>`, `evtx-to-mitre/<folder>/<stem>`,
+`zenodo-ad-2026/<host>`. AAU and SysRunLab labels are weak capture/run-level
+labels; EchoLake and EVTX-to-MITRE are attack-only captures. Excluded from
+`neweventdataset`: `edr` (synthetic generator), `data_cmd` (full PowerShell
+scripts, domain mismatch; some shards AV-blocked), `Spark` (application logs),
+`Windows.tar.gz` (generic single log), `Thunderbird`/`OpenStack`/`SSH`
+(non-Windows), `WinMET_volume_*.7z` (password-protected; not inspectable).
 Atomic-EVTX comes from `E:\AI-dataset\atomic-evtx-main.zip`; all its rows use
 the single host group `atomic-evtx-main/Server002` so grouped CV keeps the whole
 VM together. Malicious capture windows are the parsed EVTX timestamp range and
@@ -111,6 +120,7 @@ Non-Event-Log real datasets (built by `scripts/export_training_datasets.py`):
 |---|---|---|
 | MalMem2022.csv (CIC-MalMem-2022) | 58,596 (29,298 / 29,298) | 55 features + 8 identifiers; grouped by `case_id` (malware chunks stripped to dump; benign rows use deterministic `benign-<sha1>` groups) |
 | Cerberus Trace NLME (`NLME EVTX.zip` + `NLME.csv`) | 20,956 (4,780 malicious / 16,176 benign) | Sysmon EventID 1 command lines joined 1:1 by `(Computer, ProcessGuid)`; 5 hosts, 5,174 unique commands; 8 conflicting-label commands kept as-is |
+| neweventdataset cmdline (`cmdline_neweventdataset_sources.csv.gz`) | 195,837 (105,050 labelled 1 / 90,787 labelled 0) | AAU MalData 183,738 Sysmon EID 1 commands (capture-level weak labels), EchoLake ART 11,251 Security 4688/Sysmon EID 1 commands, EVTX-to-MITRE 848; no empty commands; labels are capture-level, not event-confirmed across sources |
 
 Detailed paths, counts, and column layouts: `references/data-sources.md`.
 
@@ -227,25 +237,32 @@ do not delete them or fabricate data to hide it.
 
 ## Current results (see `references/results.md` for full tables)
 
-Event Log (6,049 rows after the OTRF Security-Datasets addition): grouped CV ROC
-AUC 0.9891, PR AUC 0.9930, benign p95 0.5826, benign p99 0.9670, FPR@80 1.81%,
-recall@80 84.53% (the Atomic-EVTX rows are one held-out host group; see
-references/results.md). LOSO was last run before the Splunk and Security-Datasets
-additions and remains weak there (v10 0.620, v7 0.591, Windows-APT 0.743,
-Atomic-EVTX 0.649, Atomic Red Team 0.333 on 8 rows) — the model learns
-source-specific benign behaviour. Treat Atomic-EVTX, AInception, Splunk and
-Security-Datasets as diversity, not proof of transfer.
+Event Log (13,546 rows after the neweventdataset additions): grouped CV ROC
+AUC 0.9951, PR AUC 0.9970, benign p95 0.4825, benign p99 0.8369, FPR@80 1.27%,
+recall@80 92.25% (the Atomic-EVTX rows are one held-out host group; see
+references/results.md). LOSO was last run before the Splunk,
+Security-Datasets and neweventdataset additions and remains weak there (v10
+0.620, v7 0.591, Windows-APT 0.743, Atomic-EVTX 0.649, Atomic Red Team 0.333 on
+8 rows) — the model learns source-specific benign behaviour. Treat
+Atomic-EVTX, AInception, Splunk, Security-Datasets and neweventdataset as
+diversity, not proof of transfer; AAU/SysRunLab labels are weak and EchoLake /
+EVTX-to-MITRE rows are attack-only.
 
-Five captures after the Security-Datasets retrain: Test1 93.17, Test2 92.75,
-Test3 87.06 and Test4 97.12 → MALICIOUS/CRITICAL (Test3 recovered from 76.89
-SUSPICIOUS/BENIGN); TestBenign 88.28 SUSPICIOUS/HIGH (engine-level FP, up from
-85.38; case remains BENIGN under the corroboration policy). No threshold,
-hyperparameter or policy was tuned against the external captures.
+Five captures (last scored after the Security-Datasets retrain; the external
+capture folder is not present on this machine, so the new model was not
+re-scored): Test1 93.17, Test2 92.75, Test3 87.06 and Test4 97.12 →
+MALICIOUS/CRITICAL; TestBenign 88.28 SUSPICIOUS/HIGH (case BENIGN under
+corroboration). No threshold, hyperparameter or policy was tuned against the
+external captures.
 
-Command Line (real Cerberus Trace NLME, 20,956 rows / 5 hosts): grouped 5-fold
-OOF ROC AUC 0.9960, PR AUC 0.9887, accuracy 0.9766; held-out host
-`WKSTN-5.COFFEE.LOCAL` (4,482 rows) ROC AUC 0.9959, PR AUC 0.9907, accuracy
-0.9596 (malicious recall 0.9068). Saved model is refit on all hosts.
+Command Line (Cerberus Trace NLME + neweventdataset, 216,793 rows / 3,938
+hosts): grouped 5-fold OOF ROC AUC 0.9695, PR AUC 0.9644, accuracy 0.9258;
+explicit held-out host `WKSTN-5.COFFEE.LOCAL` (4,482 rows) ROC AUC 0.9904, PR
+AUC 0.9608, accuracy 0.9183 (malicious recall 0.9900, benign recall 0.8860).
+Adding the AAU/EchoLake/EVTX-to-MITRE captures lowered grouped OOF from 0.9960
+(Cerberus-only) because AAU labels are capture-level weak labels and command
+distributions differ across sources; the held-out Cerberus host stays strong.
+Saved model is refit on all hosts.
 
 Memory (real MalMem2022, 58,596 rows / 32,137 case groups): full 49-feature
 grouped OOF ROC AUC 1.0000, accuracy 0.9997; held-out fold 1 ROC AUC 1.0000.
@@ -285,7 +302,7 @@ k-nearest-neighbour interpolation). It is opt-in:
 - `scripts/experiment_eventlog_smote.py` (historical run on the 2,822-row table
   before Atomic-EVTX: recall@80 43.3% → 46.6%, FPR@80 1.40% → 1.56%, APT LOSO
   0.761 → 0.695; TestBenign 0.9240 → 0.9203; not deployed and not re-run on
-  the 6,049-row table)
+  the 13,546-row table)
 
 Never report synthetic-row gains as new evidence.
 

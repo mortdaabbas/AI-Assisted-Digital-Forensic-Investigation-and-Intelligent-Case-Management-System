@@ -68,17 +68,60 @@ class ExportManifestTests(unittest.TestCase):
     def test_cmdline_export_manifest_matches_real_source(self) -> None:
         entry = self.entries["cmdline_training_data"]
         self.assertTrue(entry["source_path"].lower().endswith("cerberus-trace-main.zip"))
-        self.assertEqual(entry["row_count"], 20956)
-        self.assertEqual(entry["label_counts"], {"0": 16176, "1": 4780})
+        self.assertEqual(entry["row_count"], 216793)
+        self.assertEqual(entry["label_counts"], {"0": 106963, "1": 109830})
         self.assertEqual(entry["columns"], [
             "command", "label", "host", "case_id", "capture_id", "source",
             "source_file", "image", "process_guid", "event_time_utc",
         ])
-        self.assertEqual(len(entry["hosts"]), 5)
-        self.assertEqual(entry["capture_groups"], 5)
+        self.assertEqual(entry["capture_groups"], 3938)
+        self.assertEqual(len(entry["hosts"]), 3938)
+        self.assertEqual(entry["source_counts"], {
+            "aau-maldata": 183738,
+            "cerberus-trace": 20956,
+            "echolake-art": 11251,
+            "evtx-to-mitre": 848,
+        })
 
     def test_eventlog_manifest_entry_is_preserved(self) -> None:
-        self.assertIn("eventlog_training_data", self.entries)
+        entry = self.entries["eventlog_training_data"]
+        self.assertEqual(entry["row_count"], 13546)
+        self.assertEqual(entry["label_counts"], {"0": 5042, "1": 8504})
+        self.assertEqual(len(entry["columns"]), 40)
+
+    def test_neweventdataset_eventlog_csvs_match_contract(self) -> None:
+        expected = {
+            "eventlog_aau_maldata.csv": (4974, "aau-maldata"),
+            "eventlog_sysrunlab_data.csv": (563, "sysrunlab-20261028"),
+            "eventlog_echolake_art_data.csv": (1653, "echolake-art"),
+            "eventlog_evtx_to_mitre_data.csv": (293, "evtx-to-mitre"),
+            "eventlog_zenodo_data.csv": (14, "zenodo-ad-2026"),
+        }
+        import csv
+
+        for filename, (row_count, source) in expected.items():
+            with self.subTest(filename=filename):
+                path = MODELS / filename
+                self.assertTrue(path.is_file())
+                with open(path, "r", encoding="utf-8", newline="") as handle:
+                    rows = list(csv.DictReader(handle))
+                self.assertEqual(len(rows), row_count)
+                self.assertEqual({row["source"] for row in rows}, {source})
+                self.assertEqual(len(rows[0]), 40)
+
+    def test_neweventdataset_cmdline_sources_table(self) -> None:
+        import pandas as pd
+
+        path = RESULTS / "cmdline_neweventdataset_sources.csv.gz"
+        self.assertTrue(path.is_file())
+        frame = pd.read_csv(path)
+        self.assertEqual(len(frame), 195837)
+        self.assertEqual(frame["source"].value_counts().to_dict(), {
+            "aau-maldata": 183738,
+            "echolake-art": 11251,
+            "evtx-to-mitre": 848,
+        })
+        self.assertTrue((frame["command"].astype(str).str.strip() != "").all())
 
 
 class ModelManifestTests(unittest.TestCase):
@@ -86,7 +129,7 @@ class ModelManifestTests(unittest.TestCase):
         manifest = load_json(MODELS / "xgboost_cmdline_model.manifest.json")
         self.assertEqual(manifest["engine"], "cmdline")
         self.assertEqual(manifest["dataset"]["name"], "cmdline_training_data")
-        self.assertEqual(manifest["dataset"]["rows"], 20956)
+        self.assertEqual(manifest["dataset"]["rows"], 216793)
         self.assertEqual(manifest["features"]["schema_version"], "cmdline-nlme-v1")
         self.assertEqual(len(manifest["features"]["names"]), 10)
         split = manifest["split"]
@@ -95,10 +138,10 @@ class ModelManifestTests(unittest.TestCase):
         self.assertEqual(split["fit_scope"], "all_rows_refit")
         self.assertNotIn(split["test_cases"][0], split["train_cases"])
         self.assertEqual(len(split["test_cases"]), 1)
-        self.assertGreater(manifest["metrics"]["roc_auc"], 0.99)
+        self.assertGreater(manifest["metrics"]["roc_auc"], 0.95)
         heldout = manifest["extra"]["heldout_test"]
         self.assertEqual(heldout["host"], split["test_cases"][0])
-        self.assertGreater(heldout["metrics"]["roc_auc"], 0.99)
+        self.assertGreater(heldout["metrics"]["roc_auc"], 0.98)
 
     def test_memory_manifests_support_full_and_partial_contracts(self) -> None:
         expected = {

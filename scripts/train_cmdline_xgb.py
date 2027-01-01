@@ -130,7 +130,16 @@ def main() -> None:
     print(f"Grouped CV PR AUC  : {average_precision_score(y, oof_probabilities):.4f}")
 
     hosts = sorted(df["host"].astype(str).unique().tolist())
-    holdout_host = hosts[-1]
+    # Pick the largest host that carries both labels; single-class capture hosts
+    # cannot support a held-out classification estimate.
+    mixed = df.groupby(df["host"].astype(str))["label"].agg(
+        lambda values: values.nunique() > 1
+    )
+    candidates = [host for host in hosts if bool(mixed.get(host, False))]
+    if not candidates:
+        raise ValueError("No host/case group contains both benign and malicious rows")
+    host_rows = df["host"].astype(str).value_counts()
+    holdout_host = sorted(candidates, key=lambda host: (-int(host_rows[host]), host))[0]
     holdout_mask = df["host"].astype(str) == holdout_host
     train_mask = ~holdout_mask
     holdout_model = xgb.XGBClassifier(**params)
@@ -179,8 +188,8 @@ def main() -> None:
             case_aware=True,
             notes=(
                 "Grouped 5-fold CV by host/case_id for out-of-fold metrics; one "
-                "explicit held-out host for a separate test estimate. The saved "
-                "model is refit on all 5 hosts after validation."
+                "explicit mixed-label held-out host for a separate test estimate. "
+                "The saved model is refit on all hosts after validation."
             ),
         ),
         params=params,
@@ -189,11 +198,16 @@ def main() -> None:
         notes=(
             "Metrics are grouped out-of-fold by host/case_id; the saved model is "
             "refit on all rows. An explicit held-out-host estimate is stored in "
-            "extra.holdout_test. Labels are the original Cerberus Trace NLME "
-            "EventID 1 labels; no synthetic command lines."
+            "extra.holdout_test. Labels are the sources' original labels: "
+            "Cerberus Trace NLME event-level labels; AAU MalData, EchoLake ART "
+            "and EVTX-to-MITRE capture-level weak labels. No synthetic command "
+            "lines."
         ),
         extra={
-            "dataset_source": "Cerberus Trace NLME (NLME EVTX.zip + NLME.csv)",
+            "dataset_source": (
+                "Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) plus "
+                "neweventdataset AAU MalData / EchoLake ART / EVTX-to-MITRE captures"
+            ),
             "group_column": "case_id (host capture)",
             "fold_records": folds,
             "heldout_test": {

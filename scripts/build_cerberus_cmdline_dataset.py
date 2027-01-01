@@ -37,6 +37,7 @@ from dataset_export_utils import (  # noqa: E402
 RAW_ROOT = Path(os.environ.get("AI_DATASET_ROOT", r"E:\AI-dataset"))
 CMDLINE_ARCHIVE = RAW_ROOT / "cerberus-trace-main.zip"
 OUTPUT_PATH = OUT_DIR / "cmdline_training_data.csv.gz"
+EXTRA_CMDLINE_PATH = OUT_DIR / "cmdline_neweventdataset_sources.csv.gz"
 
 CSV_MEMBER = "cerberus-trace-main/NLME.csv"
 EVTX_ZIP_MEMBER = "cerberus-trace-main/NLME EVTX.zip"
@@ -73,9 +74,20 @@ def _load_event_labels(archive: zipfile.ZipFile) -> dict[tuple[str, str], int]:
     return labels
 
 
+def _load_extra_cmdline_rows(path: Path) -> pd.DataFrame:
+    """Load pre-built command-line rows from neweventdataset captures."""
+    if not path.exists():
+        return pd.DataFrame(columns=COLUMNS)
+    frame = pd.read_csv(path)
+    missing = [column for column in COLUMNS if column not in frame.columns]
+    if missing:
+        raise ValueError(f"{path} missing command-line columns: {missing}")
+    return frame[COLUMNS].copy()
+
+
 def build_cmdline_dataset(write_manifest: bool = True) -> dict:
     print("=" * 78)
-    print("CMDLINE (Cerberus Trace NLME Sysmon EID 1)")
+    print("CMDLINE (Cerberus Trace NLME Sysmon EID 1 + neweventdataset captures)")
     print(f"  source: {CMDLINE_ARCHIVE}")
     if not CMDLINE_ARCHIVE.exists():
         raise FileNotFoundError(CMDLINE_ARCHIVE)
@@ -139,6 +151,15 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
         )
 
     frame = pd.DataFrame(rows, columns=COLUMNS)
+    extra_frame = _load_extra_cmdline_rows(EXTRA_CMDLINE_PATH)
+    extra_source_counts = (
+        {str(k): int(v) for k, v in extra_frame["source"].value_counts().sort_index().items()}
+        if len(extra_frame) else {}
+    )
+    if len(extra_frame):
+        frame = pd.concat([frame, extra_frame], ignore_index=True)
+        print(f"  neweventdataset extra rows: {len(extra_frame):,} "
+              f"({extra_source_counts})")
     frame = frame.sort_values(
         ["host", "event_time_utc", "process_guid"], kind="mergesort"
     ).reset_index(drop=True)
@@ -158,24 +179,33 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
     hosts = sorted(frame["host"].unique().tolist())
 
     notes = [
-        "Source: Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) read in place from "
-        "cerberus-trace-main.zip; raw EVTX bytes are never copied or committed.",
-        "One row per Sysmon Event ID 1 (Process Create) matched 1:1 to the original "
-        "NLME.csv label by (Computer, ProcessGuid). All 20,956 source EventID 1 "
-        "rows matched; no unmatched or empty-command rows remain.",
-        "Labels are the dataset's original event-level 0/1 labels (0=benign, "
-        "1=malicious); no rows were synthesised, rendered, relabelled or dropped.",
-        "host/case_id/capture_id group each real workstation capture (5 hosts) for "
-        "grouped training and cross-host evaluation; source_file records which "
-        "EVTX archive member each row came from.",
+        "Primary source: Cerberus Trace NLME (NLME EVTX.zip + NLME.csv) read in "
+        "place from cerberus-trace-main.zip; raw EVTX bytes are never copied or "
+        "committed. One row per Sysmon Event ID 1 matched 1:1 to the original "
+        "NLME.csv event-level label by (Computer, ProcessGuid).",
+        "Additional real sources (pre-built by build_neweventdataset_sources.py "
+        "from neweventdataset archives read in place): AAU MalData Sysmon EID 1 "
+        "(Contagious label 1, Pure label 0, Synthetic benign session label 0; "
+        "capture-level weak labels), EchoLake ART Security 4688/Sysmon EID 1 "
+        "(label 1), EVTX-to-MITRE Sysmon EID 1 / Security 4688 (label 1). "
+        "EchoLake and EVTX-to-MITRE labels are capture-level attack labels, not "
+        "event-confirmed malicious commands.",
+        "Labels are the sources' original 0/1 labels (0=benign, 1=malicious); no "
+        "rows were synthesised, rendered or relabelled.",
+        "host/case_id/capture_id group each real capture for grouped training and "
+        "cross-host evaluation; source_file records which archive member each row "
+        "came from.",
         f"Distinct command strings: {len(command_labels):,}; "
         f"{len(conflicting):,} strings ({conflicting_rows:,} rows) occur under both "
-        "labels in the source and are kept as-is, not relabelled.",
+        "labels across sources and are kept as-is, not relabelled.",
     ]
     entry = {
         "dataset": "cmdline_training_data",
         "filename": OUTPUT_PATH.name,
         "source_path": str(CMDLINE_ARCHIVE),
+        "additional_sources": (
+            str(EXTRA_CMDLINE_PATH) if len(extra_frame) else []
+        ),
         "source_root": str(RAW_ROOT),
         "export_timestamp_utc": utc_now(),
         "row_count": int(len(frame)),
@@ -185,13 +215,18 @@ def build_cmdline_dataset(write_manifest: bool = True) -> dict:
         "sha256": sha256_file(OUTPUT_PATH),
         "size_bytes": OUTPUT_PATH.stat().st_size,
         "label_normalization": (
-            "NLME.csv EventID 1 'label' column: 0=benign, 1=malicious, joined by "
-            "(Computer, ProcessGuid). No mapping or relabelling."
+            "Cerberus: NLME.csv EventID 1 'label' column joined by "
+            "(Computer, ProcessGuid). neweventdataset: original capture labels "
+            "from build_neweventdataset_sources.py. No mapping or relabelling."
         ),
         "notes": notes,
         "hosts": hosts,
         "capture_groups": len(hosts),
         "host_label_rows": by_host,
+        "source_counts": {
+            str(k): int(v) for k, v in frame["source"].value_counts().sort_index().items()
+        },
+        "extra_source_counts": extra_source_counts,
         "unique_commands": len(command_labels),
         "duplicate_commands": int(sum(1 for v in command_counts.values() if v > 1)),
         "conflicting_label_commands": {

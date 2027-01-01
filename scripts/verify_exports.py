@@ -29,7 +29,11 @@ EXPECTED_FILES = {
     "atomic_red_scoring.json",
     "test_samples_results.json",
     "README.md",
+    "neweventdataset_build_summary.json",
+    "cmdline_neweventdataset_sources.csv.gz",
 }
+# Pre-existing local scratch captures in data/results (untracked, not exports).
+SCRATCH_SUFFIX = "_engine_results.json"
 EXPECTED_COLUMN_COUNTS = {
     "memory_training_data": 8 + 55,
     "cmdline_training_data": 10,
@@ -163,7 +167,8 @@ def main() -> int:
 
     # 6 - directory hygiene ---------------------------------------------------
     print("\n6) Export directory contains only the expected files")
-    files = {p.name for p in OUT_DIR.iterdir() if p.is_file()}
+    all_files = {p.name for p in OUT_DIR.iterdir() if p.is_file()}
+    files = {name for name in all_files if not name.endswith(SCRATCH_SUFFIX)}
     dirs = [p.name for p in OUT_DIR.iterdir() if p.is_dir()]
     check("6) exact file set", files == EXPECTED_FILES,
           "" if files == EXPECTED_FILES else f"unexpected={files - EXPECTED_FILES} "

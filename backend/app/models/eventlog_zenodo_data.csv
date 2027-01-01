@@ -1,0 +1,15 @@
+host,window_start,window_minutes,auth,process,account,persistence,scripting,lateral,antiforensics,label,total_events,injection,process_access,script_block,service_install,task_register,defender,defender_config,wmi,log_clear,baseline_total_events,baseline_minutes,baseline_auth,baseline_process,baseline_account,baseline_persistence,baseline_scripting,baseline_lateral,baseline_antiforensics,baseline_injection,baseline_process_access,baseline_script_block,baseline_service_install,baseline_task_register,baseline_defender,baseline_defender_config,baseline_wmi,baseline_log_clear,source
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-06T12:00:00+00:00,240.0,4,30,0,2,0,0,1,0,69,0,0,0,2,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-06T16:00:00+00:00,240.0,7,4,0,0,0,0,0,0,48,0,0,0,0,0,0,0,0,0,69,240.0,4,30,0,2,0,0,1,0,0,0,2,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-06T20:00:00+00:00,240.0,4,4,0,0,0,0,26,0,53,0,0,0,0,0,0,0,0,0,48,240.0,7,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-07T00:00:00+00:00,240.0,7,31,0,0,0,0,2,0,65,0,0,0,0,0,0,0,0,0,53,240.0,4,4,0,0,0,0,26,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-07T04:00:00+00:00,240.0,6,4,0,0,0,0,0,0,47,0,0,0,0,0,0,0,0,0,65,240.0,7,31,0,0,0,0,2,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-07T08:00:00+00:00,240.0,5,4,0,0,0,0,2,0,34,0,0,0,0,0,0,0,0,0,47,240.0,6,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-10-Client.lab.local,2026-09-07T12:00:00+00:00,240.0,2,1,0,2,0,0,0,0,41,0,0,0,2,0,0,0,0,0,34,240.0,5,4,0,0,0,0,2,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-06T12:00:00+00:00,240.0,415,31,0,2,0,0,2,0,1021,0,0,0,2,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-06T16:00:00+00:00,240.0,579,4,0,0,0,0,0,0,1351,0,0,0,0,0,0,0,0,0,1021,240.0,415,31,0,2,0,0,2,0,0,0,2,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-06T20:00:00+00:00,240.0,577,5,0,3,0,0,0,0,1508,0,0,0,3,0,0,0,0,0,1351,240.0,579,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-07T00:00:00+00:00,240.0,590,33,0,0,0,0,2,0,1378,0,0,0,0,0,0,0,0,0,1508,240.0,577,5,0,3,0,0,0,0,0,0,3,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-07T04:00:00+00:00,240.0,578,4,0,0,0,0,39,0,1421,0,0,0,0,0,0,0,0,0,1378,240.0,590,33,0,0,0,0,2,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-07T08:00:00+00:00,240.0,579,4,0,0,0,0,5,0,1483,0,0,0,0,0,0,0,0,0,1421,240.0,578,4,0,0,0,0,39,0,0,0,0,0,0,0,0,0,zenodo-ad-2026
+zenodo-ad-2026/WIN-Server.lab.local,2026-09-07T12:00:00+00:00,240.0,172,1,0,0,0,0,0,0,424,0,0,0,0,0,0,0,0,0,1483,240.0,579,4,0,0,0,0,5,0,0,0,0,0,0,0,0,0,zenodo-ad-2026

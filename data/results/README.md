@@ -61,9 +61,24 @@ equal-length pre-window baseline. It is built from five sources:
   capture. These captures have no pre-window baseline and `window_minutes` is
   the observed first-to-last event span per host.
 
-Total training table: **6,049 rows** (3,620 malicious / 2,429 benign). Source
+neweventdataset rows are built read-in-place from
+`E:\AI-dataset\neweventdataset\` by `scripts/build_neweventdataset_sources.py`
+and merged by `process_eventlog_dataset.py`: AAU MalData 4,974 (Contagious
+2,490 malicious / Pure 2,483 benign + 1 Synthetic benign session; capture-level
+weak labels), SysRunLab 563 quality-pass reduced runs (448 ransomware / 115
+benign; run-level weak labels, grouped by `group_id`), EchoLake ART 1,653
+attack captures (native Windows Event XML), EVTX-to-MITRE 293 attack captures
+(raw EVTX), Zenodo 24h AD baseline 14 benign 4-hour windows. Host keys:
+`aau-maldata/<sample_key>`, `sysrunlab/<group_id>`, `echolake-art/<dataset>`,
+`evtx-to-mitre/<folder>/<stem>`, `zenodo-ad-2026/<host>`. Excluded:
+`edr` (synthetic generator), `data_cmd` (PowerShell scripts, domain mismatch,
+some shards AV-blocked), `Spark`, `Windows.tar.gz`, `Thunderbird`,
+`OpenStack`, `SSH`, `WinMET_volume_*.7z` (password-protected).
+
+Total training table: **13,546 rows** (8,504 malicious / 5,042 benign). Source
 rows: Windows-APT 488, Atomic Red Team 8, Atomic-EVTX 1,128, AInception 2,326,
-Splunk `attack_data` 1,789, OTRF Security-Datasets 310.
+Splunk `attack_data` 1,789, OTRF Security-Datasets 310, AAU MalData 4,974,
+SysRunLab 563, EchoLake ART 1,653, EVTX-to-MITRE 293, Zenodo baseline 14.
 
 `train_eventlog_xgb.py` derives the 26 model
 features (`feature_mode: "derived-v2"`) through
@@ -89,16 +104,19 @@ the corroboration policy in `backend/app/engines/policy.py`, which downgrades an
 uncorroborated aggregate score from MALICIOUS/CRITICAL to SUSPICIOUS/HIGH.
 
 Grouped CV mixes sources across folds, so it is not a cross-dataset estimate.
-The current 6,049-row model reaches grouped OOF ROC AUC 0.9891, PR AUC 0.9930,
-benign p95 0.5826, benign p99 0.9670, FPR@80 1.81% and recall@80 84.53%.
-A leave-one-source-out check run before the Splunk and Security-Datasets
-additions was much weaker (ROC AUC about 0.62 for SL300 v10, 0.59 for v7, 0.74
-for Windows-APT 2025, 0.65 for Atomic-EVTX and 0.33 for the 8-row Atomic Red
-Team set) and has not been re-run on the 6,049-row table: the model still
-learns source-specific benign behaviour. Treat the Atomic-EVTX, AInception,
-Splunk and Security-Datasets rows as additional benign/malicious diversity, not
-as proof that the model transfers to a new environment. The Security-Datasets
-rows are attack-only and add no benign examples. The 1,128 Atomic-EVTX rows form one host group,
+The current 13,546-row model reaches grouped OOF ROC AUC 0.9951, PR AUC 0.9970,
+benign p95 0.4825, benign p99 0.8369, FPR@80 1.27% and recall@80 92.25%.
+A leave-one-source-out check run before the Splunk, Security-Datasets and
+neweventdataset additions was much weaker (ROC AUC about 0.62 for SL300 v10,
+0.59 for v7, 0.74 for Windows-APT 2025, 0.65 for Atomic-EVTX and 0.33 for the
+8-row Atomic Red Team set) and has not been re-run on the 13,546-row table: the
+model still learns source-specific benign behaviour. Treat the Atomic-EVTX,
+AInception, Splunk, Security-Datasets and neweventdataset rows as additional
+benign/malicious diversity, not as proof that the model transfers to a new
+environment. EchoLake ART and EVTX-to-MITRE are attack-only; AAU and SysRunLab
+labels are capture/run-level weak labels. The previous 6,049-row table gave
+grouped OOF ROC AUC 0.9891, PR AUC 0.9930, benign p95 0.5826, p99 0.9670,
+FPR@80 1.81%, recall@80 84.53%. The 1,128 Atomic-EVTX rows form one host group,
 so the grouped CV fold for that VM is a held-out-machine estimate as well.
 
 `atomic_red_audit.json` records, per capture, the planned technique/tactic set,
@@ -124,8 +142,11 @@ block — the event-log counterpart of the memory engine's
 - per-indicator counts/rates and the host's preceding-window values,
 - `family_shifts`: family-composition changes against the host's own baseline.
 
-After adding the OTRF Security-Datasets attack-only rows, grouped OOF improved
-slightly and the external captures moved to Test1 93.17, Test2 92.75, Test3
+The external capture folder (`E:\test_sampiles`) is not present on this machine,
+so the 13,546-row model was not re-scored; the following is the previous
+scoring after the OTRF Security-Datasets retrain. After adding the OTRF
+Security-Datasets attack-only rows, grouped OOF improved slightly and the
+external captures moved to Test1 93.17, Test2 92.75, Test3
 87.06 (recovered from 76.89 SUSPICIOUS/BENIGN to MALICIOUS/CRITICAL) and Test4
 97.12, all MALICIOUS/CRITICAL with case verdict MALICIOUS. TestBenign rose from
 85.38 to 88.28 SUSPICIOUS/HIGH (case BENIGN under corroboration, up from 70.87
@@ -172,7 +193,7 @@ labelled memory training table, so it adds 0 memory training rows and the model
 stays trained on MalMem2022. The two local raw lab dumps have no labels and are
 not used for supervised training.
 
-## Command line (Cerberus Trace NLME)
+## Command line (Cerberus Trace NLME + neweventdataset)
 
 `scripts/build_cerberus_cmdline_dataset.py` reads
 `E:\AI-dataset\cerberus-trace-main.zip` in place: it joins the raw Sysmon Event
@@ -184,14 +205,27 @@ strings (3,148 rows) keep conflicting labels because they occur under both
 labels in the original source; they are recorded in the manifest, not
 relabelled.
 
+It merges `data/results/cmdline_neweventdataset_sources.csv.gz` (built by
+`scripts/build_neweventdataset_sources.py` from neweventdataset archives read in
+place): 195,837 real CommandLine rows — AAU MalData 183,738 Sysmon EID 1,
+EchoLake ART 11,251 Security 4688 / Sysmon EID 1, EVTX-to-MITRE 848 Sysmon EID 1
+/ Security 4688. Combined table: 216,793 rows (109,830 labelled 1 / 106,963
+labelled 0), 3,938 host/case groups, 26,940 distinct commands. AAU, EchoLake
+and EVTX-to-MITRE labels are capture-level weak labels, not event-confirmed
+malicious commands. No empty commands, no synthetic or rendered scripts.
+
 Columns: `command, label, host, case_id, capture_id, source, source_file, image,
-process_guid, event_time_utc`. No synthetic or rendered scripts are used.
+process_guid, event_time_utc`.
 
 `scripts/train_cmdline_xgb.py` extracts the 10 features through
 `CommandLineEngine.extract_features`, validates with grouped 5-fold CV by
-host/case_id (OOF ROC AUC 0.9960, PR AUC 0.9887), reports an explicit held-out
-host `WKSTN-5.COFFEE.LOCAL` (ROC AUC 0.9959, PR AUC 0.9907), then refits on all
-5 hosts. This is a same-dataset cross-host estimate, not an external test.
+host/case_id (OOF ROC AUC 0.9695, PR AUC 0.9644, accuracy 0.9258), reports an
+explicit held-out mixed-label host `WKSTN-5.COFFEE.LOCAL` (4,482 rows; ROC AUC
+0.9904, PR AUC 0.9608, accuracy 0.9183), then refits on all hosts. Adding the
+neweventdataset sources lowered grouped OOF from the Cerberus-only 0.9960
+(weak capture-level labels across sources); the held-out Cerberus host stays
+strong. This is a same-dataset cross-source/cross-host estimate, not an external
+test.
 
 ## Atomic-EVTX ingestion
 
@@ -314,7 +348,7 @@ supported. Raw images and archives are not imported.
 table. Result before the Atomic-EVTX addition (the minority was **malicious**:
 457 of 2,822), with SMOTE confined to the training side of each
 grouped-CV / leave-one-source-out split; these numbers are historical and were
-not re-run on the 6,049-row table:
+not re-run on the 13,546-row table:
 
 | | Grouped CV ROC | PR AUC | Recall@80 | FPR@80 | TestBenign | v10 LOSO | APT LOSO |
 |---|---|---|---|---|---|---|---|

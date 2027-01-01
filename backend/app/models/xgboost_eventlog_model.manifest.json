@@ -2,21 +2,21 @@
   "schema_version": 1,
   "engine": "eventlog",
   "provenance_source": "training_run",
-  "generated_at_utc": "2026-12-25T12:55:31Z",
-  "code_commit": "6c3d5de065d352c936c39fec3398775c6e62b3d0",
+  "generated_at_utc": "2027-01-01T11:32:18Z",
+  "code_commit": "83bf5b29970bb51903b6abaa9a542889238cd982",
   "model": {
     "path": "backend/app/models/xgboost_eventlog_model.json",
-    "sha256": "3315f2cde727450b76f75b749636b22fe62f29bbda786de6209303182aee3f1f",
-    "trained_at_utc": "2026-12-25T12:55:31Z"
+    "sha256": "d1fde0e4a47b7e058fa2337df946b49fdf9bfd887fd636ccc5476cb989b77b88",
+    "trained_at_utc": "2027-01-01T11:32:18Z"
   },
   "dataset": {
     "name": "eventlog_training_data",
     "path": "backend/app/models/eventlog_training_data.csv",
-    "sha256": "7c4a540b52c82a65c6055361cc6e6bef2a9229dd5f455c4ec12548617070b907",
-    "rows": 6049,
+    "sha256": "f4fc16ba274446f795a7e73c0d10389b00f0ac4729fb8604b8f344c9d01b3bfc",
+    "rows": 13546,
     "label_counts": {
-      "1": 3620,
-      "0": 2429
+      "1": 8504,
+      "0": 5042
     }
   },
   "features": {
@@ -53,8 +53,8 @@
   },
   "split": {
     "strategy": "stratified_group_kfold",
-    "train_rows": 4840,
-    "test_rows": 1209,
+    "train_rows": 10837,
+    "test_rows": 2709,
     "folds": 5,
     "fit_scope": "all_rows_refit",
     "case_aware": true,
@@ -74,24 +74,24 @@
     "n_jobs": -1
   },
   "metrics": {
-    "test_rows": 6049,
-    "accuracy": 0.9507356587865763,
-    "macro_f1": 0.9488175754333721,
-    "weighted_f1": 0.9507684185364175,
-    "precision_malicious": 0.9613888888888888,
-    "recall_malicious": 0.9560773480662983,
-    "f1_malicious": 0.9587257617728532,
-    "precision_benign": 0.9350755410371581,
-    "recall_benign": 0.9427748044462742,
-    "f1_benign": 0.938909389093891,
+    "test_rows": 13546,
+    "accuracy": 0.9672227963974606,
+    "macro_f1": 0.9648636858528808,
+    "weighted_f1": 0.96719053505668,
+    "precision_malicious": 0.9712347988774556,
+    "recall_malicious": 0.9767168391345249,
+    "f1_malicious": 0.973968105065666,
+    "precision_benign": 0.960352422907489,
+    "recall_benign": 0.9512098373661245,
+    "f1_benign": 0.9557592666400957,
     "confusion_matrix": {
-      "tn": 2290,
-      "fp": 139,
-      "fn": 159,
-      "tp": 3461
+      "tn": 4796,
+      "fp": 246,
+      "fn": 198,
+      "tp": 8306
     },
-    "roc_auc": 0.9891086980750553,
-    "pr_auc": 0.993028214472047
+    "roc_auc": 0.9951053903560049,
+    "pr_auc": 0.9970495128235674
   },
   "seed": 42,
   "notes": "Metrics are grouped out-of-fold by host; the saved model is refit on all rows. Verdict thresholds are calibrated from the benign out-of-fold distribution and never lowered below 80/65."

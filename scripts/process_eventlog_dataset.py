@@ -23,6 +23,13 @@ inference pipeline uses (``backend/app/parsers/eventlog_parser.py``):
    read in place (``eventlog_security_datasets_data.csv``). Windows host
    captures only, attack telemetry (label=1 per capture-host), duplicate inner
    logs counted once.
+7. neweventdataset rows - pre-built by ``build_neweventdataset_sources.py``
+   from archives under ``E:\\AI-dataset\\neweventdataset`` read in place:
+   AAU MalData Sysmon/ELK JSON (Contagious label 1, Pure label 0, Synthetic
+   benign session label 0), SysRunLab quality-pass reduced Sysmon runs
+   (ransomware label 1, benign label 0, grouped by sample group_id), EchoLake
+   ART native Windows Event XML (label 1), EVTX-to-MITRE raw EVTX (label 1)
+   and Zenodo 24h AD baseline windows (benign, label 0).
 
 The rows store raw family counts plus ``total_events``; ``train_eventlog_xgb.py``
 converts them to proportions (the model's ``feature_mode``).
@@ -66,6 +73,13 @@ SPLUNK_CSV = (
 SECURITY_CSV = (
     PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_security_datasets_data.csv"
 )
+NEWEVENT_CSVS = {
+    "aau-maldata": PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_aau_maldata.csv",
+    "sysrunlab-20261028": PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_sysrunlab_data.csv",
+    "echolake-art": PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_echolake_art_data.csv",
+    "evtx-to-mitre": PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_evtx_to_mitre_data.csv",
+    "zenodo-ad-2026": PROJECT_ROOT / "backend" / "app" / "models" / "eventlog_zenodo_data.csv",
+}
 
 INPUT_CANDIDATES = [
     PROJECT_ROOT / "dataset" / "windows-apt-2025" / "Windows-APT 2025 A Dataset for APT-Inspired Attack.zip",
@@ -398,6 +412,47 @@ def load_security_rows(path: Path) -> list[dict]:
     return rows
 
 
+def load_newevent_rows(paths: dict[str, Path]) -> dict[str, list[dict]]:
+    """Load pre-built neweventdataset rows, preserving their source tag."""
+    loaded: dict[str, list[dict]] = {}
+    for expected_source, path in paths.items():
+        rows: list[dict] = []
+        if not path.exists():
+            loaded[expected_source] = rows
+            continue
+        with open(path, "r", encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                source = (row.get("source") or "").strip()
+                if source != expected_source:
+                    continue
+                try:
+                    label = int(row["label"])
+                except (KeyError, ValueError):
+                    continue
+                rows.append({
+                    "host": row.get("host", expected_source),
+                    "window_start": row.get("window_start", ""),
+                    "window_minutes": row.get("window_minutes", ""),
+                    **{fam: _int(row, fam) for fam in FAMILIES},
+                    "label": label,
+                    "total_events": _int(row, "total_events"),
+                    **{signal: _int(row, signal) for signal in SIGNALS},
+                    "baseline_total_events": _int(row, "baseline_total_events"),
+                    "baseline_minutes": row.get("baseline_minutes", ""),
+                    **{
+                        f"baseline_{fam}": _int(row, f"baseline_{fam}")
+                        for fam in FAMILIES
+                    },
+                    **{
+                        f"baseline_{signal}": _int(row, f"baseline_{signal}")
+                        for signal in SIGNALS
+                    },
+                    "source": expected_source,
+                })
+        loaded[expected_source] = rows
+    return loaded
+
+
 def process(
     input_path: Path,
     kind: str,
@@ -408,6 +463,7 @@ def process(
     atomic_evtx_csv: Path | None = None,
     splunk_csv: Path | None = None,
     security_csv: Path | None = None,
+    newevent_csvs: dict[str, Path] | None = None,
 ) -> None:
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     apt_rows, stats = build_apt_rows(input_path, kind, hours)
@@ -420,6 +476,7 @@ def process(
     ainception_rows = load_ainception_rows(ainception_csv) if ainception_csv else []
     splunk_rows = load_splunk_rows(splunk_csv) if splunk_csv else []
     security_rows = load_security_rows(security_csv) if security_csv else []
+    newevent_rows = load_newevent_rows(newevent_csvs) if newevent_csvs else {}
 
     all_rows = (
         apt_rows
@@ -428,6 +485,7 @@ def process(
         + ainception_rows
         + splunk_rows
         + security_rows
+        + [row for rows in newevent_rows.values() for row in rows]
     )
     with open(output_csv, "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=OUTPUT_FIELDS)
@@ -447,6 +505,8 @@ def process(
     print(f"AInception rows    : {len(ainception_rows):,}")
     print(f"Splunk attack rows : {len(splunk_rows):,}")
     print(f"Security-DS rows   : {len(security_rows):,}")
+    for source in sorted(newevent_rows):
+        print(f"NewEvent {source:<14}: {len(newevent_rows[source]):,}")
     print(f"Total rows         : {len(all_rows):,} (label=1: {malicious:,}, label=0: {benign:,})")
     print(f"Output             : {output_csv}")
 
@@ -474,6 +534,7 @@ def main() -> None:
         Path(args.atomic_evtx_csv),
         Path(args.splunk_csv),
         Path(args.security_csv),
+        NEWEVENT_CSVS,
     )
 
 

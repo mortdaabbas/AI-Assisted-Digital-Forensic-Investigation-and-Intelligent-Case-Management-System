@@ -62,11 +62,12 @@ MODEL_VALIDATION = {
     "eventlog": (
         "validated_oof",
         "Grouped 5-fold out-of-fold by host only; no independent machine or "
-        "campaign holdout. Atomic captures are in-sample. Adding OTRF "
-        "Security-Datasets attack-only Windows captures (6,049 rows) raised "
-        "grouped OOF ROC AUC to 0.9891; Test3 recovered to 0.8706 "
-        "MALICIOUS/CRITICAL, while TestBenign rose to 0.8828 SUSPICIOUS "
-        "(case BENIGN under corroboration).",
+        "campaign holdout. Adding neweventdataset rows (AAU MalData, SysRunLab, "
+        "EchoLake ART, EVTX-to-MITRE, Zenodo baseline) grew the table to 13,546 "
+        "rows and raised grouped OOF ROC AUC to 0.9951, PR AUC 0.9970, "
+        "FPR@80 1.27%. AAU/SysRunLab labels are capture/run-level weak labels "
+        "and many new rows are attack-only; OOF is not a cross-dataset "
+        "generalisation estimate.",
     ),
     "memory": (
         "failed_test",
@@ -79,9 +80,13 @@ MODEL_VALIDATION = {
     ),
     "cmdline": (
         "validated_oof",
-        "Grouped 5-fold out-of-fold by host/case_id: ROC AUC 0.9960, PR AUC "
-        "0.9887; explicit held-out host WKSTN-5.COFFEE.LOCAL ROC AUC 0.9959. "
-        "Same-dataset host holdout only; no external command-line test capture.",
+        "Grouped 5-fold out-of-fold by host/case_id on 216,793 rows (Cerberus "
+        "Trace NLME + neweventdataset AAU MalData / EchoLake ART / "
+        "EVTX-to-MITRE): ROC AUC 0.9695, PR AUC 0.9644; explicit held-out host "
+        "WKSTN-5.COFFEE.LOCAL ROC AUC 0.9904, PR AUC 0.9608. AAU/attack-source "
+        "labels are capture-level weak labels; metrics are not a cross-dataset "
+        "generalisation estimate and no external command-line test capture was "
+        "scored.",
     ),
 }
 SUPPORTED_ENGINES = frozenset(MODEL_VALIDATION)
@@ -135,14 +140,19 @@ DATASET_REGISTRY: list[dict] = [
             "(atomic-evtx-main.zip) + AInception SL300 variants 7 and 10 "
             "(SL300_variant_7.zip, SL300_variant_10.zip) + Splunk attack_data "
             "archive (attack_data-master.zip) + OTRF Security-Datasets "
-            "archive (Security-Datasets-master.zip)"
+            "archive (Security-Datasets-master.zip) + neweventdataset archives "
+            "(malwareDatasets-main.zip, SysRunLab-dataset-20261028-public.zip, "
+            "echolake-datasets-main.zip, EVTX-to-MITRE-Attack-master.zip, "
+            "zenodo-package.zip) read in place"
         ),
         "origin_display": (
             "Windows-APT 2025 combined.csv + atomic-red-team + Atomic-EVTX "
             "archive (atomic-evtx-main.zip) + AInception SL300 variants 7 "
             "and 10 (SL300_variant_7.zip, SL300_variant_10.zip) + Splunk "
             "attack_data archive (attack_data-master.zip) + OTRF "
-            "Security-Datasets archive (Security-Datasets-master.zip)"
+            "Security-Datasets archive (Security-Datasets-master.zip) + "
+            "neweventdataset archives (AAU MalData, SysRunLab, EchoLake ART, "
+            "EVTX-to-MITRE, Zenodo baseline)"
         ),
     },
     {
@@ -170,11 +180,22 @@ DATASET_REGISTRY: list[dict] = [
         "engine": "cmdline",
         "path": "cerberus-trace-main.zip",
         "kind": "zip",
-        "origin": "cerberus-trace-main.zip",
-        "estimated_rows": 20956,
+        "origin": (
+            "cerberus-trace-main.zip + neweventdataset archives "
+            "(malwareDatasets-main.zip, echolake-datasets-main.zip, "
+            "EVTX-to-MITRE-Attack-master.zip) read in place"
+        ),
+        "origin_display": (
+            "cerberus-trace-main.zip (Cerberus Trace NLME) + neweventdataset "
+            "archives (AAU MalData, EchoLake ART, EVTX-to-MITRE)"
+        ),
+        "estimated_rows": 216793,
         "note": (
             "Cerberus Trace NLME Sysmon Event ID 1 command lines joined 1:1 "
-            "to original NLME.csv labels; grouped by host/case_id."
+            "to original NLME.csv event-level labels, plus real Sysmon EID 1 / "
+            "Security 4688 CommandLine rows from AAU MalData, EchoLake ART and "
+            "EVTX-to-MITRE (capture-level weak labels); grouped by "
+            "host/case_id."
         ),
     },
 ]

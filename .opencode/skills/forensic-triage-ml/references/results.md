@@ -5,17 +5,18 @@ scripts to reproduce; do not copy numbers into a new claim without re-running.
 
 ## Event Log
 
-Dataset: 6,049 rows, 3,620 malicious / 2,429 benign (after adding 310
-OTRF Security-Datasets attack rows to the 5,739-row table).
+Dataset: 13,546 rows, 8,504 malicious / 5,042 benign (6,049 previous rows plus
+7,497 neweventdataset rows: AAU MalData 4,974, SysRunLab 563, EchoLake ART
+1,653, EVTX-to-MITRE 293, Zenodo baseline 14).
 Model: `xgboost_eventlog_model.json`, `derived-v2`, 26 features.
 
 | Estimate | ROC AUC | PR AUC | Benign p95 | Benign p99 | FPR@80 | Recall@80 |
 |---|---|---|---|---|---|---|
-| Grouped 5-fold CV by host | 0.9891 | 0.9930 | 0.5826 | 0.9670 | 1.81% | 84.53% |
+| Grouped 5-fold CV by host | 0.9951 | 0.9970 | 0.4825 | 0.8369 | 1.27% | 92.25% |
 
-Leave-one-source-out (LOSO), **historical run before the Splunk and
-Security-Datasets additions** (not re-run on the 6,049-row table; Splunk and
-Security-Datasets are attack-only and would need their own LOSO checks):
+Leave-one-source-out (LOSO), **historical run before the Splunk,
+Security-Datasets and neweventdataset additions** (not re-run on the 13,546-row
+table; attack-only additions would need their own LOSO checks):
 
 | Held-out source | ROC AUC | Benign p95 | Malicious median | FPR@80 |
 |---|---|---|---|---|
@@ -26,12 +27,15 @@ Security-Datasets are attack-only and would need their own LOSO checks):
 | windows-apt-2025 | 0.7426 | 0.0015 | 0.0020 | 0.0% |
 
 Interpretation: grouped CV is not a cross-dataset estimate. The model learns
-source-specific benign behaviour. Atomic-EVTX, AInception, Splunk and
-Security-Datasets add diversity, not proof of transfer. Atomic-EVTX is one host
-group, so its OOF fold is also a held-out-machine check; the historical LOSO on
-that source is weak. Adding attack-only Splunk/Security-Datasets rows raised
-grouped OOF slightly, so the higher OOF must not be read as better
-generalisation; the Security-Datasets rows add no benign examples.
+source-specific benign behaviour. Atomic-EVTX, AInception, Splunk,
+Security-Datasets and neweventdataset add diversity, not proof of transfer.
+Atomic-EVTX is one host group, so its OOF fold is also a held-out-machine
+check; the historical LOSO on that source is weak. The neweventdataset rows
+include 3,666 attack-only captures (EchoLake ART, EVTX-to-MITRE), weak
+capture/run labels (AAU MalData, SysRunLab) and many unique host groups; the
+higher OOF must not be read as better generalisation. The previous 6,049-row
+table gave grouped OOF ROC AUC 0.9891, PR AUC 0.9930, benign p95 0.5826, p99
+0.9670, FPR@80 1.81%, recall@80 84.53%.
 
 Historical metrics before adding Atomic-EVTX (2,822 rows): grouped CV ROC 0.9386,
 PR 0.7897, benign p95 0.4410, p99 0.8494, FPR@80 1.40%, recall@80 43.3%; LOSO
@@ -39,7 +43,9 @@ v10 0.607, v7 0.635, Atomic Red 0.500, Windows-APT 0.761.
 
 ### Five external captures (Event Log)
 
-After the OTRF Security-Datasets retrain:
+The external capture folder (`E:\test_sampiles`) is not present on this machine,
+so the 13,546-row model was not re-scored. The table below is the previous
+scoring after the OTRF Security-Datasets retrain (6,049-row model):
 
 | Capture | Label | Probability | Risk | Verdict | Strong artefact |
 |---|---|---|---|---|---|
@@ -84,17 +90,25 @@ This is why same-machine claims must be tagged `holdout_same_machine_suspected`.
 
 ## Command Line
 
-Dataset: 20,956 real Sysmon EventID 1 command lines (4,780 malicious / 16,176
-benign) from Cerberus Trace NLME across 5 hosts; 5,174 distinct commands.
+Dataset: 216,793 real command lines (109,830 malicious / 106,963 benign) across
+3,938 host/case groups; 26,940 distinct commands. Sources: 20,956 Cerberus
+Trace NLME Sysmon EventID 1 event-level labels (5 hosts) plus 195,837
+neweventdataset commands (AAU MalData 183,738 capture-level weak labels,
+EchoLake ART 11,251, EVTX-to-MITRE 848; capture-level attack labels).
 Model: `xgboost_cmdline_model.json`, `cmdline-nlme-v1`, 10 features.
 
 | Estimate | Rows | ROC AUC | PR AUC | Accuracy | Malicious recall | Benign recall |
 |---|---|---|---|---|---|---|
-| Grouped 5-fold OOF by host/case_id | 20,956 | 0.9960 | 0.9887 | 0.9766 | 0.9347 | 0.9889 |
-| Held-out host WKSTN-5.COFFEE.LOCAL | 4,482 | 0.9959 | 0.9907 | 0.9596 | 0.9068 | 0.9835 |
+| Grouped 5-fold OOF by host/case_id | 216,793 | 0.9695 | 0.9644 | 0.9258 | 0.9750 | 0.8753 |
+| Held-out host WKSTN-5.COFFEE.LOCAL | 4,482 | 0.9904 | 0.9608 | 0.9183 | 0.9900 | 0.8860 |
 
-Saved model is refit on all 5 hosts after validation. This is a same-dataset
-cross-host estimate; no external command-line capture has been scored.
+Saved model is refit on all hosts after validation. Held-out host selection
+picks the largest host that carries both labels (Cerberus WKSTN-5); the
+neweventdataset hosts each carry a single capture-level label. The previous
+Cerberus-only 20,956-row model scored grouped OOF ROC AUC 0.9960 / PR AUC
+0.9887 / accuracy 0.9766 and held-out host ROC AUC 0.9959 / PR AUC 0.9907 /
+accuracy 0.9596. Adding cross-source weak labels lowered grouped OOF; treat the
+combined metric as same-dataset cross-source evidence, not an external test.
 
 ## Memory
 
