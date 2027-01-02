@@ -253,7 +253,7 @@ class ChangelogTests(unittest.TestCase):
         top = build_changelog.select_release(releases, "1.2.0-beta.2")
         self.assertEqual(top["version"], "1.2.0-beta.2")
         self.assertEqual(top["label"], "1.2.0beta.2")
-        self.assertEqual(len(top["changes"]), 8)
+        self.assertEqual(len(top["changes"]), 11)
         self.assertTrue(
             any("Behavior Trace" in change for change in top["changes"]),
             "top release must document the Behavior Trace engine",
@@ -269,6 +269,18 @@ class ChangelogTests(unittest.TestCase):
         self.assertTrue(
             any("IOC Lab page" in change for change in top["changes"]),
             "top release must document the IOC Lab page",
+        )
+        self.assertTrue(
+            any("Appearance settings" in change and "system tray" not in change for change in top["changes"]),
+            "top release must document the multi-theme appearance settings",
+        )
+        self.assertTrue(
+            any("system tray service" in change for change in top["changes"]),
+            "top release must document the system tray service",
+        )
+        self.assertTrue(
+            any("manual re-download" in change for change in top["changes"]),
+            "top release must tell existing 1.2.0-beta.2 installs to re-download",
         )
 
         updater_notes = build_changelog.render_updater_notes(top)
