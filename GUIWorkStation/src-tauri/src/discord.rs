@@ -196,6 +196,10 @@ pub fn activity_copy(token: &str) -> Option<ActivityCopy> {
             details: "In Trace Lab",
             state: "Working",
         },
+        "ioc_lab" => Copy {
+            details: "In IOC Lab",
+            state: "Local IOC matching",
+        },
         _ => return None,
     })
 }
@@ -511,6 +515,14 @@ mod tests {
             activity_copy("settings").expect("route token").state,
             "Local preferences"
         );
+        assert_eq!(
+            activity_copy("ioc_lab").expect("route token").details,
+            "In IOC Lab"
+        );
+        assert_eq!(
+            activity_copy("ioc_lab").expect("route token").state,
+            "Local IOC matching"
+        );
         assert!(activity_copy("Case Alpha").is_none());
         assert!(activity_copy("machine_test:secret-path").is_none());
         assert!(activity_copy("").is_none());
@@ -530,6 +542,7 @@ mod tests {
             "training",
             "test_bench",
             "trace_lab",
+            "ioc_lab",
             "models",
             "datasets",
             "database",
@@ -576,6 +589,7 @@ mod tests {
             "training",
             "test_bench",
             "trace_lab",
+            "ioc_lab",
             "models",
             "datasets",
             "database",

@@ -13,6 +13,13 @@ Sync is **manual**: it runs when the analyst clicks *Sync now* (Settings or
 TopBar) or switches the workspace in Settings. There is no background sync
 loop, no remote polling and no automatic upload of evidence, labels or scans.
 
+The offline IOC store (`<workspace>/data/ioc_store.db` by default) is
+deliberately outside both paths: local sync snapshots only the workspace
+database (`cases.db`) plus workstation `ws_*` tables, and Sync Data Packs carry
+only the allow-listed `cases.db`, model JSON and result JSON payloads. IOC
+feeds, indicators, observations and matches are never copied, purged, bundled
+or installed by sync or data packs.
+
 ---
 
 ## Local sync pipeline (`src-tauri/src/sync.rs`)
@@ -73,8 +80,11 @@ The source result JSON files in the project were scrubbed as well, so
 re-syncing cannot reintroduce removed engines. The clean seed
 (`src-tauri/resources/seed.db`) and browser preview (`public/dev-data.json`)
 are generated from the clean database and include an empty `trace_analyses`
-list (`ws_trace_analyses` is workstation-owned and starts empty); they carry no
-trace models, raw reports or feature stores.
+list (`ws_trace_analyses` is workstation-owned and starts empty) plus the
+explicitly activated trace model #23 (`xgboost_trace_model`, `validated_oof`)
+with its default registry entry and manifest, alongside the existing active
+models. They carry no raw WinMET/MALVADA reports, `.7z` archives or feature
+stores.
 
 ### Trace Lab library and sync
 
@@ -82,7 +92,9 @@ trace models, raw reports or feature stores.
 It follows the same rule as the other `ws_*` tables: local sync and data-pack
 merges **preserve** existing trace analysis rows from the live integrated
 database, while a pack's `payload/data/cases.db` cannot add, replace or read
-them. Trace analyses never enter the project/case database, are never written
+them (the activated trace model row and registry metadata do come from the
+source `cases.db`; the bundled seed ships model #23). Trace analyses never
+enter the project/case database, are never written
 into a signed Sync Data Pack by `.github/scripts/build_data_pack.py`, and are
 never imported into training automatically. A saved analysis is family-only
 local history (payload + optional family score), with `trace_analysis_saved` /
@@ -121,7 +133,8 @@ fixed zip timestamps (1980-01-01), built by `.github/scripts/build_data_pack.py`
 manifest.json
 manifest.json.sig
 payload/data/cases.db                         (required)
-payload/backend/app/models/<name>.json        (flat, *.json only)
+payload/backend/app/models/<name>.json        (flat, *.json only; includes the
+                                               activated xgboost_trace_model.json)
 payload/data/results/<any relative path>.json (*.json only)
 ```
 
@@ -147,9 +160,9 @@ and path traversal (`..`, absolute paths, `\`, `:`, NUL) are rejected.
 {
   "format": "forensic-sync-data-pack",
   "schema_version": 1,
-  "pack_version": "1.2.0-beta.1",
-  "app_version": "1.2.0-beta.1",
-  "created_at": "2026-12-18T00:00:00Z",
+  "pack_version": "1.2.0-beta.2",
+  "app_version": "1.2.0-beta.2",
+  "created_at": "2027-01-02T00:00:00Z",
   "source_commit": "<40-hex git sha or 'unknown'>",
   "thresholds": { "malicious": 80, "suspicious_high": 65, "suspicious_low": 55 },
   "notes": "…",
@@ -162,7 +175,9 @@ and path traversal (`..`, absolute paths, `\`, `:`, NUL) are rejected.
 `pack_version` and `app_version` are restricted to 1–80 characters from
 `[A-Za-z0-9._-+]`. `files` must list each file once, must include
 `payload/data/cases.db`, and the archive must contain exactly the listed
-entries plus `manifest.json` and `manifest.json.sig`.
+entries plus `manifest.json` and `manifest.json.sig`. The example shows the
+`1.2.0-beta.2` release pack; the earlier immutable `1.2.0-beta.1` pack remains
+published under `v1.2.0-beta.1`.
 
 ### Signature (`manifest.json.sig`)
 
@@ -270,7 +285,10 @@ pack.* button. Clicking it requires explicit confirmation and then calls
   explicitly selected local files.
 - Packs never carry or overwrite the local Trace Lab library (`ws_trace_analyses`)
   or raw WinMET/MALVADA reports/feature stores; preserved trace analyses come
-  only from the analyst's existing integrated database.
+  only from the analyst's existing integrated database. A pack does carry the
+  activated `xgboost_trace_model.json` artifact under
+  `payload/backend/app/models/` like other deployed model JSON files; it is
+  hash-verified and never executed.
 - Packs do not certify truth or replace analyst judgement; they carry clean
   snapshots signed by the project's release key.
 

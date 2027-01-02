@@ -5,9 +5,13 @@ The Rust host spawns the Python engine as a one-shot stdio worker **per job**
 JSON event lines come out on stdout; diagnostics go to stderr. Nothing is
 written to stdout except protocol lines.
 
-The engine performs ML/parser/acquisition work only. It never writes to the
-integrated workstation database; Rust validates the `result` event, persists
-job state/results, appends audit entries and re-emits events to the UI.
+The engine performs ML/parser/acquisition and offline IOC work only. It never
+writes to the integrated workstation database; Rust validates the `result`
+event, persists job state/results, appends audit entries and re-emits events to
+the UI. The IOC layer keeps its own user-local SQLite store
+(`<workspace>/data/ioc_store.db` by default), and its read-only `ioc_status` /
+`ioc_query` actions are one-shot requests that are neither persisted in
+`ws_jobs` nor audited (see [IOC_LAYER.md](IOC_LAYER.md)).
 
 ---
 
@@ -128,18 +132,43 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
     ]
   },
   "ioc": {
-    "store_schema": "ioc-store-v1",
+    "store_schema": "ioc-store-v2",
+    "query_schema": "ioc-query-v1",
     "local_only": true,
     "network_calls": 0,
     "deterministic": true,
     "trains_models": false,
+    "writes_integrated_db": false,
     "indicator_types": ["sha256"],
     "feed_formats": [
       "malwarebazaar_sha256",
       "malwarebazaar_recent",
       "generic_csv",
       "generic_json"
-    ]
+    ],
+    "import_filters": [
+      "families",
+      "tags",
+      "file_types",
+      "min_confidence",
+      "seen_since",
+      "seen_until",
+      "limit"
+    ],
+    "scan_filters": [
+      "include_patterns",
+      "exclude_patterns",
+      "scan_content",
+      "hash_artifacts",
+      "max_files",
+      "families",
+      "tags",
+      "file_types",
+      "min_confidence",
+      "source_feed"
+    ],
+    "query_targets": ["indicators", "matches"],
+    "read_only_actions": ["ioc_status", "ioc_query"]
   },
   "reasons": [
     "Volatility 3 (vol) is not installed; existing memory images are reported as an unavailable source."
@@ -189,6 +218,13 @@ state lives in `src/store/jobs.ts` and is rendered by `JobConsole`.
   that extraction needs no model (`extract_requires_model: false`), that family
   scoring requires an active `trace` model (`scoring_requires_active_model:
   true`), and the supported label-source modes plus `auto` precedence.
+- The `ioc` block is also static contract metadata: it reports the
+  `ioc-store-v2` store schema and `ioc-query-v1` query schema,
+  `local_only: true`, `network_calls: 0`, `deterministic: true`,
+  `trains_models: false`, `writes_integrated_db: false`, the supported
+  indicator type, feed formats, import and scan filter keys, query targets and
+  the read-only one-shot action names. The probe never creates or opens the
+  IOC store.
 - Every unavailable capability is explained in `reasons`; nothing is reported
   as available unless it actually is.
 
@@ -462,8 +498,10 @@ default 8, clamped 1–20.
 - **Active model required:** uses `active_models(conn, "trace")`; if none is
   registered the job fails with an explicit error noting that Trace Lab
   extraction still works without a model and a trace model must be registered
-  and activated before family scoring. Multiple active trace rows produce a
-  warning and the latest id is used.
+  and activated before family scoring. The bundled seed ships trace model #23
+  (`xgboost_trace_model`, 301 families) activated, so family scoring is
+  available immediately in the supplied workspace. Multiple active trace rows
+  produce a warning and the latest id is used.
 - **Model contract:** feature list must exactly equal the 84
   `trace-behavior-v1` feature names in order; class names come from booster
   attr `trace_class_names` then manifest `features.classes`; schema must be
@@ -482,6 +520,137 @@ default 8, clamped 1–20.
 - **Family-only semantics:** no verdict, threat level or risk score is emitted;
   the `80/65/55` thresholds do not apply; Rust persistence rejects those keys.
   The job is not used by Machine Test or Test Bench.
+
+### `ioc_import` — local IOC feed import (persisted sidecar job)
+
+```json
+{
+  "source_path": "D:\\feeds\\recent.csv",
+  "format": "auto",
+  "source": "malwarebazaar",
+  "store_path": "<optional override>",
+  "filters": {
+    "families": ["AgentTesla"],
+    "tags": ["exe"],
+    "file_types": ["exe"],
+    "min_confidence": 70,
+    "seen_since": "2027-01-01",
+    "seen_until": "2027-01-02",
+    "limit": 500
+  }
+}
+```
+
+`path` is accepted as an alias of `source_path`. `format` is `auto` (default)
+or `malwarebazaar_sha256`, `malwarebazaar_recent`, `generic_csv`,
+`generic_json`. Unknown formats/keys fail closed. Top-level filter keys override
+nested `filters`. The default store is `<workspace>/data/ioc_store.db`
+(override `IOC_STORE_PATH`, payload `store_path`; relative store/source paths
+resolve against workspace/project roots). Import creates/migrates the store to
+`ioc-store-v2`.
+
+- **Formats:** `malwarebazaar_sha256` (plain or `.zip` `full_sha256.txt` hash
+  list), `malwarebazaar_recent` (`recent.csv`, 14 positional fields),
+  `generic_csv` and `generic_json`.
+- **Import filters:** `families`, `tags`, `file_types` (any-of lowercased
+  lists), `min_confidence` (0–100), `seen_since` / `seen_until` (ISO-8601/date
+  normalised to UTC, date-only `seen_until` = end of day, compared against
+  `last_seen` else `first_seen`, rows without either filtered when active;
+  `seen_since > seen_until` rejected), `limit` (≥ 1). Unknown keys rejected.
+  `malwarebazaar_sha256` rows have no enrichment metadata, so only `limit` is
+  accepted with an explicit error.
+- **Idempotency:** unique by `(source, feed_format, source_sha256,
+  filter_sha256)` where `filter_sha256` hashes canonical compact sorted UTF-8
+  JSON (`{}` unfiltered). Re-import with the same source/format/filter digest
+  returns the existing feed (`already_imported: true`); a different filter set
+  creates a new feed row.
+- **Result (`ioc-import-v1`):** feed metadata (id, source, format, source path
+  and SHA-256/bytes, feed/import timestamps, `filters`, `filter_sha256`),
+  counts (`rows_seen`, `rows_added`, `rows_updated`, `rows_skipped`,
+  `rows_filtered`), `warnings`, `already_imported`, `store_path`,
+  `store_counts`; `local_only: true`, `network_calls: 0`.
+
+### `ioc_scan` — evidence hash extraction and matching (persisted sidecar job)
+
+```json
+{
+  "path": "D:\\evidence\\folder",
+  "case_name": "CASE-001",
+  "hash_artifacts": true,
+  "scan_content": true,
+  "max_files": 20000,
+  "include_patterns": ["*.exe", "sub/**/*.bin"],
+  "exclude_patterns": ["*.log"],
+  "store_path": "<optional override>",
+  "filters": {
+    "families": ["AgentTesla"],
+    "tags": ["exe"],
+    "file_types": ["exe"],
+    "min_confidence": 60,
+    "source_feed": ["malwarebazaar"]
+  }
+}
+```
+
+`path` is a file or folder; `paths` accepts a list. The local store must
+already exist. Unknown filter keys fail closed; top-level match filter keys
+override nested `filters`.
+
+- **Scan controls:** `hash_artifacts` (default `true`; file SHA-256 up to
+  256 MiB), `scan_content` (default `true`; 64-hex SHA-256 extraction up to
+  64 MiB in 1 MiB chunks with boundary carry and dedup), `max_files` (≥ 1,
+  default 20,000; excess files counted in `files_skipped`),
+  `include_patterns`/`exclude_patterns` (case-insensitive globs against
+  filename and relative POSIX path; exclude wins; excluded files counted in
+  `files_filtered` and never hashed or scanned).
+- **Match filters:** `families`, `tags`, `file_types`, `min_confidence`
+  (0–100), `source_feed`. Every observed hash is still recorded in
+  `ioc_observations`; hashes matching an indicator that fail a filter suppress
+  findings and `ioc_matches` rows and count in `filtered_hashes` /
+  `filtered_observations`.
+- **Result (`ioc-match-v1`):** deterministic JSON report with `store_path`,
+  `case_name`, `inputs`, normalised `filters`, `summary` (`files_scanned`,
+  `files_hashed`, `files_skipped`, `files_filtered`, `hashes_observed`,
+  `matched_hashes`, `matched_observations`, `filtered_hashes`,
+  `filtered_observations`, `unmatched_hashes`), sorted `findings` (indicator +
+  observations with path, kind, line/offset, context), sorted
+  `unmatched_hashes`, bounded `warnings`, `generated_at`, plus
+  `report_markdown` rendered by `render_ioc_markdown()`; `local_only: true`,
+  `network_calls: 0`. It never changes Machine Test, Test Bench or Trace Lab
+  results.
+
+### One-shot read-only IOC actions (not persisted jobs)
+
+`ioc_status` and `ioc_query` are handled by `run_ioc_status` / `run_ioc_query`
+in `ioc_layer.py` but are **not** in `jobs.rs::ALLOWED_KINDS`. Rust's
+`ioc_store_status` (sends `{}`) and `ioc_query_store` (validates a JSON object
+query) run them through the same sidecar stdio transport via
+`run_oneshot_engine_request` with a unique `oneshot-<uuid>` id and
+`spawn_blocking` + `require_elevated`. Output parsing requires a clean exit, a
+`result` event, no `error` event and `done.ok != false`. Neither action writes
+`ws_jobs`, `workstation.db` or the IOC store.
+
+- **`ioc_status` (`ioc-status-v1`):** `store_path`, `exists`, `schema_version`,
+  `feeds` (with parsed filters/counts/filter digest), `counts` (`indicators`,
+  `sha256`, `families`, `observations`, `matches`) and `facets` (`families`,
+  `tags`, `file_types`, `source_feeds`). A missing store returns
+  `exists: false` with zero/empty values and creates nothing.
+- **`ioc_query` (`ioc-query-v1`):** payload `{ "target": "indicators" |
+  "matches", "store_path"?, "filters"?, "sort"?, "limit"?, "offset"? }` plus
+  top-level filter keys (override nested). `limit` defaults to 100 and is
+  clamped to 500; `offset` ≥ 0. Indicator filters: `hash_prefix`, `family`,
+  `tag`, `file_type`, `source_feed`, `min_confidence`; indicator sorts: `hash`
+  (default), `hash_desc`, `family`, `family_desc`, `file_type`, `file_type_desc`,
+  `confidence`, `confidence_desc`, `first_seen`, `first_seen_desc`, `last_seen`,
+  `last_seen_desc`, `source_feed`, `source_feed_desc`, `updated_at`,
+  `updated_at_desc`. Match filters: `case_name`, `hash_prefix`, `family`,
+  `tag`, `file_type`, `min_confidence`, `evidence_kind` (`file_sha256` /
+  `content_sha256`), `evidence_path`, `created_from`, `created_to`; match sorts:
+  `newest` (default), `oldest`, `hash`, `hash_desc`, `family`, `family_desc`,
+  `confidence`, `confidence_desc`, `case_name`, `case_name_desc`. Unknown
+  filters/sorts/targets fail closed. A missing store returns an empty page with
+  `store_exists: false` without creating a database. Result includes `total`,
+  `count`, `limit`, `offset`, `sort`, normalised `filters` and `items`.
 
 ---
 
@@ -516,8 +685,9 @@ from threshold mapping by design. See [TRACE_LAB.md](TRACE_LAB.md).
 - Engine predictions are never used as labels for training. `train` consumes
   only the CSV selected in Training Studio (normally a versioned CSV staged
   from analyst labels).
-- Training produces candidates only. Promotion is an explicit future analyst
-  action; nothing auto-promotes on training completion.
+- Training produces candidates only. Promotion is an explicit analyst action
+  and nothing auto-promotes on training completion; the bundled seed ships
+  trace model #23 from an explicit promotion decision for `1.2.0-beta.2`.
 - Behavior Trace labels come only from the supplied WinMET/MALVADA feature
   store, consensus label file, embedded report metadata or an explicit label
   map; engine predictions are never written back as training labels. Trace
@@ -544,7 +714,7 @@ from threshold mapping by design. See [TRACE_LAB.md](TRACE_LAB.md).
 '{"job_id":"job-demo","action":"capabilities"}' | ..\.venv\Scripts\python.exe GUIWorkStation\engine\__main__.py
 ```
 
-Full engine unit tests (228 tests):
+Full engine unit tests (257 tests):
 
 ```powershell
 .venv\Scripts\python.exe -m unittest discover -s GUIWorkStation\engine\tests -v

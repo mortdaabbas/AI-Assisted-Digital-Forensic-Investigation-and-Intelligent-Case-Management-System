@@ -4,6 +4,7 @@ import {
   BookOpenText,
   Boxes,
   BrainCircuit,
+  Crosshair,
   Database,
   FileSearch,
   Fingerprint,
@@ -55,6 +56,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/training", label: "Training Studio", icon: <BrainCircuit className="h-[17px] w-[17px]" /> },
       { to: "/test-bench", label: "Test Bench", icon: <FlaskConical className="h-[17px] w-[17px]" /> },
       { to: "/trace-lab", label: "Trace Lab", icon: <Fingerprint className="h-[17px] w-[17px]" /> },
+      { to: "/ioc-lab", label: "IOC Lab", icon: <Crosshair className="h-[17px] w-[17px]" /> },
       { to: "/models", label: "Model Vault", icon: <ShieldCheck className="h-[17px] w-[17px]" /> },
       { to: "/datasets", label: "Datasets", icon: <Database className="h-[17px] w-[17px]" /> },
     ],
@@ -140,7 +142,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span>AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</span>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-mist-500">
-          <span>Workstation v{data?.app.display_version || "1.2.0beta"}</span>
+          <span>Workstation v{data?.app.display_version || "1.2.0beta.2"}</span>
           <span className="font-mono">{data?.health?.integrity === "ok" ? "DB integrity OK" : "check health"}</span>
         </div>
         <div className="mt-2 flex items-center justify-between text-[10px] text-mist-500">

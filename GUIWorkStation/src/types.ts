@@ -16,6 +16,7 @@ export type DiscordActivityToken =
   | "training"
   | "test_bench"
   | "trace_lab"
+  | "ioc_lab"
   | "models"
   | "datasets"
   | "database"
@@ -1011,4 +1012,210 @@ export interface BootstrapData {
   trace_analyses: TraceAnalysis[];
   jobs: JobRecord[];
   audit_log?: AuditLogEntry[];
+}
+
+/**
+ * Local-only IOC layer (`docs/IOC_LAYER.md`). The store is a user-local SQLite
+ * file: no network calls, no IOC data bundled in the repository or seed
+ * database, and the integrated `cases.db` is never written.
+ */
+export interface IocFeedFilters {
+  families?: string[];
+  tags?: string[];
+  file_types?: string[];
+  min_confidence?: number;
+  seen_since?: string;
+  seen_until?: string;
+  limit?: number;
+}
+
+export interface IocCounts {
+  indicators: number;
+  sha256: number;
+  families: number;
+  observations: number;
+  matches: number;
+}
+
+export interface IocFeedRecord {
+  id: number;
+  source: string;
+  feed_format: string;
+  source_path?: string | null;
+  source_sha256?: string | null;
+  source_bytes?: number | null;
+  feed_timestamp?: string | null;
+  imported_at: string;
+  rows_seen: number;
+  rows_added: number;
+  rows_updated: number;
+  rows_skipped: number;
+  rows_filtered: number;
+  filters: IocFeedFilters;
+  filter_sha256: string;
+  warnings: string[];
+  metadata: Record<string, unknown>;
+}
+
+export interface IocFacets {
+  families: string[];
+  tags: string[];
+  file_types: string[];
+  source_feeds: string[];
+}
+
+export interface IocStoreStatus {
+  schema: string;
+  local_only: boolean;
+  network_calls: number;
+  read_only: boolean;
+  store_path: string;
+  exists: boolean;
+  schema_version: string;
+  feeds: IocFeedRecord[];
+  counts: IocCounts;
+  facets: IocFacets;
+}
+
+export interface IocIndicator {
+  id?: number;
+  type: string;
+  value: string;
+  malware_family?: string | null;
+  signature?: string | null;
+  file_type?: string | null;
+  mime_type?: string | null;
+  tags: string[];
+  confidence?: number | null;
+  first_seen?: string | null;
+  last_seen?: string | null;
+  source_feed?: string | null;
+  reference?: string | null;
+  extra?: Record<string, unknown>;
+  reporter?: string | null;
+  imported_at?: string;
+  updated_at?: string;
+}
+
+export interface IocMatchRecord {
+  id: number;
+  match_id: number;
+  observation_id: number;
+  indicator_id: number;
+  match_type: string;
+  match_value: string;
+  malware_family?: string | null;
+  file_type?: string | null;
+  tags: string[];
+  confidence?: number | null;
+  created_at: string;
+  case_name: string;
+  evidence_path: string;
+  evidence_sha256?: string | null;
+  evidence_kind: string;
+  artifact_name: string;
+  line_number?: number | null;
+  byte_offset?: number | null;
+  context?: string | null;
+  observed_at?: string | null;
+  source_feed?: string | null;
+  reference?: string | null;
+}
+
+export interface IocQueryResult<T> {
+  schema: string;
+  local_only: boolean;
+  network_calls: number;
+  read_only: boolean;
+  target: string;
+  store_path: string;
+  store_exists: boolean;
+  total: number;
+  count: number;
+  limit: number;
+  offset: number;
+  sort: string;
+  filters: Record<string, unknown>;
+  items: T[];
+}
+
+export interface IocImportResult {
+  schema: string;
+  local_only: boolean;
+  store_path: string;
+  already_imported: boolean;
+  feed_id: number;
+  source: string;
+  format: string;
+  source_path?: string | null;
+  source_sha256?: string | null;
+  source_bytes?: number | null;
+  feed_timestamp?: string | null;
+  imported_at: string;
+  filters: IocFeedFilters;
+  filter_sha256: string;
+  rows_seen: number;
+  rows_added: number;
+  rows_updated: number;
+  rows_skipped: number;
+  rows_filtered: number;
+  warnings: string[];
+  store_counts: IocCounts;
+}
+
+export interface IocObservation {
+  evidence_path: string;
+  evidence_sha256?: string | null;
+  artifact_name: string;
+  evidence_kind: string;
+  line_number?: number | null;
+  byte_offset?: number | null;
+  context?: string | null;
+}
+
+export interface IocFinding {
+  indicator: IocIndicator;
+  observations: IocObservation[];
+}
+
+export interface IocScanFilters {
+  include_patterns: string[];
+  exclude_patterns: string[];
+  hash_artifacts: boolean;
+  scan_content: boolean;
+  max_files: number;
+  families: string[];
+  tags: string[];
+  file_types: string[];
+  min_confidence: number | null;
+  source_feed: string[];
+}
+
+export interface IocScanSummary {
+  files_scanned: number;
+  files_hashed: number;
+  files_skipped: number;
+  files_filtered: number;
+  hashes_observed: number;
+  matched_hashes: number;
+  matched_observations: number;
+  filtered_hashes: number;
+  filtered_observations: number;
+  unmatched_hashes: number;
+}
+
+export interface IocScanResult {
+  schema: string;
+  local_only: boolean;
+  network_calls: number;
+  store_path: string;
+  case_name?: string | null;
+  inputs: string[];
+  filters: IocScanFilters;
+  summary: IocScanSummary;
+  findings: IocFinding[];
+  unmatched_hashes: string[];
+  warnings: string[];
+  generated_at: string;
+  report_markdown?: string;
 }

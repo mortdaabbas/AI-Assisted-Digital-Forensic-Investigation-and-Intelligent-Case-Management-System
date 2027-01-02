@@ -209,3 +209,105 @@ describe("api trace analysis persistence", () => {
     expect(invoke.mock.calls[1]?.[1]).toEqual({ analysisId: "trace-abc" });
   });
 });
+
+describe("api local IOC layer", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__TAURI_INTERNALS__;
+  });
+
+  it("returns honest empty read-only stubs in browser preview", async () => {
+    const status = await api.iocStatus();
+    expect(status).toMatchObject({
+      schema: "ioc-status-v1",
+      local_only: true,
+      network_calls: 0,
+      read_only: true,
+      exists: false,
+      schema_version: "ioc-store-v2",
+      feeds: [],
+    });
+    expect(status.counts).toEqual({
+      indicators: 0,
+      sha256: 0,
+      families: 0,
+      observations: 0,
+      matches: 0,
+    });
+    expect(status.facets).toEqual({ families: [], tags: [], file_types: [], source_feeds: [] });
+
+    const firstPage = await api.iocQuery({ target: "indicators", filters: {}, limit: 25, offset: 0 });
+    expect(firstPage).toMatchObject({
+      schema: "ioc-query-v1",
+      local_only: true,
+      network_calls: 0,
+      read_only: true,
+      target: "indicators",
+      store_exists: false,
+      total: 0,
+      count: 0,
+      limit: 25,
+      offset: 0,
+      sort: "hash",
+      items: [],
+    });
+
+    const matches = await api.iocQuery({ target: "matches", limit: 10, offset: 20 });
+    expect(matches).toMatchObject({
+      target: "matches",
+      store_exists: false,
+      limit: 10,
+      offset: 20,
+      sort: "newest",
+      items: [],
+    });
+  });
+
+  it("invokes the one-shot read-only IOC commands with the expected argument names", async () => {
+    const status = {
+      schema: "ioc-status-v1",
+      local_only: true,
+      network_calls: 0,
+      read_only: true,
+      store_path: "C:/ws/data/ioc_store.db",
+      exists: false,
+      schema_version: "ioc-store-v2",
+      feeds: [],
+      counts: { indicators: 0, sha256: 0, families: 0, observations: 0, matches: 0 },
+      facets: { families: [], tags: [], file_types: [], source_feeds: [] },
+    };
+    const page = {
+      schema: "ioc-query-v1",
+      local_only: true,
+      network_calls: 0,
+      read_only: true,
+      target: "indicators",
+      store_path: "C:/ws/data/ioc_store.db",
+      store_exists: false,
+      total: 0,
+      count: 0,
+      limit: 25,
+      offset: 0,
+      sort: "hash",
+      filters: {},
+      items: [],
+    };
+    const invoke = vi.fn(async (command: string, _args?: unknown) => {
+      if (command === "ioc_store_status") return status;
+      if (command === "ioc_query_store") return page;
+      throw new Error(`unexpected command: ${command}`);
+    });
+    window.__TAURI_INTERNALS__ = {
+      invoke,
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    await expect(api.iocStatus()).resolves.toEqual(status);
+    expect(invoke.mock.calls[0]?.[0]).toBe("ioc_store_status");
+    expect(invoke.mock.calls[0]?.[1]).toEqual({});
+
+    const query = { target: "indicators", filters: { family: "AgentTesla" }, limit: 25, offset: 0 };
+    await expect(api.iocQuery(query)).resolves.toEqual(page);
+    expect(invoke.mock.calls[1]?.[0]).toBe("ioc_query_store");
+    expect(invoke.mock.calls[1]?.[1]).toEqual({ query });
+  });
+});

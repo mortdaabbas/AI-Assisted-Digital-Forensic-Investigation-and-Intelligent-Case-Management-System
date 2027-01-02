@@ -32,6 +32,10 @@ const ALLOWED_KINDS: [&str; 9] = [
     "ioc_scan",
 ];
 
+/// One-shot read-only actions handled outside the persisted job system.
+const IOC_STATUS_KIND: &str = "ioc_status";
+const IOC_QUERY_KIND: &str = "ioc_query";
+
 pub enum EngineRuntime {
     Binary(PathBuf),
     Python { program: PathBuf, script: PathBuf },
@@ -158,6 +162,27 @@ fn title_for_kind(kind: &str) -> String {
         other => other,
     }
     .to_string()
+}
+
+fn engine_job_request(
+    job_id: &str,
+    kind: &str,
+    payload: Value,
+    project_root: &Path,
+    db_path: &Path,
+    model_roots: Vec<String>,
+    code_commit: &str,
+) -> Value {
+    json!({
+        "job_id": job_id,
+        "kind": kind,
+        "payload": payload,
+        "workspace": project_root.to_string_lossy(),
+        "project_root": project_root.to_string_lossy(),
+        "db_path": db_path.to_string_lossy(),
+        "model_roots": model_roots,
+        "code_commit": if code_commit.is_empty() { Value::Null } else { Value::String(code_commit.to_string()) },
+    })
 }
 
 fn persist_job_start(
@@ -568,16 +593,15 @@ pub fn start_job(
         .into_iter()
         .map(|path| path.to_string_lossy().to_string())
         .collect();
-    let request = json!({
-        "job_id": job_id,
-        "kind": kind,
-        "payload": payload,
-        "workspace": project_root.to_string_lossy(),
-        "project_root": project_root.to_string_lossy(),
-        "db_path": state.db_path.to_string_lossy(),
-        "model_roots": model_roots,
-        "code_commit": if code_commit.is_empty() { Value::Null } else { Value::String(code_commit) },
-    });
+    let request = engine_job_request(
+        &job_id,
+        &kind,
+        payload,
+        &project_root,
+        &state.db_path,
+        model_roots,
+        &code_commit,
+    );
     let request_line = serde_json::to_string(&request)
         .map_err(|e| format!("Could not encode the engine request: {e}"))?;
 
@@ -1007,6 +1031,167 @@ pub async fn machine_capabilities(
     .map_err(|e| format!("The capability probe could not be joined: {e}"))?
 }
 
+// ---------------------------------------------------------------------------
+// Read-only one-shot engine requests (IOC status and query)
+// ---------------------------------------------------------------------------
+fn engine_stderr_summary(stderr: &str, exit_ok: bool) -> String {
+    let tail: Vec<&str> = stderr.lines().rev().take(6).collect();
+    let tail = tail.into_iter().rev().collect::<Vec<_>>().join(" | ");
+    match (tail.is_empty(), exit_ok) {
+        (true, true) => "engine exited cleanly".to_string(),
+        (true, false) => "engine exited with an error status".to_string(),
+        (false, true) => tail,
+        (false, false) => format!("engine exited with an error status; stderr: {tail}"),
+    }
+}
+
+/// Parse the sidecar JSON-lines stream for a one-shot request. Returns the
+/// `result` payload only when the stream reported no error and completed ok.
+fn parse_oneshot_engine_output(
+    stdout: &str,
+    stderr: &str,
+    exit_ok: bool,
+    label: &str,
+) -> Result<Value, String> {
+    let mut result: Option<Value> = None;
+    let mut reported_error: Option<String> = None;
+    let mut done_ok: Option<bool> = None;
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
+        match value.get("type").and_then(Value::as_str) {
+            Some("result") => {
+                result = value.get("data").cloned();
+            }
+            Some("error") => {
+                reported_error = Some(
+                    value
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("unknown engine error")
+                        .to_string(),
+                );
+            }
+            Some("done") => {
+                done_ok = value.get("ok").and_then(Value::as_bool);
+            }
+            _ => {}
+        }
+    }
+    if let Some(message) = reported_error {
+        return Err(format!("{label} failed: {message}"));
+    }
+    match result {
+        Some(data) if exit_ok && done_ok != Some(false) => Ok(data),
+        Some(_) => Err(format!(
+            "{label} did not complete cleanly: {}",
+            engine_stderr_summary(stderr, exit_ok)
+        )),
+        None => Err(format!(
+            "{label} returned no result: {}",
+            engine_stderr_summary(stderr, exit_ok)
+        )),
+    }
+}
+
+fn run_oneshot_engine_request(
+    state: &AppState,
+    kind: &str,
+    payload: Value,
+) -> Result<Value, String> {
+    let project_root = state.project_root();
+    let runtime = resolve_engine_runtime(
+        state.resource_dir.as_deref(),
+        &project_root,
+        &state.data_dir,
+    )?;
+    let job_id = format!("oneshot-{}", uuid::Uuid::new_v4().simple());
+    let code_commit = git_commit(&project_root).unwrap_or_default();
+    let model_roots: Vec<String> = model_resource_dirs(state.resource_dir.as_deref())
+        .into_iter()
+        .map(|path| path.to_string_lossy().to_string())
+        .collect();
+    let request = engine_job_request(
+        &job_id,
+        kind,
+        payload,
+        &project_root,
+        &state.db_path,
+        model_roots,
+        &code_commit,
+    );
+    let request_line = serde_json::to_string(&request)
+        .map_err(|e| format!("Could not encode the engine request: {e}"))?;
+    let mut command = runtime.command();
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if project_root.is_dir() {
+        command.current_dir(&project_root);
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("Could not start the Python engine sidecar: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let write_result = stdin
+            .write_all(format!("{request_line}\n").as_bytes())
+            .and_then(|_| stdin.flush());
+        if let Err(error) = write_result {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("Could not send the request to the Python engine: {error}"));
+        }
+    } else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("The Python engine did not expose a stdin pipe.".to_string());
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("Could not wait for the Python engine sidecar: {e}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let label = match kind {
+        IOC_QUERY_KIND => "IOC query",
+        IOC_STATUS_KIND => "IOC store status",
+        _ => "Engine request",
+    };
+    parse_oneshot_engine_output(&stdout, &stderr, output.status.success(), label)
+}
+
+#[tauri::command]
+pub async fn ioc_store_status(app: AppHandle) -> Result<Value, String> {
+    let task_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = task_app.state::<AppState>();
+        state.require_elevated()?;
+        run_oneshot_engine_request(state.inner(), IOC_STATUS_KIND, json!({}))
+    })
+    .await
+    .map_err(|e| format!("The IOC store status request could not be joined: {e}"))?
+}
+
+#[tauri::command]
+pub async fn ioc_query_store(app: AppHandle, query: Value) -> Result<Value, String> {
+    if !query.is_object() {
+        return Err("IOC query payload must be a JSON object.".to_string());
+    }
+    let task_app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = task_app.state::<AppState>();
+        state.require_elevated()?;
+        run_oneshot_engine_request(state.inner(), IOC_QUERY_KIND, query)
+    })
+    .await
+    .map_err(|e| format!("The IOC query request could not be joined: {e}"))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1095,5 +1280,82 @@ mod tests {
         assert_eq!(ALLOWED_KINDS.len(), 9);
         assert!(!ALLOWED_KINDS.contains(&"trace_delete"));
         assert!(!ALLOWED_KINDS.contains(&"train_trace"));
+    }
+
+    #[test]
+    fn engine_job_request_builds_the_shared_sidecar_envelope() {
+        let request = engine_job_request(
+            "job-123",
+            IOC_QUERY_KIND,
+            json!({"target": "indicators", "limit": 5}),
+            Path::new("C:/work"),
+            Path::new("C:/work/data/cases.db"),
+            vec!["C:/res/models".to_string()],
+            "abc123",
+        );
+        assert_eq!(request["job_id"], "job-123");
+        assert_eq!(request["kind"], "ioc_query");
+        assert_eq!(request["payload"], json!({"target": "indicators", "limit": 5}));
+        assert_eq!(request["workspace"], "C:/work");
+        assert_eq!(request["project_root"], "C:/work");
+        assert_eq!(request["db_path"], "C:/work/data/cases.db");
+        assert_eq!(request["model_roots"], json!(["C:/res/models"]));
+        assert_eq!(request["code_commit"], "abc123");
+
+        let without_commit = engine_job_request(
+            "oneshot-1",
+            IOC_STATUS_KIND,
+            json!({}),
+            Path::new("C:/work"),
+            Path::new("C:/work/data/cases.db"),
+            Vec::new(),
+            "",
+        );
+        assert!(without_commit["code_commit"].is_null());
+        assert_eq!(without_commit["model_roots"], json!([]));
+        assert_eq!(without_commit["job_id"], "oneshot-1");
+    }
+
+    #[test]
+    fn oneshot_parser_returns_result_and_surfaces_engine_errors() {
+        let stdout = "{\"type\":\"phase\",\"phase\":\"query\"}\n\
+                      {\"type\":\"result\",\"data\":{\"ok\":true}}\n\
+                      {\"type\":\"done\",\"ok\":true}\n";
+        assert_eq!(
+            parse_oneshot_engine_output(stdout, "", true, "IOC query").unwrap(),
+            json!({"ok": true})
+        );
+
+        let failed = "{\"type\":\"error\",\"message\":\"Unknown indicator filter key(s): bogus\"}\n\
+                      {\"type\":\"done\",\"ok\":false}\n";
+        let error = parse_oneshot_engine_output(failed, "", false, "IOC query").unwrap_err();
+        assert!(error.contains("IOC query failed"));
+        assert!(error.contains("Unknown indicator filter key(s): bogus"));
+
+        let no_result = parse_oneshot_engine_output(
+            "not json\n",
+            "stderr line one\nstderr line two\n",
+            false,
+            "IOC store status",
+        )
+        .unwrap_err();
+        assert!(no_result.contains("IOC store status returned no result"));
+        assert!(no_result.contains("stderr line one"));
+        assert!(no_result.contains("stderr line two"));
+
+        let dirty_exit = "{\"type\":\"result\",\"data\":{\"ok\":true}}\n";
+        let error = parse_oneshot_engine_output(dirty_exit, "", false, "IOC query").unwrap_err();
+        assert!(error.contains("did not complete cleanly"));
+        let not_done = "{\"type\":\"result\",\"data\":{\"ok\":true}}\n{\"type\":\"done\",\"ok\":false}\n";
+        let error = parse_oneshot_engine_output(not_done, "", true, "IOC query").unwrap_err();
+        assert!(error.contains("did not complete cleanly"));
+    }
+
+    #[test]
+    fn ioc_oneshot_kinds_are_not_background_job_kinds() {
+        assert_eq!(IOC_STATUS_KIND, "ioc_status");
+        assert_eq!(IOC_QUERY_KIND, "ioc_query");
+        assert!(!ALLOWED_KINDS.contains(&IOC_STATUS_KIND));
+        assert!(!ALLOWED_KINDS.contains(&IOC_QUERY_KIND));
     }
 }

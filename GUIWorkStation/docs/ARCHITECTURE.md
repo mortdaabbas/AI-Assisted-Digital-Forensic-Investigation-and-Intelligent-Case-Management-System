@@ -76,9 +76,21 @@ Rust, which validates and persists state.
   local `ws_trace_analyses` library, rescore with an active trace model, export
   JSON and delete records. It is family-only (never a benign/malicious verdict),
   disables extraction/saving/scoring in browser preview, and explains the
-  no-active-trace-model state while keeping extraction/history usable. Training
-  Studio and Model Vault show Behavior Trace as the fourth engine with
-  multiclass family metrics.
+  no-active-trace-model state while keeping extraction/history usable. The
+  bundled seed and browser preview include explicitly activated trace model #23
+  (`xgboost_trace_model`, 301 families, 84 `trace-behavior-v1` features), so
+  family scoring works offline in the desktop app without setup; raw WinMET
+  reports and feature stores are not bundled. Training Studio and Model Vault
+  show Behavior Trace as the fourth engine with multiclass family metrics.
+  **IOC Lab (`IocLab.tsx`, `/ioc-lab`)** is the offline IOC workspace over the
+  separate user-local store (`<workspace>/data/ioc_store.db`): store status and
+  feed history, an import panel (`ioc_import` job with optional import
+  filters), a scan panel (`ioc_scan` job with file globs, hashing/content
+  toggles, max-files bound and match filters) that exports JSON/Markdown
+  `ioc-match-v1` reports, and read-only indicators/match-history browsers with
+  server-side filters, sorting and 25-row pagination through `ioc_query`. It
+  shows an explicit empty read-only notice and composes no queries in browser
+  preview; it never changes Machine Test, Test Bench or Trace Lab results.
 - **3D Evidence Constellation** — `components/dashboard/Constellation.tsx`
   renders an interactive graph with React Three Fiber. It falls back to an
   accessible 2D/SVG representation when `disable3d` is enabled or WebGL is
@@ -99,7 +111,7 @@ Rust, which validates and persists state.
 | `db.rs` | SQLite schema for `ws_*` tables, audit hash chain (`audit_append`, `verify_audit_chain`), append-only triggers, and the removed-engine purge/scrub (`purge_removed_engines`, `scrub_removed_value`). |
 | `sync.rs` | Locked atomic local sync pipeline: non-modifying `VACUUM INTO` snapshot, journal normalization, workstation state copy, removed-engine purge, atomic swap with rollback backup, metadata/audit commit, status emission. |
 | `data_pack.rs` | Signed Sync Data Pack verification (minisign/Ed25519 via `minisign-verify`), manifest validation, allow-listed extraction, SQLite validation, atomic installation through `sync_workspace_pack`. |
-| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN` and returning the curated `memory_plugins` catalog, with an honest fallback shape when the probe fails), job-start lock reservation. |
+| `jobs.rs` | Python sidecar supervision: runtime resolution (frozen binary first, then dev Python), process spawn with hidden window, one-request stdin, stdout JSON event forwarding, log files, failure/crash handling, cancellation, persistence in `ws_jobs`, capability probe (passing an optional Volatility path as `FORENSIC_VOLATILITY_BIN` and returning the curated `memory_plugins` catalog, with an honest fallback shape when the probe fails), job-start lock reservation. `ALLOWED_KINDS` (9 persisted kinds) includes `ioc_import` and `ioc_scan`; the one-shot read-only `ioc_status`/`ioc_query` actions are deliberately excluded from it and run through `run_oneshot_engine_request` for the `ioc_store_status` / `ioc_query_store` commands (`spawn_blocking` + `require_elevated`, unique `oneshot-<uuid>` request ids, clean-exit/result/no-error validation, no `ws_jobs` or audit writes). |
 | `sysmon.rs` | Optional one-click Microsoft Sysmon installation (`get_sysmon_status`, `install_sysmon`): read-only service/driver/channel probe, explicit EULA flag check, in-process install serialization, HTTPS download from the official Microsoft URL with redirect-host/size bounds, bounded extraction of only root `Sysmon64.exe`, PowerShell Authenticode verification requiring a valid Microsoft signer before execution, install with the compiled-in conservative `resources/sysmon-config.xml`, post-install service/driver/channel verification, and hash-chained audit entries. Never called by a scan or when Sysmon is already installed. |
 | `staging.rs` | Immutable, versioned dataset staging from analyst-labelled scans (`create_new` CSV + provenance manifest, `datasets` registration). |
 | `trace.rs` | Trace Lab persistence commands (`save_trace_analysis`, `delete_trace_analysis`): family-only validation of analysis payloads/scores (rejects verdict/threat/risk keys, requires `trace-behavior-v1`, `family_only: true`, 64-hex sample SHA, exactly 84 finite features, valid ranked probabilities), upsert into `ws_trace_analyses` preserving `created_at`, and hash-chained audit entries (`trace_analysis_saved`/`trace_analysis_deleted`). |
@@ -147,7 +159,7 @@ It combines:
 | `ws_meta` | Key/value metadata: workspace root, sync timestamps, data hash, versions, brand. |
 | `ws_scans` | Live Machine Test scans (`scan_id`, times, status, channels, verdict, threat level, risk score, summary, report JSON, evidence dir, analyst label fields `label`, `label_note`, `labeled_by`, `labeled_at`). |
 | `ws_scan_artifacts` | Content-addressed evidence artefacts per scan (engine, kind, name, path, SHA-256, size, metadata). |
-| `ws_jobs` | Engine job records (`job_id`, kind, title, status, params/result JSON, log path). |
+| `ws_jobs` | Persisted engine job records (`job_id`, kind, title, status, params/result JSON, log path). One-shot read-only IOC status/query calls are never written here. |
 | `ws_candidates` | Registered candidate models and provenance (never active models). |
 | `ws_trace_analyses` | Local Trace Lab analyses (`analysis_id` unique, timestamps, mode, file name/input path, `sample_sha256`, `report_sha256`, family label/source, feature schema, payload JSON, optional score JSON/scored_at). Preserved across local sync, never synced as project case data or data-pack content, never auto-used as training labels. |
 | `ws_audit_log` | Append-only hash-chained audit entries. SQLite triggers reject `UPDATE` and `DELETE`. |
@@ -174,6 +186,7 @@ restricted to tables that exist and columns are safely quoted
 | `trace_parser.py` | Pure-stdlib bounded parser for WinMET/MALVADA CAPE JSON reports: 64 MiB cap, marker validation, sample/report SHA-256, consensus/embedded label selection (excluding `(n/a)`), pruned analyst view caps, folder iteration excluding `reports_consensus_label.json`. |
 | `trace_scoring.py` | `trace_extract` (single report or bounded folder, no model required) and `trace_test` (family-only probability ranking, top-3 families and per-family feature contributions using the active `trace` model; explicit error when no trace model is active). |
 | `trace_train.py` | Candidate-only multiclass XGBoost training (`trace_train`) from a `trace-behavior-v1` feature store or raw reports: dedupe by `sample_sha256`, stratified OOF where possible, family metrics/confusions, booster class/schema metadata, fresh candidate folder + manifest, never auto-promotes. |
+| `ioc_layer.py` | Offline IOC layer over a separate user-local SQLite store (`ioc-store-v2`, default `<workspace>/data/ioc_store.db`, automatic atomic v1→v2 migration): MalwareBazaar SHA-256/recent and generic CSV/JSON feed imports with canonical filter JSON/digest idempotency, bounded evidence hashing and 64-hex content extraction with include/exclude globs, indicator match filters, `ioc-match-v1` JSON/Markdown reports, read-only status/query (`ioc-status-v1`/`ioc-query-v1`) and job handlers `run_ioc_import`/`run_ioc_scan`/`run_ioc_status`/`run_ioc_query`. No network calls, no writes to the integrated DB or `cases.db`, never used for training. |
 | `machine_scan.py` | Non-modifying live acquisition and scoring (event logs, optional command lines, optional existing memory dump). Memory parsing runs only the curated allow-list for the Fast (10-feature) or Full (49-feature) profile plus separately selected optional deep plugins, in isolated per-plugin subprocesses with timeout/output caps, process-tree cleanup, 10-second heartbeats, SHA-256 artifacts and explicit required-vs-optional failure/coverage reporting. |
 
 The engine module code mirrors the project's existing feature engineering,
@@ -273,7 +286,43 @@ default warm-up if the first request needs a different probe key.
 3. Candidates remain candidates: active models and the registry are not
    touched; the standard explicit candidate registration applies and nothing
    auto-promotes. Trace Lab scoring requires an active `trace` model row, so
-   family scoring stays disabled until an analyst activates one.
+   family scoring stays disabled in any workspace without one. The bundled
+   seed ships trace model #23 as an explicit promotion decision for
+   `1.2.0-beta.2` (model JSON + manifest in `backend/app/models/` and
+   `src-tauri/resources/models/`).
+
+### IOC Lab import → scan → read-only query
+
+1. IOC Lab loads status through `api.iocStatus()` → Rust `ioc_store_status` →
+   one-shot `ioc_status` sidecar request. A missing
+   `<workspace>/data/ioc_store.db` reports `exists: false` with zero counts and
+   is not created; any other engine route never opens or writes this store.
+2. **Import** starts a persisted `ioc_import` job with the analyst-selected
+   feed file, format (`auto` or explicit), optional source name and optional
+   filters (`families`, `tags`, `file_types`, `min_confidence`, `seen_since`,
+   `seen_until`, `limit`). The engine creates/migrates the local store to
+   `ioc-store-v2`, records feed rows keyed by source/format/source SHA-256 and
+   canonical `filter_sha256`, enriches existing indicators and returns counts.
+   `ioc_import` appears in `ws_jobs`.
+3. **Scan** starts a persisted `ioc_scan` job with evidence path(s), optional
+   case name, `hash_artifacts`/`scan_content` toggles, `max_files`,
+   include/exclude globs and indicator match filters. The engine requires an
+   existing store, writes observations/match rows only to the local store and
+   returns the deterministic `ioc-match-v1` JSON plus Markdown report; the UI
+   can export either through `api.exportReport`. Observations are retained even
+   when match filters suppress findings/matches.
+4. **Browse** uses `api.iocQuery()` → Rust `ioc_query_store` → one-shot
+   `ioc_query` sidecar request for indicators or match history with
+   server-side filters, sorts and pagination (25 rows per page in the UI,
+   default 100/clamp 500, `ioc-query-v1`). Queries are read-only, return an
+   empty page if the store is missing and never write `ws_jobs`,
+   `workstation.db` or `cases.db`. Succeeded import/scan jobs invalidate the
+   status and query caches.
+5. **Isolation:** IOC state is never part of local sync snapshots or Sync Data
+   Packs (which copy only `ws_*` / integrated DB state and snapshots
+   `cases.db`), never enters `public/dev-data.json`, and has no path into
+   Machine Test, Test Bench or Trace Lab scoring. v1 has no feed deletion or
+   store clear action.
 
 ---
 

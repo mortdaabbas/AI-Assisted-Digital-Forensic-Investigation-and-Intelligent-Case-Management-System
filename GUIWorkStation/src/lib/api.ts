@@ -4,6 +4,10 @@ import type {
   DataPackCheck,
   DiscordActivityToken,
   DiscordStatus,
+  IocIndicator,
+  IocMatchRecord,
+  IocQueryResult,
+  IocStoreStatus,
   JobEvent,
   MachineCapabilities,
   RuntimeStatus,
@@ -288,6 +292,55 @@ export const api = {
       reasons: [
         "Browser preview is a static snapshot. Live machine inspection and the Python engine sidecar run in the desktop app.",
       ],
+    };
+  },
+
+  /**
+   * Read-only IOC store status (`ioc_status` one-shot sidecar request).
+   * Browser preview returns an honest empty stub: no fake indicators, no store.
+   */
+  async iocStatus(): Promise<IocStoreStatus> {
+    if (isTauriRuntime()) return call<IocStoreStatus>("ioc_store_status");
+    return {
+      schema: "ioc-status-v1",
+      local_only: true,
+      network_calls: 0,
+      read_only: true,
+      store_path: "data/ioc_store.db",
+      exists: false,
+      schema_version: "ioc-store-v2",
+      feeds: [],
+      counts: { indicators: 0, sha256: 0, families: 0, observations: 0, matches: 0 },
+      facets: { families: [], tags: [], file_types: [], source_feeds: [] },
+    };
+  },
+
+  /**
+   * Read-only paginated IOC query (`ioc_query` one-shot sidecar request).
+   * Browser preview returns an empty `ioc-query-v1` page.
+   */
+  async iocQuery<T = IocIndicator | IocMatchRecord>(
+    query: Record<string, unknown>,
+  ): Promise<IocQueryResult<T>> {
+    if (isTauriRuntime()) return call<IocQueryResult<T>>("ioc_query_store", { query });
+    const target = String(query.target || "indicators") === "matches" ? "matches" : "indicators";
+    const limit = Number(query.limit);
+    const offset = Number(query.offset);
+    return {
+      schema: "ioc-query-v1",
+      local_only: true,
+      network_calls: 0,
+      read_only: true,
+      target,
+      store_path: "data/ioc_store.db",
+      store_exists: false,
+      total: 0,
+      count: 0,
+      limit: Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 100,
+      offset: Number.isFinite(offset) && offset >= 0 ? Math.floor(offset) : 0,
+      sort: String(query.sort || (target === "matches" ? "newest" : "hash")),
+      filters: {},
+      items: [],
     };
   },
 

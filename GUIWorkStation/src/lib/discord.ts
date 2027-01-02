@@ -18,6 +18,7 @@ export function routeDiscordActivity(pathname: string): DiscordActivityToken {
   if (pathname === "/training") return "training";
   if (pathname === "/test-bench") return "test_bench";
   if (pathname === "/trace-lab") return "trace_lab";
+  if (pathname === "/ioc-lab") return "ioc_lab";
   if (pathname === "/models") return "models";
   if (pathname === "/datasets") return "datasets";
   if (pathname === "/database") return "database";

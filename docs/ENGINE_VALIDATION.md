@@ -33,6 +33,18 @@ All integrity, schema, artifact and recomputed-OOF checks passed.
 | Memory (partial) | deployed | 58,611 | 27/27 combined | 0.998277 | 0.998277 | OOF and holdout yes |
 | Behavior Trace | candidate | 24,007 | 22/22 | 0.734994 | 0.560943 | OOF yes |
 
+> **Activation note (after this validation run):** the validated Behavior
+> Trace candidate was explicitly promoted to trace model **#23**
+> (`xgboost_trace_model`) in the `1.2.0-beta.2` release. The
+> model JSON and manifest were copied byte-identically to `backend/app/models/`
+> and `src-tauri/resources/models/` (model SHA-256
+> `3bf5370b8818444b5f2335e1a36d097b8ddeead881260c44b3b4e58fd5d958fe`),
+> registered in `data/cases.db` and baked into `seed.db` / `public/dev-data.json`.
+> The validation results below are unchanged and remain candidate/OOF evidence
+> only: there is no independent campaign holdout and rare families remain weak
+> (31 families F1 = 0, 126 below 0.5). Raw WinMET/MALVADA reports and feature
+> stores remain outside the repository, installer, seed and data packs.
+
 ### Event Log
 
 - Model: `backend/app/models/xgboost_eventlog_model.json`
@@ -95,7 +107,7 @@ All integrity, schema, artifact and recomputed-OOF checks passed.
 - In-sample saved-model rescore: full accuracy 1.000000; partial accuracy
   0.999232 (sanity only).
 
-### Behavior Trace (candidate)
+### Behavior Trace (validated candidate; activated as model #23 in 1.2.0-beta.2)
 
 - Model: `candidates/cand-trace-20270101T202317Z-16557f12/xgboost_trace_candidate.json`
 - Dataset: external feature store `trace_feature_store_min5.jsonl` (24,007
@@ -112,6 +124,9 @@ All integrity, schema, artifact and recomputed-OOF checks passed.
   holdout.
 - In-sample saved-candidate rescore: accuracy 0.956346, macro F1 0.988753
   (sanity only).
+- Activation: explicitly promoted to trace model #23 in the `1.2.0-beta.2`
+  release (see the activation note above); the reviewed candidate
+  remains at `candidates/cand-trace-20270101T202317Z-16557f12/`.
 
 ## Limitations and known failures
 
@@ -128,6 +143,7 @@ All integrity, schema, artifact and recomputed-OOF checks passed.
   `wmpnetwk.exe` (77.5% SUSPICIOUS) and `taskhost.exe` (96.2% MALICIOUS).
   Memory control cases pass. This is an existing regression, not fixed by this
   validation run.
-- Unit suites passed during this validation task: root tests 64/64; engine
-  suite 239 passed, 1 skipped. Rust/frontend test tooling was unavailable in
-  the environment and is not claimed.
+- Unit suites passed during this validation task: root tests 66/66 (including
+  IOC CLI tests); engine suite 257 passed, 1 skipped (including IOC layer
+  tests). Rust/frontend test tooling was unavailable in the environment and is
+  not claimed.

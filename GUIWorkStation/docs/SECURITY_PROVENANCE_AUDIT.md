@@ -18,7 +18,8 @@ the application does and does not do.
 | Signing key | Single Tauri/minisign (Ed25519) publisher key signs both the installer updater artifact and Sync Data Pack manifests. Public key is embedded at compile time; private key and password exist only as GitHub Actions secrets (never committed). |
 | Sync Data Pack | Untrusted input until verified offline: signature, version binding, allow-listed paths, exact entry set, size/hash per file, SQLite integrity. Nothing in a pack is executed. |
 | Discord Rich Presence (optional) | Enabled by default and controlled by the Settings toggle. The Rust host connects only to the local Discord desktop IPC pipe with the public application ID; no bot, login, token, server or outbound network call is involved. Renderer input is limited to allow-listed activity tokens mapped to hard-coded generic text in Rust. |
-| Behavior Trace inputs (WinMET/MALVADA reports, label files) | Untrusted files until parsed: Trace Lab and trace training read **extracted** CAPE JSON reports and optional consensus/label JSON through a bounded pure-stdlib parser (64 MiB per report, UTF-8-sig JSON object with report markers). Samples are never executed and `.7z` archives are never opened (extract them separately first; direct `.7z` paths are rejected). Label/verdict fields are excluded from features, `(n/a)`/empty labels are excluded, and consensus files keep only 64-hex sample keys. No raw dataset, feature store or active trace model is bundled in the repository, installer, seed, preview or data pack; see the WinMET license caveat in [TRACE_LAB.md](TRACE_LAB.md). |
+| Behavior Trace inputs (WinMET/MALVADA reports, label files) | Untrusted files until parsed: Trace Lab and trace training read **extracted** CAPE JSON reports and optional consensus/label JSON through a bounded pure-stdlib parser (64 MiB per report, UTF-8-sig JSON object with report markers). Samples are never executed and `.7z` archives are never opened (extract them separately first; direct `.7z` paths are rejected). Label/verdict fields are excluded from features, `(n/a)`/empty labels are excluded, and consensus files keep only 64-hex sample keys. No raw dataset, feature store or archives are bundled in the repository, installer, seed, preview or data pack. The single explicitly activated trace model #23 (`xgboost_trace_model.json`, 90,834,497 bytes, SHA-256 `3bf5370b8818444b5f2335e1a36d097b8ddeead881260c44b3b4e58fd5d958fe`) and its provenance manifest are bundled as hash-verified model data in `backend/app/models/`, `src-tauri/resources/models/` and the seed registry; see the WinMET license caveat in [TRACE_LAB.md](TRACE_LAB.md). |
+| IOC inputs and local store | Untrusted analyst-supplied local feed files (MalwareBazaar hash list/zip, recent CSV, generic CSV/JSON) and read-only evidence paths are parsed deterministically offline with bounded reads; malformed rows/feeds fail closed or are skipped with explicit counts/warnings. The store is a separate user-local SQLite file (`<workspace>/data/ioc_store.db` by default, override `IOC_STORE_PATH`/`--store`/`store_path`), never the integrated DB, `seed.db`, `cases.db` or a Sync Data Pack. There are no network calls, feed downloads, bundled indicators, training uses, feed delete/clear actions or writes to evidence; read-only status/query actions never create or modify a missing store and are not written to `ws_jobs`. The renderer reaches IOC only through `start_job` (`ioc_import`/`ioc_scan`) and elevated one-shot `ioc_store_status`/`ioc_query_store` commands. Browser preview is an empty read-only stub with no fake data. |
 
 No telemetry, no cloud backend and no automatic upload of evidence, scans,
 labels or workspace contents exists anywhere in the codebase. The optional
@@ -118,7 +119,8 @@ locally running Discord desktop client, as described below.
   the live integrated database during local sync/pack merges like other `ws_*`
   state. It is never project/case content, never written into a Sync Data Pack by
   the pack builder, and never imported into training automatically. Seed/preview
-  start with an empty `trace_analyses` list.
+  start with an empty `trace_analyses` list and ship trace model #23 activated
+  in the registry.
 - **Candidate-only training:** `trace_train` accepts a `trace-behavior-v1` feature
   store or raw extracted reports, requires explicit family labels, deduplicates by
   `sample_sha256`, requires ≥2 samples and ≥2 families, reports rare-class and
@@ -127,16 +129,65 @@ locally running Discord desktop client, as described below.
   re-verified). It records `family_only: true` and `candidate_only: true`,
   stores class names/schema/family-only flags as booster attributes, and never
   modifies active models or the registry. Nothing auto-promotes; scoring requires
-  an explicitly active `trace` model.
+  an explicitly active `trace` model. The bundled seed ships trace model #23
+  explicitly activated as the default for `1.2.0-beta.2`.
 - **Family-only scoring:** `trace_test` returns ranked family probabilities, top-3
   families and top feature contributions (`pred_contribs=True`), with explicit
   `family_only: true` and semantics text. It never emits a benign/malicious verdict,
   threat level or risk score, is not wired into Machine Test/Test Bench, and the
   `80/65/55` thresholds do not apply. Active-model validation warnings are surfaced.
-- **No bundled data or model:** the repository, installer, seed, preview and data
-  packs contain no WinMET/MALVADA reports, `.7z` archives, consensus/feature-store
-  files or active trace model. Dataset licensing signals conflict (Zenodo metadata
-  `gpl-3.0-or-later` vs MDPI paper CC BY-NC 4.0); verify terms before use.
+- **No bundled raw data; active model artifact bundled:** the repository, installer,
+  seed, preview and data packs contain no WinMET/MALVADA reports, `.7z` archives,
+  consensus label files or feature-store files. The explicitly activated model #23
+  artifact (`backend/app/models/xgboost_trace_model.json` + `.manifest.json`, copied
+  byte-identically to `src-tauri/resources/models/`) is bundled model data and is
+  hash-verified against its registry row (`validated_oof`). Dataset licensing
+  signals conflict (Zenodo metadata `gpl-3.0-or-later` vs MDPI paper CC BY-NC 4.0);
+  verify terms before use.
+
+### IOC layer (local store, imports and scans)
+
+- **Local-only / no network by construction:** `ioc_layer.py` imports only
+  Python standard-library modules; there is no download, API lookup or remote
+  sync path. Capabilities advertise `local_only: true`, `network_calls: 0`,
+  `deterministic: true`, `trains_models: false` and `writes_integrated_db:
+  false`. Indicators are never used as model features or training labels, and
+  IOC Lab has no verdict/risk/threat output and no effect on Machine Test,
+  Test Bench or Trace Lab.
+- **Separate store and no integrated/case DB writes:** all IOC tables
+  (`ioc_meta`, `ioc_feeds`, `ioc_indicators`, `ioc_observations`, `ioc_matches`)
+  live in the user-local store (`ioc-store-v2`), opened with SQLite WAL, foreign
+  keys on and a 30 s busy timeout. The engine never opens `workstation.db`,
+  `seed.db` or `cases.db` for IOC work; renderer and engine never receive an
+  integrated DB handle for the store. Existing `ioc-store-v1` files migrate
+  atomically (`PRAGMA foreign_keys=OFF`, `BEGIN IMMEDIATE`/`COMMIT`, rollback on
+  error); foreign files missing core IOC tables fail closed when opened
+  read-only rather than being replaced.
+- **Bounded parsing and evidence handling:** feed imports stream SHA-256 lists
+  and reject unknown formats/keys/empty feeds; canonical import filters are
+  stored as compact sorted UTF-8 JSON with a SHA-256 digest, and idempotency is
+  keyed by `(source, feed_format, source_sha256, filter_sha256)`.
+  `malwarebazaar_sha256` rejects metadata filters (only `limit` is accepted).
+  Evidence scanning is read-only over inputs: file hashing is capped at 256 MiB,
+  content extraction at 64 MiB in 1 MiB chunks (64-hex values deduped across
+  chunk boundaries), globs are matched case-insensitively with exclude winning,
+  and files beyond `max_files` are skipped and counted. Notes/context are
+  bounded and sanitised. Match filters suppress findings/`ioc_matches` rows but
+  never delete observations; only the local store is written.
+- **Read-only one-shot queries and elevation:** `ioc_status` and `ioc_query` are
+  not in `jobs.rs::ALLOWED_KINDS`, are never persisted to `ws_jobs` or audited,
+  and run via `run_oneshot_engine_request` (`spawn_blocking`,
+  `require_elevated`, unique `oneshot-<uuid>` request id, clean exit + `result`
+  event + no `error` + `done.ok != false`). Queries reject unknown
+  filters/sorts/targets, clamp `limit` to 500 (default 100) and return an empty
+  page with `store_exists: false` if the store file is missing without creating
+  it. No feed deletion or store clear action exists in the UI, jobs or CLI.
+- **No bundled data and honest preview:** the repository, `seed.db`, installer,
+  Sync Data Packs, `public/dev-data.json` and training datasets contain no IOC
+  feeds, indicators, observations or matches, and the store is not part of sync
+  snapshots. The browser preview shows the `ioc-preview-notice`, disables all
+  IOC inputs/actions, issues no IOC queries and renders empty read-only states
+  with no fabricated hashes.
 
 ### Discord Rich Presence privacy
 
@@ -275,7 +326,7 @@ analyst.
 | Dataset staging | Labelled scans only, grouped by engine, written as a **new** versioned CSV + provenance manifest with `create_new` (no overwrite). Registered in `datasets` with label counts. | `staging.rs` |
 | Training | Consumes only the chosen dataset; outputs a new candidate folder + manifest; active models are never modified. | `engine/train.py` |
 | Candidate registration | Registered only in `ws_candidates` with `status: "candidate"`; its model and manifest SHA-256 values are computed and recorded, and the model hash is rejected if it disagrees with the manifest's `model.sha256`. Never promoted automatically. | `workstation.rs::save_candidate` |
-| Promotion | **Not implemented as automatic behaviour.** The UI labels candidates as awaiting analyst review; there is no silent active-model overwrite path. | `ModelVault.tsx`, `TrainingStudio.tsx` |
+| Promotion | **Not implemented as automatic behaviour.** The UI labels candidates as awaiting analyst review; there is no silent active-model overwrite path. The bundled seed ships trace model #23 from an explicit local promotion decision for `1.2.0-beta.2`; training and UI remain candidate-only. | `ModelVault.tsx`, `TrainingStudio.tsx` |
 | Dataset overwrite | No command replaces an existing dataset file; version numbers are chosen by scanning existing files and `create_new` fails on collision. | `staging.rs` |
 | Trace Lab saving | Extracted trace analyses are shown in memory only; persistence requires an explicit *Save to library* / *Save all N* action. Saved records are local workstation history, are not auto-used as training labels, and can be deleted only with explicit confirmation. | `trace.rs::save_trace_analysis` / `delete_trace_analysis`, `TraceLab.tsx` |
 | Trace training | `trace_train` consumes a `trace-behavior-v1` feature store or raw extracted reports with explicit family labels (no benign/malicious labels, no model predictions as labels); requires ≥2 samples and ≥2 families; writes a candidate folder + manifest only; never modifies active models/registry and never auto-promotes. | `engine/trace_train.py` |
@@ -339,8 +390,10 @@ Full signing workflow: [UPDATER_AND_SIGNING.md](UPDATER_AND_SIGNING.md).
   local browser download.
 - Trace Lab is family-only in the UI as well as in Rust: badges/notices label
   output as family-only, no benign/malicious verdict or risk score is shown or
-  stored, and the no-active-trace-model state leaves extraction/history usable
-  while disabling family scoring with an explanatory title.
+  stored, and the no-active-trace-model state (for workspaces without an active
+  trace model) leaves extraction/history usable while disabling family scoring
+  with an explanatory title. The bundled preview shows active model #23 and
+  keeps extraction/saving/scoring/deletion disabled in browser mode.
 - External links are opened through `tauri-plugin-opener`; reports can be
   saved with the native dialog or downloaded in preview.
 - Error boundary wraps the shell; job events are scoped by `job_id`.

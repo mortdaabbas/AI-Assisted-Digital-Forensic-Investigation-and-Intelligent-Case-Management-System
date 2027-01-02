@@ -72,6 +72,8 @@ pub fn run() {
             updater::check_for_updates,
             updater::install_update,
             jobs::machine_capabilities,
+            jobs::ioc_store_status,
+            jobs::ioc_query_store,
             sysmon::get_sysmon_status,
             sysmon::install_sysmon,
             workstation::verify_audit_chain,

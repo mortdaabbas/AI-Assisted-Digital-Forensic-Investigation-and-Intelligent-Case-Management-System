@@ -33,8 +33,9 @@ cancels superseded runs per ref.
   `engine/requirements-build.txt`.
 - Installs `requirements-build.txt` (which includes `requirements.txt` plus
   `pyinstaller==6.22.3`).
-- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (228 tests,
-  including the Trace Lab parser/features/training/scoring suites).
+- `python -m unittest discover -s GUIWorkStation/engine/tests -v` (257 tests,
+  including the Trace Lab parser/features/training/scoring suites and the IOC
+  layer store/import/scan/query suites).
 - `python -m unittest discover -s GUIWorkStation/scripts/tests -v` (release
   helper + data pack/sidecar tests).
 - `python -m py_compile` on all `.github/scripts/*.py` and
@@ -65,20 +66,21 @@ Rust build steps to `--locked` is a reasonable hardening follow-up.
 ### Trigger contract
 
 - Tag must be `v<version>` where `<version>` equals `tauri.conf.json`
-  `"version"` (currently `1.2.0-beta.1`, so the release tag is
-  `v1.2.0-beta.1`). A mismatch fails immediately.
+  `"version"` (currently `1.2.0-beta.2`, so the release tag is
+  `v1.2.0-beta.2`). A mismatch fails immediately.
 - The workflow derives `RELEASE_CHANNEL` from the version: a semver prerelease
   (`-beta.N`, `-rc.N`, …) maps to `beta`; a plain `x.y.z` version maps to
   `stable`. The same rule is enforced again by `build_latest_json.py`.
 - Updater clients fetch either channel's `latest.json` without
   authentication, so the repository/release assets must be publicly reachable.
-  This repository is public. The versioned `v1.2.0-beta.1` prerelease holds the
-  immutable `1.2.0-beta.1` (Trace Lab / Behavior Trace) installer, `.sig`, Sync
-  Data Pack, SBOM, checksums and `latest.json`; the rolling `beta` prerelease
-  serves the `1.2.0-beta.1` signed `latest.json` for the beta channel. The
-  earlier `v1.1.2-beta.1` prerelease keeps its immutable `1.1.2-beta.1` assets,
-  and the legacy `1.0beta` release keeps the earlier `1.0.0-beta.1` assets and
-  manifest.
+  This repository is public. The versioned `v1.2.0-beta.2` prerelease holds the
+  `1.2.0-beta.2` (Trace Lab / Behavior Trace model #23 + offline IOC Lab)
+  installer, `.sig`, Sync Data Pack, SBOM, checksums and `latest.json`; the
+  rolling `beta` prerelease serves the `1.2.0-beta.2` signed `latest.json` for
+  the beta channel. The earlier `v1.2.0-beta.1` prerelease holds the immutable
+  `1.2.0-beta.1` assets, the `v1.1.2-beta.1` prerelease keeps its immutable
+  `1.1.2-beta.1` assets, and the legacy `1.0beta` release keeps the earlier
+  `1.0.0-beta.1` assets and manifest.
 - Required repository secrets (fail fast if missing/empty/placeholder):
 
 | Secret | Purpose |
@@ -213,7 +215,7 @@ immutable version tag of the release that produced them.
 
 | Script | Function | Key validations |
 | --- | --- | --- |
-| `patch_tauri_config.py` | Patches `plugins.updater.pubkey`, adds engine resource to `bundle.resources`. | Rejects placeholder/empty pubkey; `--require-engine-file` requires the file to exist; idempotent. |
+| `patch_tauri_config.py` | Patches `plugins.updater.pubkey`, adds engine and model resources to `bundle.resources`. | Rejects placeholder/empty pubkey; `--require-engine-file` / `--require-models-files` require the engine executable and model JSON files to exist; idempotent. |
 | `build_data_pack.py` | `prepare`: stage payload + manifest. `package`: verify + deterministic zip. | SQLite `integrity_check` + required tables; per-file ≤ 512 MiB, total ≤ 2 GiB; JSON-only model/result allow-list; duplicate/tamper/unsafe-path rejection; manifest + signature presence; fixed 1980 zip timestamps and sorted entry order; atomic write via `.tmp` + `os.replace`. Mirrors the Rust allow-list. |
 | `build_latest_json.py` | Writes Tauri `latest.json` for the stable or beta channel (`--channel`). | Semver validation; version prerelease state must match the requested channel; channel-to-endpoint mapping; safe asset filename regex; base64 signature validation; `https://` URL from repository + tag + asset; `windows-x86_64` platform key. |
 | `build_sbom.py` | Deterministic CycloneDX 1.5 JSON. | Versions/roots from lockfiles; npm from `GUIWorkStation/package-lock.json`; Cargo crates from `src-tauri/Cargo.lock` excluding workspace packages (entries without `source`); Python from pinned `requirements.txt` + `requirements-build.txt`; `--require-cargo-lock` fails if no lock; fixed UUID5 serial and `SOURCE_DATE_EPOCH`-driven timestamp. |
@@ -277,13 +279,14 @@ Run them with:
      return 404.
 2. Download `SHA256SUMS.txt` through a separate channel and verify each asset
    (`Get-FileHash <asset> -Algorithm SHA256`).
-3. Install an earlier beta build (for example `1.1.1-beta.1`) on a clean
+3. Install the previous beta build (for example `1.2.0-beta.1`) on a clean
    Windows VM, select Auto/Stable/Beta in Settings (auto resolves to beta for
    that prerelease build), open the channel-specific install progress window
-   for `1.2.0-beta.1`, verify its release metadata/changelog, progress/speed/ETA
-   and stage log, confirm the update installs and relaunches, and confirm
-   `Audit & Health` shows `update_verified` and `update_installed` with the
-   selected channel and endpoint.
+   for the target release (`1.2.0-beta.2`), verify its release
+   metadata/changelog, progress/speed/ETA and stage log, confirm the update
+   installs and relaunches, and confirm `Audit & Health` shows
+   `update_verified` and `update_installed` with the selected channel and
+   endpoint.
 4. In Settings → Sync Data Pack, pick the released pack zip → verify
    succeeds offline → confirm install → check `data_pack_installed` audit entry
    and merged rows/counts.

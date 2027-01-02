@@ -9,7 +9,11 @@ import subprocess
 import sys
 from typing import Any
 
-from ioc_layer import IOC_STORE_SCHEMA_VERSION
+from ioc_layer import (
+    IOC_QUERY_SCHEMA,
+    IOC_STORE_SCHEMA_VERSION,
+    _IMPORT_FILTER_KEYS,
+)
 from memory_plugins import parse_volatility_plugins, plugin_catalog_summary
 from trace_features import TRACE_FEATURE_COUNT, TRACE_FEATURE_SCHEMA
 
@@ -269,10 +273,12 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
         },
         "ioc": {
             "store_schema": IOC_STORE_SCHEMA_VERSION,
+            "query_schema": IOC_QUERY_SCHEMA,
             "local_only": True,
             "network_calls": 0,
             "deterministic": True,
             "trains_models": False,
+            "writes_integrated_db": False,
             "indicator_types": ["sha256"],
             "feed_formats": [
                 "malwarebazaar_sha256",
@@ -280,6 +286,21 @@ def probe_capabilities(engine_root: str | None = None, run_probes: bool = True) 
                 "generic_csv",
                 "generic_json",
             ],
+            "import_filters": list(_IMPORT_FILTER_KEYS),
+            "scan_filters": [
+                "include_patterns",
+                "exclude_patterns",
+                "scan_content",
+                "hash_artifacts",
+                "max_files",
+                "families",
+                "tags",
+                "file_types",
+                "min_confidence",
+                "source_feed",
+            ],
+            "query_targets": ["indicators", "matches"],
+            "read_only_actions": ["ioc_status", "ioc_query"],
         },
         "reasons": reasons,
         "tools": {

@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.2.0-beta.2",
+    "label": "1.2.0beta.2",
+    "date": "2027-01-02",
+    "changes": [
+      "Activated the first real Behavior Trace model in the bundled seed: model #23 (xgboost_trace_model, 301 families, 84 trace-behavior-v1 features) is registered and shipped with its manifest as resources/models/xgboost_trace_model.json. Trace Lab now scores saved analyses into ranked malware-family probabilities, top-3 families and per-family feature contributions.",
+      "The activated trace model was trained locally on 24,007 labelled WinMET/MALVADA rows across 301 families (minimum 5 samples per family) and carries validated_oof status from 5-fold sample-grouped out-of-fold evaluation: accuracy 0.7350, macro F1 0.5609, weighted F1 0.7229 and top-3 accuracy 0.8862. There is no independent campaign holdout, rare families remain weak, and WinMET/MALVADA licence signals conflict (verify terms before use).",
+      "Behavior Trace remains malware-family classification only: no benign/malicious verdict, threat level or risk score; the 80/65/55 thresholds do not apply, Machine Test and Test Bench stay unchanged, and raw reports, archives and feature stores remain outside the repository, installer, seed and data packs.",
+      "Model Vault and Trace Lab now show the active Behavior Trace family classifier alongside the existing Event Log, Memory and Command Line models with family-only metrics and SHA-256 verification; the bundled model copy is byte-identical to backend/app/models and matches the registry hash.",
+      "Seed database and browser preview regenerated with active model #23 and an empty Trace Lab library (trace_models = 1, trace_analyses = 0).",
+      "Added the offline IOC layer: a local SQLite store (ioc-store-v2 at <workspace>/data/ioc_store.db, separate from the integrated database and cases.db), MalwareBazaar SHA-256/recent and generic CSV/JSON feed imports with source/filter digests and idempotency, bounded evidence hashing and SHA-256 content extraction with include/exclude globs, toggle and size controls, and deterministic ioc-match-v1 JSON/Markdown match reports with enrichment. No network calls are made and no IOC data is bundled in the repository, seed, installer, data packs or training.",
+      "Added the IOC Lab page (/ioc-lab) with local store status, import and scan panels, filterable/sortable/paged indicator and match-history browsers, scan report exports and an honest empty read-only browser preview, backed by ioc_import/ioc_scan sidecar jobs, one-shot read-only ioc_status/ioc_query actions and the root scripts/ioc_tool.py CLI; import filters (families, tags, file types, confidence, seen dates, limit) and match filters (families, tags, file types, confidence, source feed) apply before writes/matches while observations are retained, Machine Test, Test Bench and Trace Lab verdicts are unchanged, and no feed deletion or store clear action is provided.",
+      "Version bumped to 1.2.0beta.2 (1.2.0-beta.2), enabling signed beta-channel updates from 1.2.0-beta.1. The published v1.2.0-beta.1 release and its assets remain unchanged."
+    ]
+  },
+  {
     "version": "1.2.0-beta.1",
     "label": "1.2.0beta",
     "date": "2027-01-01",

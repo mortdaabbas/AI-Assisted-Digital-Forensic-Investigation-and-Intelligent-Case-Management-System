@@ -11,12 +11,18 @@ scoring surface exposed in the new **Trace Lab** page (`/trace-lab`).
 > The existing Event Log, Memory and Command Line engines, their active models and
 > Machine Test/Test Bench are unchanged.
 
-This build ships **no active trace model**. Extraction and the saved analysis library
-work without one; family scoring stays disabled until a trace model is explicitly
-registered and activated (promotion is never automatic). A real WinMET/MALVADA
-candidate-only artifact is committed under
-`candidates/cand-trace-20270101T202317Z-16557f12/` (not bundled in the installer/seed
-and never auto-promoted); see [Real training candidate](#real-training-candidate).
+This build ships an explicitly activated WinMET/MALVADA family classifier as
+trace model **#23** (`xgboost_trace_model`, 301 families, 84
+`trace-behavior-v1` features), copied from the reviewed candidate at
+`candidates/cand-trace-20270101T202317Z-16557f12/`. The model JSON and its
+provenance manifest are bundled in `backend/app/models/` and
+`GUIWorkStation/src-tauri/resources/models/`, and the model row plus `default`
+registry entry are included in `seed.db`. Promotion is never automatic:
+Training Studio still writes candidates only and never modifies active models or
+the registry. Extraction and the saved analysis library also work without a
+model when a workspace has no active trace model; family scoring stays disabled
+until one is registered and activated. See
+[Real training candidate](#activated-real-model-model-23).
 
 ---
 
@@ -238,10 +244,9 @@ Reachable from the Engine Room sidebar entry **Trace Lab** (Discord tokens
 ### Browser preview
 
 Preview mode (`npm run dev` without Tauri) shows the static `public/dev-data.json`
-snapshot (empty trace library, or whatever the seed contains) and disables
-extraction, saving and deletion; the page states that those actions run in the
-desktop app. Scoring is disabled with an explicit desktop-app message. No
-persistence is simulated.
+snapshot (the active model #23 summary and an empty trace library) and disables
+extraction, saving, scoring and deletion; the page states that those actions
+run in the desktop app. No persistence is simulated.
 
 ### Persistence (`ws_trace_analyses`)
 
@@ -272,7 +277,8 @@ CREATE INDEX IF NOT EXISTS idx_ws_trace_analyses_sample
 
 - Bootstrap exposes rows ordered `id DESC` under top-level `trace_analyses` with
   parsed `payload`/`score` objects (raw `payload_json`/`score_json` removed) and a
-  `trace_analyses` count in stats. The seed/preview ships an empty list.
+  `trace_analyses` count in stats. The seed/preview ships an empty list together
+  with active trace model #23.
 - Saved records are **local workstation state**: preserved across local sync and
   pack merges like the other `ws_*` tables, never written into project case data,
   never part of signed Sync Data Pack content, and never imported into training
@@ -408,7 +414,9 @@ never auto-promoted, OOF only) and threshold copy explaining that `80/65/55` do 
 apply. Binary engine UI is unchanged.
 
 Candidate registration remains the existing explicit `save_candidate` path; trace
-candidates are **never auto-promoted** and no trace model is active by default.
+candidates are **never auto-promoted**. This release ships trace model #23
+already explicitly activated in the seed/registry; training runs still only
+write candidate folders.
 
 ---
 
@@ -513,27 +521,31 @@ the extraction hint; no raw data is copied.
 - **No Machine Test / Test Bench wiring.** Machine Test, Test Bench, and the
   existing Event Log, Memory and Command Line models are unchanged; Behavior Trace
   is not part of combined verdicts or Scan History.
-- **No bundled data or model.** The installer, seed database, preview snapshot and
-  data packs contain no raw WinMET/MALVADA reports, no feature store and no active
-  trace model. See the license caveat in section 1.
+- **No bundled raw data; active model artifact is bundled.** The installer, seed
+  database, preview snapshot and data packs contain no raw WinMET/MALVADA reports,
+  `.7z` archives or feature stores. They do contain the explicitly activated trace
+  model #23 artifact (XGBoost JSON) and its provenance manifest so family scoring
+  works offline. See the license caveat in section 1.
 - **No independent holdout.** OOF metrics come from the deduplicated training
   dataset; there is no campaign-level holdout in this design.
 - **Fixed feature schema.** Only `trace-behavior-v1` (84 features) is accepted;
   other trace schemas are rejected by training/scoring/host validation.
-- **Manual promotion.** Trace candidates are registered as candidates only; an
-  analyst must explicitly activate a trace model before scoring becomes available.
-  Saved Trace Lab analyses are never treated as training labels automatically.
+- **Manual promotion.** Trace training runs produce candidate folders only and
+  never modify active models or the registry. Activation is an explicit decision;
+  this release ships model #23 activated in the seed, while workspaces without an
+  active trace model keep extraction/history usable and scoring disabled. Saved
+  Trace Lab analyses are never treated as training labels automatically.
 - **Browser preview** is a static snapshot: extraction, saving, deletion and
   scoring are disabled there.
 
 ---
 
-## Real training candidate
+## Activated real model (model #23)
 
 A real WinMET/MALVADA candidate was trained locally on all five extracted volumes
 using a derived labeled feature-store subset that keeps families with at least 5
 samples (24,007 rows, 301 families; 1,126 rows from 716 rare families excluded).
-The resulting candidate-only artifact is committed under
+The original candidate-only artifact remains under
 `candidates/cand-trace-20270101T202317Z-16557f12/`:
 
 - `xgboost_trace_candidate.json` (90,834,497 bytes, SHA-256 `3bf5370b8818444b5f2335e1a36d097b8ddeead881260c44b3b4e58fd5d958fe`)
@@ -542,19 +554,35 @@ The resulting candidate-only artifact is committed under
 
 Validation is `validated_oof` (5-fold stratified, grouped by `sample_sha256`):
 accuracy 0.734994, macro F1 0.560943, weighted F1 0.722855, top-3 accuracy 0.8862.
-This candidate is not registered or activated; the bundled seed/preview still has
-`trace_models = 0`, `trace_analyses = 0`, and Trace Lab handles that state gracefully.
-Raw WinMET/MALVADA reports and feature stores remain outside the repository.
+There is no independent campaign holdout, the class imbalance is 887:1, and rare
+families remain weak (31 families have F1 = 0 and 126 are below 0.5). Raw
+WinMET/MALVADA reports and feature stores remain outside the repository.
 
-Activation remains an explicit analyst/release decision:
+In `1.2.0-beta.2` this candidate was explicitly promoted to active trace model
+**#23**:
+
+- Model copies: `backend/app/models/xgboost_trace_model.json` and
+  `GUIWorkStation/src-tauri/resources/models/xgboost_trace_model.json` (identical
+  bytes, SHA-256 `3bf5370b8818444b5f2335e1a36d097b8ddeead881260c44b3b4e58fd5d958fe`).
+- Manifest copies: `xgboost_trace_model.manifest.json` beside each model copy.
+- `data/cases.db` and bundled `seed.db` carry a `models` row #23
+  (`engine='trace'`, `version='xgboost_trace_model'`,
+  `validation_status='validated_oof'`, `feature_schema_version='trace-behavior-v1'`,
+  `train_rows=test_rows=24007`, dataset `trace_feature_store_min5.jsonl`) and a
+  `model_registry` row `(model_id=23, engine='trace', role='default')`.
+- The bundled seed/preview now carry one active trace model (5 active models
+  overall: memory full/default, eventlog, cmdline, trace), an empty saved Trace
+  Lab library (`trace_analyses = []`), and the active model manifest/metrics.
+
+Activation of any future candidate remains explicit:
 
 1. Extract any future `.7z` volumes (password `infected`) outside the repository.
 2. Either point Training Studio -> Behavior Trace (raw folder mode) at the extracted
    folder with consensus labels, or prebuild a feature store with
    `scripts/build_trace_dataset.py` and train from it.
 3. Review the candidate's OOF metrics, per-family table, confusions and warnings.
-4. Promotion/activation is an explicit analyst/release decision; it is not performed
-   automatically by this plan.
+4. Promotion/activation is an explicit analyst/release decision; it is never
+   performed automatically by training. The bundled seed activates model #23 only.
 
 ---
 
@@ -563,45 +591,62 @@ Activation remains an explicit analyst/release decision:
 Verified locally on this change set (Windows, Python 3.15.2 build environment,
 xgboost 3.4.1, Node, Rust stable):
 
-- Engine suite: **228 tests OK** (1 skipped), including `test_trace_features.py`
-  (9 tests) and `test_trace_pipeline.py` (43 tests, including dataset-builder
-  tests).
-- Rust `cargo test --lib`: **41 passed**, including `trace.rs` save/delete
+- Engine suite: **257 tests OK** (1 skipped), including `test_trace_features.py`
+  (9 tests), `test_trace_pipeline.py` (43 tests, including dataset-builder
+  tests) and the 29 IOC layer tests.
+- Root project tests: **66 tests OK** (including the 2 root IOC CLI tests).
+- Release/data-pack helper tests: **21 tests OK** (including the `1.2.0-beta.2`
+  changelog and release script expectations and the committed
+  `changelog.generated.nsh` sync).
+- Rust `cargo test --lib`: **44 passed**, including `trace.rs` save/delete
   validation tests, `sync.rs` preservation/reset tests for `ws_trace_analyses`,
   `bootstrap.rs` trace analyses decoding, `jobs.rs` allow-list/title checks and
-  `discord.rs` trace route/token tests.
-- Frontend: `npx tsc --noEmit` clean; Vitest **18 files / 101 tests** passing
+  IOC one-shot bridge tests, and `discord.rs` trace route/token tests plus the
+  `ioc_lab` token.
+- Frontend: `npx tsc --noEmit` clean; Vitest **19 files / 112 tests** passing
   (including `trace-lab.test.tsx`, `training-studio-trace.test.tsx`,
-  `model-vault-trace.test.tsx`); `npm run build` passes.
+  `model-vault-trace.test.tsx`, `ioc-lab.test.tsx`, and `1.2.0-beta.2`
+  changelog/runtime-gate assertions); `npm run build` passes.
 - Seed/preview regenerated (`scripts/build_seed_db.py`): `seed.db` and
-  `public/dev-data.json` at version `1.2.0-beta.1` / `1.2.0beta`, with
-  `trace_analyses: []` and no active trace model.
+  `public/dev-data.json` at version `1.2.0-beta.2` / `1.2.0beta.2`, with one
+  active trace model (#23 `xgboost_trace_model`, `validated_oof`, manifest hash
+  `3bf5370b8818444b5f2335e1a36d097b8ddeead881260c44b3b4e58fd5d958fe`), five
+  active models overall and an empty saved library (`trace_analyses: []`).
+- End-to-end family scoring through `trace_test` using a seed-database copy, in
+  both repo mode and bundled-model-root mode: identical results, `engine:
+  "trace"`, `mode: "trace_test"`, `family_only: true`, model #23, 301 ranked
+  probabilities summing to 1.0, top-3 families, feature contributions for the
+  top-3 families, `warnings: []`, and no verdict/risk/threat/malicious/benign/
+  threshold keys. The synthetic verification report
+  (`make_report("verify-1", "emotet", ...)`) scored `virut` 0.5094, `berbew`
+  0.4200 and `mydoom` 0.0108; this is a plumbing check, not external
+  validation.
 - Browser preview (Vite dev server over the regenerated `public/dev-data.json`):
-  - `#/trace-lab` shows the **No active Behavior Trace model** notice and the
-    empty **Trace library (0 saved)**; in preview the single/folder mode
-    buttons, file/consensus pickers and **Extract features** are disabled, with
-    the preview information banner visible.
-  - `#/models` shows the `engine-classification` section with all four engine
-    cards (Event Log, Memory, Command Line, Behavior Trace); the Behavior Trace
-    card shows **no active model** and its **Open Trace Lab** link navigates to
-    `#/trace-lab`.
-  - `#/training` shows four engine options; selecting **Behavior Trace** raises
-    max depth to 5, renders the trace input panel (`feature-store file` and
-    `raw CAPE reports folder` modes, label source `auto/avclass/cape/embedded`,
-    optional consensus labels and max files) and keeps **Train family
-    candidate** disabled in preview. Switching back to Event Log restores max
-    depth 3.
-  - Log Changes shows `1.2.0beta` / `2027-01-01` with the Behavior Trace
-    entries; no console errors were recorded on any checked route.
+  - Welcome shows `v1.2.0beta.2`.
+  - `#/trace-lab` shows the active-model badge `#23 · xgboost_trace_model`,
+    hash `3bf5370b8818…d5d958fe`, `0 saved` and the preview information banner;
+    in preview the single/folder mode buttons, file/consensus pickers,
+    extraction, saving, scoring and deletion are disabled.
+  - `#/models` shows `4 of 4 engines active`; the Behavior Trace card shows
+    `1 active`, `Active: #23 xgboost_trace_model`, `1 on record` and a working
+    `Open Trace Lab` link; the model list shows `#23` active, `OOF validated`,
+    hash verified, `trace_feature_store_min5.jsonl`, accuracy 73.5% and 301
+    families.
+  - `#/training` offers Behavior Trace as the fourth engine option.
+  - Log Changes shows `1.2.0beta.2` / `2027-01-02` with the eight beta.2 entries
+    (including the two IOC entries and `Signed build 1.2.0-beta.2`); no console
+    errors were recorded on any checked route.
 
 Not yet verified / not claimed:
 
-- Real trace model registration/activation in the desktop app (the committed
-  candidate remains inactive; bundled seed/preview unchanged).
-- Running the `1.2.0-beta.1` desktop installer or frozen sidecar interactively on
-  a clean Windows desktop VM; the release artifacts are produced by the
-  `v1.2.0-beta.1` GitHub Actions release workflow (see
-  [CI_RELEASE.md](CI_RELEASE.md)), not by a local installer run.
-- Auto-update installation of `1.2.0-beta.1` from an older installed beta build
-  remains a post-release VM check; the updater manifest itself is verified via
-  the release workflow and published `latest.json`.
+- Running the `1.2.0-beta.2` desktop installer or frozen sidecar interactively on
+  a clean Windows desktop VM: release artifacts are produced by the
+  `v1.2.0-beta.2` GitHub Actions release workflow (see
+  [CI_RELEASE.md](CI_RELEASE.md)); installing them on a clean VM remains a
+  post-release check.
+- Auto-update installation of `1.2.0-beta.2` from `1.2.0-beta.1`: the beta
+  channel serves the signed `1.2.0-beta.2` manifest from the rolling `beta`
+  release; the beta.1→beta.2 update remains a post-release VM check.
+- External validation or an independent campaign holdout for model #23: the OOF
+  metrics are sample-grouped cross-validation only, and rare families remain
+  weak (31 families have F1 = 0 and 126 are below 0.5).

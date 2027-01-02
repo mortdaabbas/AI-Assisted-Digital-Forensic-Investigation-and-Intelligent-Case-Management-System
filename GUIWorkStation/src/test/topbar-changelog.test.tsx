@@ -10,8 +10,8 @@ const BOOTSTRAP = {
   preview: false,
   workspace: { name: "demo", path: "C:/demo", db_path: "C:/demo/workstation.db", mode: "sqlite" },
   app: {
-    version: "1.2.0-beta.1",
-    display_version: "1.2.0beta",
+    version: "1.2.0-beta.2",
+    display_version: "1.2.0beta.2",
     brand: "AI-Assisted",
     name: "Forensic Workstation",
     meta: {},
@@ -108,9 +108,8 @@ describe("TopBar Log Changes dropdown", () => {
     const dropdown = screen.getByTestId("changelog-dropdown");
     expect(within(dropdown).getByText("Latest Update")).toBeInTheDocument();
     expect(within(dropdown).getByText("Log Changes")).toBeInTheDocument();
-    expect(within(dropdown).getByText("1.2.0beta")).toBeInTheDocument();
-    expect(within(dropdown).getByText(/Added the fourth engine, Behavior Trace/i)).toBeInTheDocument();
-    expect(within(dropdown).getByText(/Trace Lab workspace/i)).toBeInTheDocument();
+    expect(within(dropdown).getByText("1.2.0beta.2")).toBeInTheDocument();
+    expect(within(dropdown).getByText(/Activated the first real Behavior Trace model in the bundled seed: model #23/i)).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
@@ -139,12 +138,12 @@ describe("TopBar Log Changes dropdown", () => {
     const dropdown = screen.getByTestId("changelog-dropdown");
     // The popover next to the installed version badge must not present the
     // uninstalled release's notes as this build's change log.
-    expect(within(dropdown).getByText("1.2.0beta")).toBeInTheDocument();
-    expect(within(dropdown).getByText(/Added the fourth engine, Behavior Trace/i)).toBeInTheDocument();
+    expect(within(dropdown).getByText("1.2.0beta.2")).toBeInTheDocument();
+    expect(within(dropdown).getByText(/Activated the first real Behavior Trace model/i)).toBeInTheDocument();
     expect(within(dropdown).queryByText(/First change in beta 2/)).not.toBeInTheDocument();
     expect(within(dropdown).queryByText("1.0.0-beta.2")).not.toBeInTheDocument();
     expect(within(dropdown).getByRole("button", { name: "Check for updates" })).toBeInTheDocument();
-    expect(within(dropdown).getByText("Signed build 1.2.0-beta.1")).toBeInTheDocument();
+    expect(within(dropdown).getByText("Signed build 1.2.0-beta.2")).toBeInTheDocument();
 
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId("changelog-dropdown")).not.toBeInTheDocument();
@@ -181,21 +180,25 @@ describe("TopBar Log Changes dropdown", () => {
     expect(screen.queryByRole("dialog", { name: /install/i })).not.toBeInTheDocument();
   });
 
-  it("parses bullet release notes and falls back to the bundled 1.2.0beta change log", () => {
+  it("parses bullet release notes and falls back to the bundled 1.2.0beta.2 change log", () => {
     expect(parseReleaseNotes("- One\n- Two\n- Three")).toEqual(["One", "Two", "Three"]);
     expect(parseReleaseNotes("• One\n\n* Two\nThree")).toEqual(["One", "Two", "Three"]);
     expect(
       parseReleaseNotes(
-        "# Forensic Workstation 1.2.0-beta.1\n\n## What's changed in 1.2.0beta\n\n- Real change",
+        "# Forensic Workstation 1.2.0-beta.2\n\n## What's changed in 1.2.0beta.2\n\n- Real change",
       ),
     ).toEqual(["Real change"]);
     expect(parseReleaseNotes(null)).toEqual([]);
-    expect(currentChangelog("9.9.9").label).toBe("1.2.0beta");
-    expect(currentChangelog("1.2.0-beta.1").changes.length).toBeGreaterThan(3);
+    expect(currentChangelog("9.9.9").label).toBe("1.2.0beta.2");
+    expect(currentChangelog("1.2.0-beta.2").changes.length).toBeGreaterThan(3);
+    expect(
+      currentChangelog("1.2.0-beta.2").changes.some((change) => /model #23/.test(change)),
+    ).toBe(true);
+    // Legacy releases remain addressable by exact version/label for historical records.
+    expect(currentChangelog("1.2.0-beta.1").label).toBe("1.2.0beta");
     expect(
       currentChangelog("1.2.0-beta.1").changes.some((change) => /Trace Lab/.test(change)),
     ).toBe(true);
-    // Legacy releases remain addressable by exact version/label for historical records.
     expect(currentChangelog("1.1.2-beta.1").label).toBe("1.1.2beta");
     expect(currentChangelog(null, "1.1.2beta").label).toBe("1.1.2beta");
     expect(
@@ -211,7 +214,7 @@ const UPDATE_AVAILABLE = {
   data_version: "v1",
   source_commit: null,
   message:
-    "Signed beta update 1.0.0-beta.2 is available (current v1.2.0-beta.1). Review the release notes and install only after explicit confirmation.",
+    "Signed beta update 1.0.0-beta.2 is available (current v1.2.0-beta.2). Review the release notes and install only after explicit confirmation.",
   changed: 0,
   update_available: true,
   latest_app_version: "1.0.0-beta.2",
@@ -257,7 +260,7 @@ describe("TopBar install update button", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(within(dialog).getByText("v1.2.0-beta.1 -> v1.0.0-beta.2")).toBeInTheDocument();
+    expect(within(dialog).getByText("v1.2.0-beta.2 -> v1.0.0-beta.2")).toBeInTheDocument();
     expect(within(dialog).getByText("First change in beta 2")).toBeInTheDocument();
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(installUpdate).toHaveBeenCalledWith("auto");

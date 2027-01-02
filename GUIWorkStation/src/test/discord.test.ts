@@ -18,6 +18,7 @@ describe("Discord presence activity mapping", () => {
     expect(routeDiscordActivity("/training")).toBe("training");
     expect(routeDiscordActivity("/test-bench")).toBe("test_bench");
     expect(routeDiscordActivity("/trace-lab")).toBe("trace_lab");
+    expect(routeDiscordActivity("/ioc-lab")).toBe("ioc_lab");
     expect(routeDiscordActivity("/models")).toBe("models");
     expect(routeDiscordActivity("/datasets")).toBe("datasets");
     expect(routeDiscordActivity("/database")).toBe("database");
