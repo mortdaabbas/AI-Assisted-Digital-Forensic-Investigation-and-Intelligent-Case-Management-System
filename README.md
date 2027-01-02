@@ -186,6 +186,9 @@ python scripts\db_search.py runs --verdict MALICIOUS --min-risk 80
 # Root Python tests
 python -m unittest discover -s tests -v
 
+# Validate every engine against its real training dataset (no model writes)
+python scripts\validate_all_engines.py
+
 # Optional: build a trace-behavior-v1 feature store from extracted WinMET/MALVADA
 # CAPE JSON reports (raw data stays outside the repository/installer; .7z must
 # be extracted first — WinMET archives use password "infected")
@@ -264,6 +267,7 @@ See [`GUIWorkStation/docs/DIAGNOSTICS_AND_LIMITATIONS.md`](GUIWorkStation/docs/D
 | [`GUIWorkStation/docs/TRACE_LAB.md`](GUIWorkStation/docs/TRACE_LAB.md) | Trace Lab / Behavior Trace: WinMET provenance and licence caveat, `trace-behavior-v1` features, labels, `ws_trace_analyses`, trace jobs, offline dataset builder and limitations |
 | [`GUIWorkStation/docs/CI_RELEASE.md`](GUIWorkStation/docs/CI_RELEASE.md) | CI/release workflows, required secrets, SBOM and checksum assets |
 | [`docs/DB_PROVENANCE.md`](docs/DB_PROVENANCE.md) | Training/scoring provenance, schema v4–v6 changes and evaluation honesty invariants |
+| [`docs/ENGINE_VALIDATION.md`](docs/ENGINE_VALIDATION.md) | All-engine dataset validation: recomputed OOF/holdout metrics, artifact checks, limitations and behaviour-control failures |
 | [`data/results/README.md`](data/results/README.md) | Expected export files, dataset composition and validation notes |
 
 ---

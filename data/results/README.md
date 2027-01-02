@@ -16,6 +16,7 @@ stored except small JSON documents).
 | `atomic_red_audit.json` | — | MITRE reference check per Atomic Red capture |
 | `atomic_red_scoring.json` | — | deployed model scores for the Atomic Red captures (in-sample) plus the Event Log leave-one-capture-out estimate |
 | `test_samples_results.json` | — | Event Log / Memory scores for an external capture folder |
+| `all_engine_validation.json` | — | All-engine validation report produced by `scripts/validate_all_engines.py`: artifact integrity, recomputed OOF/holdout metrics and limitations |
 
 The Event Log table stores raw family counts, high-signal event counts and an
 equal-length pre-window baseline. It is built from five sources:
