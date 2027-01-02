@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
             The workstation caught an unexpected rendering error. No database change, scan or model promotion was attempted
             by this failure. You can retry this screen or reload the interface; your local data remains untouched.
           </p>
-          <pre className="scroll-slim mt-4 max-h-52 overflow-auto rounded-xl border border-white/8 bg-ink-950/70 p-3 font-mono text-[11px] leading-relaxed text-coral-200">
+          <pre className="scroll-slim mt-4 max-h-52 overflow-auto rounded-xl border border-fg/8 bg-ink-950/70 p-3 font-mono text-[11px] leading-relaxed text-coral-200">
             {this.state.error.message || String(this.state.error)}
             {this.state.info?.componentStack ? `\n${this.state.info.componentStack}` : ""}
           </pre>

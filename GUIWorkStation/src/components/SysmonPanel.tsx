@@ -185,13 +185,13 @@ export function SysmonPanel({
             <div className="mt-3 space-y-3">
               <p className="text-[11.5px] leading-relaxed text-mist-300">{status.note}</p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                   <div className="text-[10px] uppercase tracking-wide text-mist-500">Service</div>
                   <div className="mt-0.5 text-[11.5px] font-semibold text-mist-100">
                     {status.service_name || "not detected"} · {status.service_state || "unknown"}
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                   <div className="text-[10px] uppercase tracking-wide text-mist-500">Driver</div>
                   <div className="mt-0.5 text-[11.5px] font-semibold text-mist-100">
                     {status.driver_installed
@@ -199,13 +199,13 @@ export function SysmonPanel({
                       : "not detected"}
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                   <div className="text-[10px] uppercase tracking-wide text-mist-500">Event channel</div>
                   <div className="mt-0.5 text-[11.5px] font-semibold text-mist-100">
                     {status.channel_available ? "available" : "unavailable"}
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                   <div className="text-[10px] uppercase tracking-wide text-mist-500">Binary</div>
                   <div className="mt-0.5 break-all font-mono text-[10px] text-mist-200">
                     {status.binary_path || "not found in SystemRoot"}
@@ -222,7 +222,7 @@ export function SysmonPanel({
           ) : (
             <div className="mt-3 space-y-3">
               <p className="text-[11.5px] leading-relaxed text-mist-300">{status.note}</p>
-              <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3 text-[11px] leading-relaxed text-mist-400">
+              <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3 text-[11px] leading-relaxed text-mist-400">
                 Installing Sysmon is a separate, explicit host change. It adds a Windows service and kernel driver,
                 writes the bundled conservative configuration, and appends audit entries. If you decline, nothing changes
                 and scans continue to report the Sysmon channel as an unavailable source.
@@ -300,7 +300,7 @@ export function SysmonPanel({
                     </li>
                   ))}
                 </ul>
-                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3 font-mono text-[10px] leading-relaxed text-mist-400">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3 font-mono text-[10px] leading-relaxed text-mist-400">
                   <div className="break-all">download: {status?.download_url || "https://download.sysinternals.com/files/Sysmon.zip"}</div>
                   <div className="mt-1 break-all">config sha256: {status?.config_sha256 || "unavailable"}</div>
                 </div>
@@ -309,7 +309,7 @@ export function SysmonPanel({
                   report the channel as unavailable.
                 </p>
 
-                <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.02] p-3.5">
+                <div className="mt-4 rounded-xl border border-fg/6 bg-fg/[0.02] p-3.5">
                   <label className="flex cursor-pointer items-start gap-2.5 text-[11.5px] leading-relaxed text-mist-200">
                     <input
                       type="checkbox"
@@ -344,7 +344,7 @@ export function SysmonPanel({
                 )}
               </div>
 
-              <div className="mt-5 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/5 pt-4">
+              <div className="mt-5 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-fg/5 pt-4">
                 <button type="button" className="btn !py-1.5 !text-[11px]" onClick={closeDialog} disabled={installing}>
                   Cancel
                 </button>

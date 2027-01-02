@@ -23,7 +23,7 @@ function netscanEntries(data: Record<string, unknown>): Array<[string, unknown]>
 
 function PluginStatusRow({ row }: { row: MemoryPluginStatusView }) {
   return (
-    <div className="rounded-lg border border-white/5 bg-ink-950/30 px-2.5 py-1.5">
+    <div className="rounded-lg border border-fg/5 bg-ink-950/30 px-2.5 py-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-mono text-[10px] font-semibold text-mist-200">{row.name}</span>
         <Pill tone={statusTone(row.status)}>{row.status}</Pill>
@@ -66,7 +66,7 @@ export function MemoryResultDetails({ data }: { data: Record<string, unknown> | 
 
   return (
     <div className="space-y-2">
-      <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+      <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <Pill tone="violet">profile {profile}</Pill>
           {coverage && (
@@ -105,7 +105,7 @@ export function MemoryResultDetails({ data }: { data: Record<string, unknown> | 
         )}
       </div>
       {netscan.length > 0 && (
-        <details className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2">
+        <details className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2">
           <summary className="cursor-pointer text-[10.5px] font-semibold text-mist-300">
             Informative netscan features (excluded from model inputs)
           </summary>

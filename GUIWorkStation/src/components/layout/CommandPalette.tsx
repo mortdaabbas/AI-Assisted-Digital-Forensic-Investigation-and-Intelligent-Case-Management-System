@@ -36,9 +36,9 @@ export function CommandPalette() {
   return (
     <div className="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Global search">
       <button type="button" aria-label="Close search" className="absolute inset-0 bg-ink-950/78 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-ink-900/95 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]">
+      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-fg/10 bg-ink-900/95 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]">
         <Command label="Global search" loop>
-          <div className="flex items-center gap-3 border-b border-white/7 px-4">
+          <div className="flex items-center gap-3 border-b border-fg/7 px-4">
             <Search className="h-4 w-4 text-pulse-300" />
             <Command.Input
               autoFocus

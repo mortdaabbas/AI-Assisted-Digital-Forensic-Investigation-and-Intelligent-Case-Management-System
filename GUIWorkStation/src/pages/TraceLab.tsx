@@ -568,7 +568,7 @@ export function TraceLab() {
                   <Fingerprint className="h-4 w-4 text-mint-300" />
                   <h2 className="text-sm font-semibold text-mist-50">1 · Trace input</h2>
                 </div>
-                <div className="flex rounded-lg border border-white/8 bg-white/[0.02] p-0.5">
+                <div className="flex rounded-lg border border-fg/8 bg-fg/[0.02] p-0.5">
                   {(
                     [
                       { id: "single", label: "Single report" },
@@ -724,7 +724,7 @@ export function TraceLab() {
                 </div>
               )}
 
-              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-fg/5 pt-4">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -766,11 +766,11 @@ export function TraceLab() {
               </p>
 
               {library.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-white/8 px-4 py-8 text-center text-xs text-mist-500">
+                <div className="mt-4 rounded-xl border border-dashed border-fg/8 px-4 py-8 text-center text-xs text-mist-500">
                   No saved trace analyses yet. Extract a report and choose <span className="font-semibold text-mist-300">Save to library</span>.
                 </div>
               ) : (
-                <div className="scroll-slim mt-3 max-h-[440px] divide-y divide-white/[0.045] overflow-y-auto">
+                <div className="scroll-slim mt-3 max-h-[440px] divide-y divide-fg/[0.045] overflow-y-auto">
                   {library.map((record) => {
                     const selected = librarySelectionId === record.analysis_id;
                     const deleting = deletingId === record.analysis_id;
@@ -779,7 +779,7 @@ export function TraceLab() {
                         key={record.analysis_id}
                         className={cn(
                           "flex items-start gap-2 py-2.5 transition",
-                          selected ? "bg-pulse-400/[0.06]" : "hover:bg-white/[0.02]",
+                          selected ? "bg-pulse-400/[0.06]" : "hover:bg-fg/[0.02]",
                         )}
                       >
                         <button
@@ -893,7 +893,7 @@ export function TraceLab() {
             <>
               <Reveal delay={0.05}>
                 <Panel className="relative overflow-hidden p-5">
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_95%_0%,rgba(88,220,164,0.11),transparent_58%)]" />
+                  <div className="pointer-events-none absolute inset-0 bg-aurora-jade" />
                   <div className="relative">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -1124,7 +1124,7 @@ function BatchSummary({
                 "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition",
                 active
                   ? "border-mint-400/35 bg-mint-400/[0.07]"
-                  : "border-white/6 bg-white/[0.02] hover:border-white/14",
+                  : "border-fg/6 bg-fg/[0.02] hover:border-fg/14",
               )}
             >
               <span className="min-w-0 flex-1">
@@ -1174,7 +1174,7 @@ function TraceSummaryPanel({ payload }: { payload: TraceAnalysisPayload }) {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/6 bg-white/[0.045] sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-fg/6 bg-fg/[0.045] sm:grid-cols-4">
         {[
           {
             label: "Processes",
@@ -1214,7 +1214,7 @@ function TraceSummaryPanel({ payload }: { payload: TraceAnalysisPayload }) {
               return (
                 <div key={bucket} className="flex items-center gap-2">
                   <span className="w-28 shrink-0 truncate font-mono text-[10px] text-mist-400">{bucket}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fg/[0.05]">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-mint-400/80 to-pulse-400/70"
                       style={{ width: `${Math.max(2, Math.min(100, share * 100))}%` }}
@@ -1254,7 +1254,7 @@ function TraceSummaryPanel({ payload }: { payload: TraceAnalysisPayload }) {
               </span>
             )}
           </div>
-          <div className="scroll-slim max-h-[260px] overflow-auto rounded-xl border border-white/6">
+          <div className="scroll-slim max-h-[260px] overflow-auto rounded-xl border border-fg/6">
             <table className="w-full border-collapse text-left font-mono text-[10.5px]">
               <thead className="sticky top-0 bg-ink-900/95 text-[9px] uppercase tracking-wider text-mist-500">
                 <tr>
@@ -1265,7 +1265,7 @@ function TraceSummaryPanel({ payload }: { payload: TraceAnalysisPayload }) {
                   <th className="px-3 py-2 font-semibold">Top APIs</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.045] text-mist-300">
+              <tbody className="divide-y divide-fg/[0.045] text-mist-300">
                 {viewProcesses.slice(0, 12).map((process, index) => (
                   <tr key={`${process.process_id ?? "p"}-${index}`} className="align-top">
                     <td className="max-w-[190px] px-3 py-1.5">
@@ -1300,7 +1300,7 @@ function TraceSummaryPanel({ payload }: { payload: TraceAnalysisPayload }) {
           <div className="eyebrow mb-2">Summary lists</div>
           <div className="grid gap-2 sm:grid-cols-2">
             {summaryLists.map(([name, entry]) => (
-              <div key={name} className="rounded-xl border border-white/6 bg-white/[0.02] p-3">
+              <div key={name} className="rounded-xl border border-fg/6 bg-fg/[0.02] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10.5px] font-semibold text-mist-200">{name}</span>
                   <span className="font-mono text-[9.5px] text-mist-500">
@@ -1358,7 +1358,7 @@ function TraceScorePanel({
         <div className="eyebrow flex items-center gap-2">
           <BrainCircuit className="h-3.5 w-3.5 text-mint-300" /> Malware-family scoring
         </div>
-        <div className="mt-3 rounded-xl border border-dashed border-white/10 bg-white/[0.018] px-4 py-6 text-center text-[11.5px] leading-relaxed text-mist-400">
+        <div className="mt-3 rounded-xl border border-dashed border-fg/10 bg-fg/[0.018] px-4 py-6 text-center text-[11.5px] leading-relaxed text-mist-400">
           {scoring ? (
             <span className="inline-flex items-center gap-2 text-pulse-200">
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Computing family probabilities and feature contributions…
@@ -1383,7 +1383,7 @@ function TraceScorePanel({
   const model = score.model || {};
   return (
     <Panel className="relative overflow-hidden p-5">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_10%_0%,rgba(88,220,164,0.1),transparent_55%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-aurora-jade-left" />
       <div className="relative">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -1436,7 +1436,7 @@ function TraceScorePanel({
                   >
                     {item.family}
                   </span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.05]">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-fg/[0.05]">
                     <div
                       className={cn(
                         "h-full rounded-full",
@@ -1459,7 +1459,7 @@ function TraceScorePanel({
             <div className="eyebrow mb-2">Top feature contributions</div>
             <div className="grid gap-3 lg:grid-cols-3">
               {Object.entries(contributions).map(([family, group]) => (
-                <div key={family} className="rounded-xl border border-white/6 bg-white/[0.02] p-3">
+                <div key={family} className="rounded-xl border border-fg/6 bg-fg/[0.02] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-mono text-[11px] font-semibold text-mist-100">{family}</span>
                     {typeof group.bias === "number" && (

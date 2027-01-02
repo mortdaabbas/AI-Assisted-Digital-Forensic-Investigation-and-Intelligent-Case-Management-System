@@ -186,7 +186,7 @@ export function DatabaseExplorer() {
         {/* Table list */}
         <Reveal>
           <Panel className="flex max-h-[760px] flex-col overflow-hidden xl:sticky xl:top-[82px]">
-            <div className="border-b border-white/6 p-3.5">
+            <div className="border-b border-fg/6 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="eyebrow">Database tables</div>
                 <span className="font-mono text-[10px] text-mist-500">{tables.length}</span>
@@ -212,7 +212,7 @@ export function DatabaseExplorer() {
                     onClick={() => pickTable(item.name)}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition",
-                      active ? "bg-pulse-400/[0.1] text-mist-50" : "text-mist-300 hover:bg-white/[0.035] hover:text-mist-100",
+                      active ? "bg-pulse-400/[0.1] text-mist-50" : "text-mist-300 hover:bg-fg/[0.035] hover:text-mist-100",
                     )}
                     aria-current={active ? "true" : undefined}
                   >
@@ -226,7 +226,7 @@ export function DatabaseExplorer() {
                 <div className="px-3 py-8 text-center text-[11px] text-mist-500">No tables match.</div>
               )}
             </div>
-            <div className="border-t border-white/6 px-3.5 py-2.5 font-mono text-[9.5px] leading-relaxed text-mist-500">
+            <div className="border-t border-fg/6 px-3.5 py-2.5 font-mono text-[9.5px] leading-relaxed text-mist-500">
               {bootstrap?.workspace?.mode || "workspace"} · schema v{bootstrap?.health?.schema_version ?? "—"}
             </div>
           </Panel>
@@ -236,7 +236,7 @@ export function DatabaseExplorer() {
         <div className="min-w-0 space-y-4">
           <Reveal delay={0.04}>
             <Panel className="overflow-hidden">
-              <div className="flex flex-wrap items-center gap-3 border-b border-white/6 p-4">
+              <div className="flex flex-wrap items-center gap-3 border-b border-fg/6 p-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Database className="h-4 w-4 text-pulse-300" />
@@ -275,7 +275,7 @@ export function DatabaseExplorer() {
               </div>
 
               {/* Paging + export toolbar */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-white/6 bg-white/[0.012] px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2 border-b border-fg/6 bg-fg/[0.012] px-4 py-2.5">
                 <div className="flex items-center gap-2 text-[10.5px] text-mist-500">
                   <span>Rows per page</span>
                   <div className="relative">
@@ -285,7 +285,7 @@ export function DatabaseExplorer() {
                         setLimit(Number(event.target.value));
                         setPage(0);
                       }}
-                      className="appearance-none rounded-lg border border-white/8 bg-ink-950/65 py-1 pl-2.5 pr-7 font-mono text-[10.5px] text-mist-200"
+                      className="appearance-none rounded-lg border border-fg/8 bg-ink-950/65 py-1 pl-2.5 pr-7 font-mono text-[10.5px] text-mist-200"
                       aria-label="Rows per page"
                     >
                       {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
@@ -338,7 +338,7 @@ export function DatabaseExplorer() {
                             key={column.name}
                             scope="col"
                             className={cn(
-                              "whitespace-nowrap border-b border-white/8 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-mist-400",
+                              "whitespace-nowrap border-b border-fg/8 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-mist-400",
                               cellPad,
                             )}
                           >
@@ -349,14 +349,14 @@ export function DatabaseExplorer() {
                             </span>
                           </th>
                         ))}
-                        <th className={cn("sticky right-0 border-b border-l border-white/8 bg-ink-900/98 text-[9.5px] uppercase tracking-[0.12em] text-mist-400", cellPad)}>
+                        <th className={cn("sticky right-0 border-b border-l border-fg/8 bg-ink-900/98 text-[9.5px] uppercase tracking-[0.12em] text-mist-400", cellPad)}>
                           Inspect
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((row, rowIndex) => (
-                        <tr key={`${offset}-${rowIndex}`} className="group border-b border-white/[0.035] transition hover:bg-pulse-400/[0.04]">
+                        <tr key={`${offset}-${rowIndex}`} className="group border-b border-fg/[0.035] transition hover:bg-pulse-400/[0.04]">
                           {columns.map((column, columnIndex) => {
                             const value = row[columnIndex] ?? null;
                             const text = summarizeValue(value);
@@ -365,7 +365,7 @@ export function DatabaseExplorer() {
                               <td
                                 key={column.name}
                                 className={cn(
-                                  "max-w-[300px] truncate border-white/[0.025] font-mono text-[10.5px] align-top",
+                                  "max-w-[300px] truncate border-fg/[0.025] font-mono text-[10.5px] align-top",
                                   cellPad,
                                   isNull ? "text-mist-600 italic" : "text-mist-200",
                                 )}
@@ -375,7 +375,7 @@ export function DatabaseExplorer() {
                               </td>
                             );
                           })}
-                          <td className={cn("sticky right-0 border-l border-white/[0.035] bg-ink-900/95 text-center", cellPad)}>
+                          <td className={cn("sticky right-0 border-l border-fg/[0.035] bg-ink-900/95 text-center", cellPad)}>
                             <button
                               type="button"
                               onClick={() => inspectRow(row)}
@@ -393,7 +393,7 @@ export function DatabaseExplorer() {
               </div>
 
               {/* Pagination */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/6 bg-white/[0.012] px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-fg/6 bg-fg/[0.012] px-4 py-2.5">
                 <div className="font-mono text-[10px] text-mist-500">
                   {rows.length > 0
                     ? `Showing ${formatNumber(offset + 1)}–${formatNumber(offset + rows.length)} of ${formatNumber(total)}`
@@ -432,11 +432,11 @@ export function DatabaseExplorer() {
                 </div>
                 <div className="scroll-slim max-h-[220px] space-y-1 overflow-y-auto pr-1">
                   {columns.map((column) => (
-                    <div key={column.name} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.018] px-2.5 py-1.5 text-[10.5px]">
+                    <div key={column.name} className="flex items-center gap-2 rounded-lg border border-fg/5 bg-fg/[0.018] px-2.5 py-1.5 text-[10.5px]">
                       {column.pk ? <KeyRound className="h-3 w-3 shrink-0 text-bronze-300" /> : <span className="h-3 w-3 shrink-0" />}
                       <span className="min-w-0 flex-1 truncate font-mono text-mist-200">{column.name}</span>
                       <span className="font-mono text-[9.5px] uppercase text-mist-500">{column.type || "any"}</span>
-                      {column.notnull && <span className="chip border-white/6 px-1.5 py-0 text-[8.5px] text-mist-400">NOT NULL</span>}
+                      {column.notnull && <span className="chip border-fg/6 px-1.5 py-0 text-[8.5px] text-mist-400">NOT NULL</span>}
                       {column.pk && <span className="chip border-bronze-300/20 px-1.5 py-0 text-[8.5px] text-bronze-200">PK</span>}
                     </div>
                   ))}
@@ -464,7 +464,7 @@ export function DatabaseExplorer() {
                     <JsonViewer label="Row object" value={selectedRow} maxHeight={180} />
                   </>
                 ) : (
-                  <div className="flex min-h-[156px] flex-col items-center justify-center rounded-xl border border-dashed border-white/8 px-4 text-center">
+                  <div className="flex min-h-[156px] flex-col items-center justify-center rounded-xl border border-dashed border-fg/8 px-4 text-center">
                     <Eye className="mb-2 h-5 w-5 text-mist-600" />
                     <p className="text-[11px] text-mist-500">Select the inspect button on any row to view its JSON representation.</p>
                   </div>

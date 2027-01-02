@@ -18,7 +18,7 @@ export function ValidationScopeNotice({
   return (
     <div
       className={cn(
-        "flex items-start rounded-xl border border-white/8 bg-white/[0.02] text-mist-300",
+        "flex items-start rounded-xl border border-fg/8 bg-fg/[0.02] text-mist-300",
         compact ? "gap-2 px-3 py-2 text-[10.5px] leading-relaxed" : "gap-2.5 p-3.5 text-[11px] leading-relaxed",
         className,
       )}

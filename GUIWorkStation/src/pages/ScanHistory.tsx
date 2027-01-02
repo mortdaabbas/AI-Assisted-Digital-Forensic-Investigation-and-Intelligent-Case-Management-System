@@ -217,11 +217,11 @@ export function ScanHistory() {
         {/* Scan list */}
         <Reveal delay={0.04}>
           <Panel className="overflow-hidden">
-            <div className="border-b border-white/6 px-4 py-3">
+            <div className="border-b border-fg/6 px-4 py-3">
               <div className="eyebrow">Captured scans</div>
               <div className="mt-0.5 text-xs text-mist-400">{scans.length} scans · newest first</div>
             </div>
-            <div className="scroll-slim max-h-[640px] divide-y divide-white/[0.045] overflow-y-auto">
+            <div className="scroll-slim max-h-[640px] divide-y divide-fg/[0.045] overflow-y-auto">
               {scans.map((scan) => {
                 const active = selected?.scan_id === scan.scan_id;
                 return (
@@ -231,7 +231,7 @@ export function ScanHistory() {
                     onClick={() => setSelectedId(scan.scan_id)}
                     className={cn(
                       "block w-full px-4 py-3 text-left transition",
-                      active ? "bg-pulse-400/[0.07]" : "hover:bg-white/[0.025]",
+                      active ? "bg-pulse-400/[0.07]" : "hover:bg-fg/[0.025]",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -249,7 +249,7 @@ export function ScanHistory() {
                       ) : (
                         <Pill tone="amber">Awaiting analyst label</Pill>
                       )}
-                      {scan.window_minutes ? <span className="chip border-white/6 font-mono text-[9.5px] text-mist-400">{scan.window_minutes}m window</span> : null}
+                      {scan.window_minutes ? <span className="chip border-fg/6 font-mono text-[9.5px] text-mist-400">{scan.window_minutes}m window</span> : null}
                     </div>
                   </button>
                 );
@@ -264,7 +264,7 @@ export function ScanHistory() {
             <>
               <Reveal delay={0.06}>
                 <Panel className="relative overflow-hidden p-5">
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_92%_0%,rgba(78,210,228,0.12),transparent_55%)]" />
+                  <div className="pointer-events-none absolute inset-0 bg-aurora-pulse-soft" />
                   <div className="relative flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -284,13 +284,13 @@ export function ScanHistory() {
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {(selected.channels || []).map((channel) => (
-                          <span key={channel} className="chip border-white/6 font-mono text-[9.5px] text-mist-400">{channel}</span>
+                          <span key={channel} className="chip border-fg/6 font-mono text-[9.5px] text-mist-400">{channel}</span>
                         ))}
                       </div>
                     </div>
                     <ScoreDial value={typeof selected.risk_score === "number" ? selected.risk_score : null} label="scan risk" size={132} />
                   </div>
-                  <div className="relative mt-4 flex flex-wrap gap-2 border-t border-white/5 pt-4">
+                  <div className="relative mt-4 flex flex-wrap gap-2 border-t border-fg/5 pt-4">
                     <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void exportReport(selected, "json")}>
                       <FileJson className="h-3.5 w-3.5" /> Export JSON
                     </button>
@@ -307,7 +307,7 @@ export function ScanHistory() {
                     <div className="eyebrow mb-3 flex items-center gap-2"><FolderLock className="h-3.5 w-3.5 text-bronze-300" /> Evidence written ({selected.artifacts.length})</div>
                     <div className="grid gap-2 md:grid-cols-2">
                       {selected.artifacts.map((artifact, index) => (
-                        <div key={index} className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2">
+                        <div key={index} className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2">
                           <div className="truncate font-mono text-[10.5px] text-mist-100">{String(artifact.name || artifact.path || "artifact")}</div>
                           <div className="mt-0.5 break-all font-mono text-[9px] text-mist-500">{String(artifact.path || "")}</div>
                           <div className="mt-0.5 break-all font-mono text-[9px] text-pulse-300/80">sha256 {String(artifact.sha256 || "not recorded")}</div>
@@ -348,7 +348,7 @@ export function ScanHistory() {
                               onClick={() => setLabel(1)}
                               className={cn(
                                 "rounded-xl border px-3 py-2 text-xs font-semibold transition",
-                                label === 1 ? "border-coral-400/45 bg-coral-500/15 text-coral-200" : "border-white/8 bg-white/[0.02] text-mist-400 hover:border-white/16",
+                                label === 1 ? "border-coral-400/45 bg-coral-500/15 text-coral-200" : "border-fg/8 bg-fg/[0.02] text-mist-400 hover:border-fg/16",
                               )}
                               aria-pressed={label === 1}
                             >
@@ -359,7 +359,7 @@ export function ScanHistory() {
                               onClick={() => setLabel(0)}
                               className={cn(
                                 "rounded-xl border px-3 py-2 text-xs font-semibold transition",
-                                label === 0 ? "border-mint-400/45 bg-mint-400/12 text-mint-200" : "border-white/8 bg-white/[0.02] text-mist-400 hover:border-white/16",
+                                label === 0 ? "border-mint-400/45 bg-mint-400/12 text-mint-200" : "border-fg/8 bg-fg/[0.02] text-mist-400 hover:border-fg/16",
                               )}
                               aria-pressed={label === 0}
                             >
@@ -477,13 +477,13 @@ export function ScanHistory() {
               active registry until a human explicitly reviews and promotes them.
             </p>
             {candidates.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-white/8 px-4 py-7 text-center text-[11px] text-mist-500">
+              <div className="mt-4 rounded-xl border border-dashed border-fg/8 px-4 py-7 text-center text-[11px] text-mist-500">
                 No candidate models have been trained yet.
               </div>
             ) : (
               <div className="mt-4 space-y-2.5">
                 {candidates.map((candidate) => (
-                  <div key={candidate.candidate_id} className="rounded-xl border border-white/6 bg-white/[0.02] p-3">
+                  <div key={candidate.candidate_id} className="rounded-xl border border-fg/6 bg-fg/[0.02] p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <EngineBadge engine={candidate.engine} />
                       <span className="font-mono text-[10.5px] text-mist-200">{candidate.candidate_id}</span>
@@ -504,7 +504,7 @@ export function ScanHistory() {
                 ))}
               </div>
             )}
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-500">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-500">
               <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Human-in-the-loop: auto-queued retraining, if enabled, only produces new candidates. It never labels scans, never
               overwrites active models, and never promotes a model without analyst action.

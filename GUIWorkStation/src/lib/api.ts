@@ -17,6 +17,7 @@ import type {
   SysmonStatus,
   TableData,
   TraceSaveResult,
+  TrayNavigationTarget,
   UpdateChannelPreference,
   UpdateProgressEvent,
 } from "@/types";
@@ -103,6 +104,11 @@ export const api = {
   async setDiscordEnabled(enabled: boolean): Promise<void> {
     if (!isTauriRuntime()) return;
     await call<void>("set_discord_enabled", { enabled });
+  },
+
+  async setCloseToTray(enabled: boolean): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await call<void>("set_close_to_tray", { enabled });
   },
 
   async setDiscordActivity(activity: DiscordActivityToken): Promise<void> {
@@ -231,6 +237,13 @@ export const api = {
     if (!isTauriRuntime()) return () => undefined;
     const { listen } = await import("@tauri-apps/api/event");
     const unlisten = await listen<UpdateProgressEvent>("update:progress", (event) => handler(event.payload));
+    return unlisten;
+  },
+
+  async subscribeTrayEvents(handler: (target: TrayNavigationTarget) => void): Promise<() => void> {
+    if (!isTauriRuntime()) return () => undefined;
+    const { listen } = await import("@tauri-apps/api/event");
+    const unlisten = await listen<TrayNavigationTarget>("tray:navigate", (event) => handler(event.payload));
     return unlisten;
   },
 

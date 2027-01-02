@@ -151,7 +151,7 @@ export function TopBar() {
   }, [changelogOpen]);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/72 backdrop-blur-xl">
+    <header className="sticky top-0 z-20 border-b border-fg/[0.06] bg-ink-950/72 backdrop-blur-xl">
       <div className="flex h-[66px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button type="button" className="icon-btn lg:hidden" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation">
           <Menu className="h-4 w-4" />
@@ -164,7 +164,7 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
-          className="group hidden h-9 min-w-[230px] items-center gap-2.5 rounded-xl border border-white/8 bg-ink-900/60 px-3 text-left text-xs text-mist-400 transition hover:border-pulse-400/30 hover:text-mist-200 md:flex xl:min-w-[300px]"
+          className="group hidden h-9 min-w-[230px] items-center gap-2.5 rounded-xl border border-fg/8 bg-ink-900/60 px-3 text-left text-xs text-mist-400 transition hover:border-pulse-400/30 hover:text-mist-200 md:flex xl:min-w-[300px]"
         >
           <Search className="h-3.5 w-3.5 text-mist-500 group-hover:text-pulse-300" />
           <span className="flex-1 truncate">Search cases, models, evidence…</span>
@@ -217,12 +217,12 @@ export function TopBar() {
               "flex h-9 items-center gap-2 rounded-xl border px-2.5 transition",
               changelogOpen
                 ? "border-bronze-300/40 bg-bronze-400/10 text-bronze-100"
-                : "border-white/7 bg-white/[0.03] text-mist-300 hover:border-bronze-300/35 hover:text-bronze-100",
+                : "border-fg/7 bg-fg/[0.03] text-mist-300 hover:border-bronze-300/35 hover:text-bronze-100",
             )}
           >
             <span className="font-mono text-[10px] text-mist-500">v</span>
             <span className="font-mono text-[11px] font-semibold text-mist-200">{versionLabel}</span>
-            <span className="h-3.5 w-px bg-white/10" />
+            <span className="h-3.5 w-px bg-fg/10" />
             <History className="h-3.5 w-3.5 text-bronze-300" />
             <span className="hidden text-[11px] font-semibold sm:inline">Log Changes</span>
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", changelogOpen && "rotate-180")} />
@@ -235,7 +235,7 @@ export function TopBar() {
               data-testid="changelog-dropdown"
               className="absolute right-0 top-full z-50 mt-2 w-[min(430px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-bronze-300/20 bg-ink-900/98 shadow-2xl backdrop-blur-xl"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-white/8 px-4 py-3">
+              <div className="flex items-start justify-between gap-3 border-b border-fg/8 px-4 py-3">
                 <div className="min-w-0">
                   <div className="eyebrow text-[9.5px] text-bronze-300/90">Latest Update</div>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -267,7 +267,7 @@ export function TopBar() {
                   ))}
                 </ul>
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-white/6 bg-white/[0.02] px-4 py-2 text-[10px] text-mist-500">
+              <div className="flex items-center justify-between gap-2 border-t border-fg/6 bg-fg/[0.02] px-4 py-2 text-[10px] text-mist-500">
                 <span className="truncate font-mono">Signed build {versionFull}</span>
                 <button
                   type="button"
@@ -289,7 +289,7 @@ export function TopBar() {
         </div>
       )}
       {checkUpdates.isSuccess && !checkUpdates.isPending && updateInfo && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-white/6 bg-white/[0.02] px-6 py-1.5 text-[11px] text-mist-300">
+        <div className="flex flex-wrap items-center gap-2 border-t border-fg/6 bg-fg/[0.02] px-6 py-1.5 text-[11px] text-mist-300">
           {updateInfo.update_available ? <Sparkles className="h-3 w-3 shrink-0 text-bronze-300" /> : <CheckCircle2 className="h-3 w-3 shrink-0 text-mint-400" />}
           <span className="min-w-0 flex-1">{updateInfo.message}</span>
           {updateInfo.update_available && (

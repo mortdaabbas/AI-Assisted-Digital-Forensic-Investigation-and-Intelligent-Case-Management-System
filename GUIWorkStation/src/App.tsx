@@ -8,6 +8,8 @@ import { useAppStore } from "@/store/app";
 import type { BootstrapData } from "@/types";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { DiscordPresenceBridge } from "@/components/DiscordPresenceBridge";
+import { ThemeBridge } from "@/components/ThemeBridge";
+import { TrayBridge } from "@/components/TrayBridge";
 import { RuntimeGate } from "@/components/RuntimeGate";
 import { TopBar } from "@/components/layout/TopBar";
 import { Sidebar, MobileSidebar } from "@/components/layout/Sidebar";
@@ -100,17 +102,17 @@ function WorkstationShell() {
   }, [queryClient]);
 
   useEffect(() => {
-    // Settings scrolls itself to the Signed updates card when Log Changes asks
-    // for it; resetting to the top here would fight that jump.
-    const state = location.state as { focusUpdates?: boolean } | null;
-    if (state?.focusUpdates) return;
+    // Settings scrolls itself to the Signed updates or Appearance card when
+    // asked (Log Changes / tray menu); resetting to the top would fight that jump.
+    const state = location.state as { focusUpdates?: boolean; focusAppearance?: boolean } | null;
+    if (state?.focusUpdates || state?.focusAppearance) return;
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [location.pathname]);
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-mist-100">
       <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_15%_-10%,rgba(78,210,228,0.09),transparent_50%),radial-gradient(ellipse_at_95%_20%,rgba(207,165,94,0.07),transparent_45%),radial-gradient(ellipse_at_50%_110%,rgba(118,101,230,0.07),transparent_55%)]" />
+        <div className="absolute inset-0 bg-aurora-app" />
         <div className="bg-grid-fine absolute inset-0 opacity-45 [mask-image:radial-gradient(ellipse_at_center,black_10%,transparent_85%)]" />
         <div className="bg-noise absolute inset-0 opacity-[0.025] mix-blend-overlay" />
       </div>
@@ -157,6 +159,8 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <ThemeBridge />
+      <TrayBridge />
       <DiscordPresenceBridge splashSeen={splashSeen} />
       {!splashSeen ? (
         <Welcome onEnter={() => setSplashSeen(true)} />

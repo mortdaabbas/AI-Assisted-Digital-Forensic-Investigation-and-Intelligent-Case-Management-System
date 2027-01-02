@@ -49,7 +49,7 @@ function RunCard({ run, modelHref }: { run: Run; modelHref?: string | null }) {
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/8 bg-ink-800/70 text-pulse-300">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-fg/8 bg-ink-800/70 text-pulse-300">
             <Cpu className="h-4 w-4" />
           </div>
           <div className="min-w-0">
@@ -88,7 +88,7 @@ function RunCard({ run, modelHref }: { run: Run; modelHref?: string | null }) {
         </div>
       </div>
 
-      <div className="grid gap-3 border-t border-white/5 px-4 py-3 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
+      <div className="grid gap-3 border-t border-fg/5 px-4 py-3 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
         <KeyValue label="Probability" mono>
           {run.probability !== null && run.probability !== undefined ? `${(run.probability * 100).toFixed(2)}%` : "not recorded"}
         </KeyValue>
@@ -106,12 +106,12 @@ function RunCard({ run, modelHref }: { run: Run; modelHref?: string | null }) {
         </KeyValue>
       </div>
 
-      <div className="border-t border-white/5 px-4 py-3 sm:px-5">
+      <div className="border-t border-fg/5 px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <RiskMeter value={run.risk} size="sm" className="w-full max-w-md" />
           <div className="flex flex-wrap gap-1.5">
             {thresholdEntries.map(([key, value]) => (
-              <span key={key} className="chip border-white/6 font-mono text-[9.5px] text-mist-400">
+              <span key={key} className="chip border-fg/6 font-mono text-[9.5px] text-mist-400">
                 {humanize(key)} {typeof value === "number" ? value.toFixed(0) : String(value)}
               </span>
             ))}
@@ -123,13 +123,13 @@ function RunCard({ run, modelHref }: { run: Run; modelHref?: string | null }) {
       </div>
 
       {reasons.length > 0 && (
-        <div className="border-t border-white/5 px-4 py-3 sm:px-5">
+        <div className="border-t border-fg/5 px-4 py-3 sm:px-5">
           <div className="eyebrow mb-2">Recorded reasons ({reasons.length})</div>
           <div className="space-y-1.5">
             {reasons.slice(0, open ? reasons.length : 6).map((reason, index) => {
               const item = reason as Record<string, unknown>;
               return (
-                <div key={index} className="flex flex-wrap items-center gap-2 rounded-lg border border-white/5 bg-white/[0.018] px-2.5 py-1.5 text-[11px]">
+                <div key={index} className="flex flex-wrap items-center gap-2 rounded-lg border border-fg/5 bg-fg/[0.018] px-2.5 py-1.5 text-[11px]">
                   {item.process ? (
                     <>
                       <span className="font-mono text-mist-100">{String(item.process)}</span>
@@ -152,7 +152,7 @@ function RunCard({ run, modelHref }: { run: Run; modelHref?: string | null }) {
         </div>
       )}
 
-      <div className="border-t border-white/5 px-4 py-2.5 sm:px-5">
+      <div className="border-t border-fg/5 px-4 py-2.5 sm:px-5">
         <button type="button" onClick={() => setOpen((value) => !value)} className="text-[11px] font-semibold text-pulse-300 hover:text-pulse-200">
           {open ? "Hide run payload" : "Inspect config & raw payload"}
         </button>
@@ -176,7 +176,7 @@ function FeatureCard({ feature }: { feature: Feature }) {
   );
   return (
     <Panel className="overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/5 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-fg/5 p-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <EngineBadge engine={feature.engine} />
@@ -204,7 +204,7 @@ function FeatureCard({ feature }: { feature: Feature }) {
                   key={key}
                   className={cn(
                     "chip font-mono",
-                    Number(value) > 0 ? "border-amber-400/25 bg-amber-400/[0.07] text-amber-200" : "border-white/6 text-mist-500",
+                    Number(value) > 0 ? "border-amber-400/25 bg-amber-400/[0.07] text-amber-200" : "border-fg/6 text-mist-500",
                   )}
                 >
                   {key} · {String(value)}
@@ -295,7 +295,7 @@ export function CaseDetail() {
 
       <Reveal>
         <Panel className="relative overflow-hidden p-5 sm:p-6">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(78,210,228,0.13),transparent_55%)]" />
+          <div className="pointer-events-none absolute inset-0 bg-aurora-pulse" />
           <div className="relative flex flex-wrap items-start justify-between gap-6">
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -317,7 +317,7 @@ export function CaseDetail() {
                 </KeyValue>
               </div>
               {item.notes && (
-                <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5 text-xs leading-relaxed text-mist-300">
+                <div className="mt-4 rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5 text-xs leading-relaxed text-mist-300">
                   {item.notes}
                 </div>
               )}
@@ -345,12 +345,12 @@ export function CaseDetail() {
               "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
               tab === entry.id
                 ? "border-pulse-400/30 bg-pulse-400/10 text-pulse-100"
-                : "border-white/7 bg-white/[0.02] text-mist-400 hover:border-white/14 hover:text-mist-100",
+                : "border-fg/7 bg-fg/[0.02] text-mist-400 hover:border-fg/14 hover:text-mist-100",
             )}
             aria-pressed={tab === entry.id}
           >
             {entry.label}
-            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-mist-300">{counts[entry.id]}</span>
+            <span className="rounded-md bg-fg/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-mist-300">{counts[entry.id]}</span>
           </button>
         ))}
       </div>
@@ -445,7 +445,7 @@ export function CaseDetail() {
                     <span>·</span>
                     <span>{artifact.created_at?.slice(0, 10)}</span>
                   </div>
-                  <div className="mt-2 rounded-lg border border-white/5 bg-ink-950/50 px-2 py-1.5 font-mono text-[10px] text-mist-400" title={artifact.sha256 || ""}>
+                  <div className="mt-2 rounded-lg border border-fg/5 bg-ink-950/50 px-2 py-1.5 font-mono text-[10px] text-mist-400" title={artifact.sha256 || ""}>
                     sha256 {truncateMiddle(artifact.sha256 || "not recorded", 16, 10)}
                   </div>
                   {Boolean(artifact.metadata?.note) && (
@@ -465,7 +465,7 @@ export function CaseDetail() {
       )}
 
       {tab === "runs" && item.runs.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/6 bg-ink-900/40 px-4 py-3 text-[11px] text-mist-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fg/6 bg-ink-900/40 px-4 py-3 text-[11px] text-mist-500">
           <span className="inline-flex items-center gap-2">
             <BrainCircuit className="h-3.5 w-3.5 text-violet-300" />
             Verdict thresholds preserved: 80 MALICIOUS · 65/55 SUSPICIOUS

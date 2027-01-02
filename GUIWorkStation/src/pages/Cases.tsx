@@ -162,7 +162,7 @@ export function Cases() {
             </div>
           </div>
           {splitOptions.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-fg/5 pt-3">
               <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-mist-500">Split roles</span>
               {splitOptions.map((role) => (
                 <button
@@ -212,7 +212,7 @@ export function Cases() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/8 bg-gradient-to-br from-ink-700 to-ink-900 text-pulse-300">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-fg/8 bg-gradient-to-br from-ink-700 to-ink-900 text-pulse-300">
                         <Fingerprint className="h-4.5 w-4.5" />
                       </div>
                       <div className="min-w-0">
@@ -237,13 +237,13 @@ export function Cases() {
                     <LabelBadge label={item.label} />
                     <SplitBadge role={item.split_role} />
                     {item.source && (
-                      <span className="chip max-w-[260px] truncate border-white/6 text-mist-500" title={item.source}>
+                      <span className="chip max-w-[260px] truncate border-fg/6 text-mist-500" title={item.source}>
                         {item.source}
                       </span>
                     )}
                   </div>
 
-                  <div className="mt-4 space-y-2.5 border-t border-white/5 pt-3.5">
+                  <div className="mt-4 space-y-2.5 border-t border-fg/5 pt-3.5">
                     {item.runs.length === 0 && (
                       <div className="text-xs text-mist-500">No scoring runs recorded for this dossier.</div>
                     )}
@@ -258,7 +258,7 @@ export function Cases() {
                     ))}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3 text-[10.5px] text-mist-500">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-fg/5 pt-3 text-[10.5px] text-mist-500">
                     <div className="flex items-center gap-3">
                       <span className="inline-flex items-center gap-1.5">
                         <Layers3 className="h-3.5 w-3.5 text-pulse-300" /> {item.features.length} feature sets

@@ -69,8 +69,8 @@ export function JobConsole({ job, onClose, className, maxHeight = 300 }: { job: 
   const duration = ((job.finishedAt || Date.now()) - job.startedAt) / 1000;
 
   return (
-    <div className={cn("overflow-hidden rounded-2xl border border-white/9 bg-[#040a12]", className)}>
-      <div className="flex flex-wrap items-center gap-3 border-b border-white/7 bg-gradient-to-r from-pulse-400/[0.07] via-transparent to-transparent px-4 py-3">
+    <div className={cn("overflow-hidden rounded-2xl border border-fg/9 bg-ink-950", className)}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-fg/7 bg-gradient-to-r from-pulse-400/[0.07] via-transparent to-transparent px-4 py-3">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-pulse-400/20 bg-pulse-400/10 text-pulse-300">
           {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <TerminalSquare className="h-4 w-4" />}
         </div>
@@ -107,7 +107,7 @@ export function JobConsole({ job, onClose, className, maxHeight = 300 }: { job: 
         )}
       </div>
 
-      <div className="border-b border-white/6 px-4 py-3">
+      <div className="border-b border-fg/6 px-4 py-3">
         <ProgressBar value={job.progress} label={`${humanize(job.phase)} — ${job.phaseLabel}`} indeterminate={running && job.progress === null} />
       </div>
 
@@ -120,7 +120,7 @@ export function JobConsole({ job, onClose, className, maxHeight = 300 }: { job: 
             setPaused(!atBottom);
           }}
           className="scroll-slim overflow-y-auto px-4 py-3 font-mono text-[11.5px] leading-[1.75]"
-          style={{ maxHeight, backgroundImage: "linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px)", backgroundSize: "100% 22px" }}
+          style={{ maxHeight, backgroundImage: "linear-gradient(color-mix(in srgb, var(--fw-fg) 1.8%, transparent) 1px, transparent 1px)", backgroundSize: "100% 22px" }}
         >
           {job.logs.length === 0 ? (
             <div className="text-mist-500">
@@ -143,7 +143,7 @@ export function JobConsole({ job, onClose, className, maxHeight = 300 }: { job: 
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-white/6 bg-white/[0.018] px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-t border-fg/6 bg-fg/[0.018] px-3 py-2">
         <span className="font-mono text-[10px] text-mist-500">job {job.jobId.slice(0, 18)}</span>
         <div className="flex items-center gap-1">
           <button type="button" onClick={copyLogs} className="btn btn-ghost !px-2.5 !py-1.5 !text-[11px]">

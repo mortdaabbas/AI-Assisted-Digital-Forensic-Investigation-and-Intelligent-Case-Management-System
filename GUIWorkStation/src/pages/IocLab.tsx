@@ -335,7 +335,7 @@ function FacetSelect({
 
 function CountTile({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2">
+    <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2">
       <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">
         {label}
       </div>
@@ -360,7 +360,7 @@ function Pager({
   const from = count === 0 ? 0 : offset + 1;
   const to = count === 0 ? 0 : offset + count;
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3 text-[10.5px] text-mist-500">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-fg/5 pt-3 text-[10.5px] text-mist-500">
       <span className="font-mono">
         {formatNumber(from)}–{formatNumber(to)} of {formatNumber(total)}
       </span>
@@ -483,7 +483,7 @@ function StoreStatusPanel({
 
       {status && (
         <>
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2 text-[11px]">
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2 text-[11px]">
             <span className="font-semibold text-mist-300">Store path</span>
             <span
               className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-mist-400"
@@ -499,7 +499,7 @@ function StoreStatusPanel({
           {!status.exists ? (
             <div
               data-testid="ioc-store-empty"
-              className="mt-3 rounded-xl border border-dashed border-white/8 px-4 py-5 text-xs leading-relaxed text-mist-400"
+              className="mt-3 rounded-xl border border-dashed border-fg/8 px-4 py-5 text-xs leading-relaxed text-mist-400"
             >
               <div className="font-semibold text-mist-200">No local IOC store yet</div>
               <p className="mt-1">
@@ -525,7 +525,7 @@ function StoreStatusPanel({
                   </span>
                 </div>
                 {status.feeds.length === 0 ? (
-                  <div className="mt-2 rounded-xl border border-dashed border-white/8 px-3 py-3 text-[11px] text-mist-500">
+                  <div className="mt-2 rounded-xl border border-dashed border-fg/8 px-3 py-3 text-[11px] text-mist-500">
                     No feeds imported into this store yet.
                   </div>
                 ) : (
@@ -546,7 +546,7 @@ function StoreStatusPanel({
                       </thead>
                       <tbody>
                         {status.feeds.map((feed) => (
-                          <tr key={feed.id} className="border-t border-white/[0.045] align-top">
+                          <tr key={feed.id} className="border-t border-fg/[0.045] align-top">
                             <td className="py-2 pr-3">
                               <div className="font-semibold text-mist-100">
                                 #{feed.id} {feed.source}
@@ -745,7 +745,7 @@ function ImportPanel({
             </select>
           </Field>
 
-          <div className="rounded-xl border border-white/6 bg-white/[0.015] p-3">
+          <div className="rounded-xl border border-fg/6 bg-fg/[0.015] p-3">
             <div className="eyebrow text-[10px]">Import filters (optional)</div>
             <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
               Filter rows as they stream in: matching rows are added and the rest are counted in{" "}
@@ -835,7 +835,7 @@ function ImportPanel({
 
           {formError && <ErrorBox>{formError}</ErrorBox>}
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-white/5 pt-3">
+          <div className="flex flex-wrap items-center gap-3 border-t border-fg/5 pt-3">
             <button
               type="button"
               className="btn btn-primary"
@@ -1127,7 +1127,7 @@ function ScanPanel({
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
               <input
                 type="checkbox"
                 checked={hashArtifacts}
@@ -1144,7 +1144,7 @@ function ScanPanel({
                 </span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
               <input
                 type="checkbox"
                 checked={scanContent}
@@ -1163,7 +1163,7 @@ function ScanPanel({
             </label>
           </div>
 
-          <div className="rounded-xl border border-white/6 bg-white/[0.015] p-3">
+          <div className="rounded-xl border border-fg/6 bg-fg/[0.015] p-3">
             <div className="eyebrow text-[10px]">File globs (optional)</div>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <Field id="ioc-scan-include" label="Include patterns">
@@ -1193,7 +1193,7 @@ function ScanPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/6 bg-white/[0.015] p-3">
+          <div className="rounded-xl border border-fg/6 bg-fg/[0.015] p-3">
             <div className="eyebrow text-[10px]">Match filters (optional)</div>
             <p className="mt-1 text-[10px] leading-relaxed text-mist-500">
               Only indicators satisfying every populated filter produce findings and{" "}
@@ -1259,7 +1259,7 @@ function ScanPanel({
 
           {formError && <ErrorBox>{formError}</ErrorBox>}
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-white/5 pt-3">
+          <div className="flex flex-wrap items-center gap-3 border-t border-fg/5 pt-3">
             <button
               type="button"
               className="btn btn-primary"
@@ -1388,7 +1388,7 @@ function ScanResultPanel({ result }: { result: IocScanResult }) {
       )}
 
       {findings.length === 0 ? (
-        <div className="mt-3 rounded-xl border border-dashed border-white/8 px-3 py-4 text-center text-[11px] text-mist-500">
+        <div className="mt-3 rounded-xl border border-dashed border-fg/8 px-3 py-4 text-center text-[11px] text-mist-500">
           No SHA-256 indicators matched the local IOC store
           {summary.filtered_hashes > 0
             ? ` (${formatNumber(summary.filtered_hashes)} hash(es) suppressed by match filters)`
@@ -1400,7 +1400,7 @@ function ScanResultPanel({ result }: { result: IocScanResult }) {
           {findings.map((finding) => (
             <div
               key={finding.indicator.value}
-              className="rounded-xl border border-white/8 bg-ink-950/40 p-3"
+              className="rounded-xl border border-fg/8 bg-ink-950/40 p-3"
             >
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="break-all font-mono text-[11px] font-semibold text-mist-50">
@@ -1422,7 +1422,7 @@ function ScanResultPanel({ result }: { result: IocScanResult }) {
                   {finding.indicator.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-md border border-white/8 bg-white/[0.03] px-1.5 py-0.5 text-[9.5px] text-mist-400"
+                      className="rounded-md border border-fg/8 bg-fg/[0.03] px-1.5 py-0.5 text-[9.5px] text-mist-400"
                     >
                       {tag}
                     </span>
@@ -1698,19 +1698,19 @@ function IndicatorsPanel({
           {preview ? (
             <div
               data-testid="ioc-indicators-preview"
-              className="rounded-xl border border-dashed border-white/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
+              className="rounded-xl border border-dashed border-fg/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
             >
               Indicator browsing is empty in the browser preview. The local IOC store is queried
               only in the desktop app.
             </div>
           ) : query.isLoading ? (
-            <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/8 px-4 py-6 text-[11px] text-mist-400">
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-fg/8 px-4 py-6 text-[11px] text-mist-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Querying local indicators…
             </div>
           ) : items.length === 0 ? (
             <div
               data-testid="ioc-indicators-empty"
-              className="rounded-xl border border-dashed border-white/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
+              className="rounded-xl border border-dashed border-fg/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
             >
               {!storeExists
                 ? "No local IOC store yet. Import a local feed first."
@@ -1734,7 +1734,7 @@ function IndicatorsPanel({
                   {items.map((item) => (
                     <tr
                       key={`${item.id ?? item.value}`}
-                      className="border-t border-white/[0.045] align-top"
+                      className="border-t border-fg/[0.045] align-top"
                     >
                       <td className="max-w-[340px] break-all py-2 pr-3 font-mono text-[10px] text-mist-200">
                         {item.value}
@@ -1755,7 +1755,7 @@ function IndicatorsPanel({
                             {item.tags.map((tag) => (
                               <span
                                 key={tag}
-                                className="rounded-md border border-white/8 bg-white/[0.03] px-1.5 py-0.5 text-[9.5px] text-mist-400"
+                                className="rounded-md border border-fg/8 bg-fg/[0.03] px-1.5 py-0.5 text-[9.5px] text-mist-400"
                               >
                                 {tag}
                               </span>
@@ -2078,19 +2078,19 @@ function MatchesPanel({
           {preview ? (
             <div
               data-testid="ioc-matches-preview"
-              className="rounded-xl border border-dashed border-white/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
+              className="rounded-xl border border-dashed border-fg/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
             >
               Match history is empty in the browser preview. The local IOC store is queried only in
               the desktop app.
             </div>
           ) : query.isLoading ? (
-            <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/8 px-4 py-6 text-[11px] text-mist-400">
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-fg/8 px-4 py-6 text-[11px] text-mist-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Querying match history…
             </div>
           ) : items.length === 0 ? (
             <div
               data-testid="ioc-matches-empty"
-              className="rounded-xl border border-dashed border-white/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
+              className="rounded-xl border border-dashed border-fg/8 px-4 py-6 text-center text-[11px] leading-relaxed text-mist-500"
             >
               {!storeExists
                 ? "No local IOC store yet. Import a local feed and scan evidence first."
@@ -2113,7 +2113,7 @@ function MatchesPanel({
                   {items.map((item) => (
                     <tr
                       key={`${item.id}-${item.observation_id}-${item.indicator_id}`}
-                      className="border-t border-white/[0.045] align-top"
+                      className="border-t border-fg/[0.045] align-top"
                     >
                       <td className="py-2 pr-3 text-[10.5px] text-mist-400">
                         {formatDateTime(item.created_at)}
@@ -2132,7 +2132,7 @@ function MatchesPanel({
                             {item.tags.map((tag) => (
                               <span
                                 key={tag}
-                                className="rounded-md border border-white/8 bg-white/[0.03] px-1.5 py-0.5 text-[9.5px] text-mist-400"
+                                className="rounded-md border border-fg/8 bg-fg/[0.03] px-1.5 py-0.5 text-[9.5px] text-mist-400"
                               >
                                 {tag}
                               </span>

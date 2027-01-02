@@ -186,7 +186,7 @@ export function Datasets() {
       <div className="grid gap-5 xl:grid-cols-[minmax(300px,0.74fr)_minmax(0,1.26fr)]">
         <Reveal delay={0.04}>
           <Panel className="flex max-h-[780px] flex-col overflow-hidden">
-            <div className="space-y-3 border-b border-white/6 p-4">
+            <div className="space-y-3 border-b border-fg/6 p-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist-500" />
                 <input
@@ -213,7 +213,7 @@ export function Datasets() {
               </div>
             </div>
 
-            <div className="scroll-slim flex-1 divide-y divide-white/[0.045] overflow-y-auto">
+            <div className="scroll-slim flex-1 divide-y divide-fg/[0.045] overflow-y-auto">
               {filtered.map((dataset) => {
                 const isSelected = selected?.id === dataset.id;
                 const malicious = labelCount(dataset, "1");
@@ -225,7 +225,7 @@ export function Datasets() {
                     onClick={() => selectDataset(dataset.id)}
                     className={cn(
                       "block w-full px-4 py-3.5 text-left transition",
-                      isSelected ? "bg-pulse-400/[0.075]" : "hover:bg-white/[0.025]",
+                      isSelected ? "bg-pulse-400/[0.075]" : "hover:bg-fg/[0.025]",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -234,7 +234,7 @@ export function Datasets() {
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <StatusBadge status={dataset.status} />
-                      <span className="chip border-white/6 font-mono text-[9.5px] text-mist-400">{formatNumber(dataset.rows)} rows</span>
+                      <span className="chip border-fg/6 font-mono text-[9.5px] text-mist-400">{formatNumber(dataset.rows)} rows</span>
                       {(malicious > 0 || benign > 0) && (
                         <span className="font-mono text-[9.5px] text-mist-500">
                           <span className="text-coral-300">{formatNumber(malicious)} mal</span> ·{" "}
@@ -271,7 +271,7 @@ export function Datasets() {
             <>
               <Reveal delay={0.05}>
                 <Panel className="relative overflow-hidden p-5 sm:p-6">
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_92%_0%,rgba(95,227,176,0.1),transparent_55%)]" />
+                  <div className="pointer-events-none absolute inset-0 bg-aurora-mint" />
                   <div className="relative">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="min-w-0 flex-1">
@@ -289,22 +289,22 @@ export function Datasets() {
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        <div className="rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-2.5 text-center">
+                        <div className="rounded-xl border border-fg/6 bg-ink-950/45 px-3.5 py-2.5 text-center">
                           <div className="font-mono text-lg font-semibold text-mist-50">{formatNumber(selected.rows)}</div>
                           <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">rows</div>
                         </div>
-                        <div className="rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-2.5 text-center">
+                        <div className="rounded-xl border border-fg/6 bg-ink-950/45 px-3.5 py-2.5 text-center">
                           <div className="font-mono text-lg font-semibold text-coral-300">{formatNumber(labelCount(selected, "1"))}</div>
                           <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">malicious</div>
                         </div>
-                        <div className="rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-2.5 text-center">
+                        <div className="rounded-xl border border-fg/6 bg-ink-950/45 px-3.5 py-2.5 text-center">
                           <div className="font-mono text-lg font-semibold text-mint-300">{formatNumber(labelCount(selected, "0"))}</div>
                           <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">benign</div>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-4 grid gap-4 border-t border-white/6 pt-4 sm:grid-cols-2">
+                    <div className="mt-4 grid gap-4 border-t border-fg/6 pt-4 sm:grid-cols-2">
                       <KeyValue label="Labelled rows in record" mono>
                         {formatNumber(selectedLabelled)}
                         {typeof selected.rows === "number" && selected.rows > 0 && selectedLabelled > 0 ? (
@@ -339,7 +339,7 @@ export function Datasets() {
                       const isObject = typeof value === "object" && value !== null;
                       if (isObject) return null;
                       return (
-                        <div key={key} className="min-w-0 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                        <div key={key} className="min-w-0 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{humanize(key)}</span>
                             {isHash && (
@@ -388,7 +388,7 @@ export function Datasets() {
                     <Link to="/models" className="text-[11px] font-semibold text-pulse-300 hover:text-pulse-200">Open Model Vault</Link>
                   </div>
                   {linkedModels.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-white/8 px-4 py-6 text-center text-[11px] text-mist-500">
+                    <p className="rounded-xl border border-dashed border-fg/8 px-4 py-6 text-center text-[11px] text-mist-500">
                       No model records reference this dataset.
                     </p>
                   ) : (
@@ -397,7 +397,7 @@ export function Datasets() {
                         <Link
                           key={model.id}
                           to={`/models?model=${model.id}`}
-                          className="flex flex-wrap items-center gap-2 rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3 transition hover:border-pulse-400/25"
+                          className="flex flex-wrap items-center gap-2 rounded-xl border border-fg/6 bg-fg/[0.02] px-3.5 py-3 transition hover:border-pulse-400/25"
                         >
                           <EngineBadge engine={model.engine} />
                           <span className="font-mono text-[11px] text-mist-100">#{model.id} · {model.version || "unversioned"}</span>
@@ -422,7 +422,7 @@ export function Datasets() {
                     </div>
                     <div className="space-y-2.5">
                       {linkedCandidates.map((candidate) => (
-                        <div key={candidate.candidate_id} className="rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3">
+                        <div key={candidate.candidate_id} className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3.5 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <EngineBadge engine={candidate.engine} />
                             <span className="break-all font-mono text-[10.5px] text-mist-200">{candidate.candidate_id}</span>
@@ -458,7 +458,7 @@ export function Datasets() {
                         <Link
                           key={run.id}
                           to={run.case_id ? `/cases/${run.case_id}` : "/cases"}
-                          className="flex items-center gap-2 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5 text-[11px] transition hover:border-pulse-400/25"
+                          className="flex items-center gap-2 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5 text-[11px] transition hover:border-pulse-400/25"
                         >
                           <Hash className="h-3 w-3 text-mist-500" />
                           <span className="font-mono text-mist-300">run #{run.id}</span>

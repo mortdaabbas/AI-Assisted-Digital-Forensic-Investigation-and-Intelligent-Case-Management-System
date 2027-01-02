@@ -355,10 +355,10 @@ export function TrainingStudio() {
                           onClick={() => setSelectedDatasetId(dataset.id)}
                           className={cn(
                             "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition",
-                            active ? "border-pulse-400/35 bg-pulse-400/[0.065]" : "border-white/6 bg-white/[0.02] hover:border-white/14",
+                            active ? "border-pulse-400/35 bg-pulse-400/[0.065]" : "border-fg/6 bg-fg/[0.02] hover:border-fg/14",
                           )}
                         >
-                          <span className={cn("mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", active ? "border-pulse-300" : "border-white/20")}>
+                          <span className={cn("mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", active ? "border-pulse-300" : "border-fg/20")}>
                             {active && <span className="h-2 w-2 rounded-full bg-pulse-300" />}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -378,7 +378,7 @@ export function TrainingStudio() {
                       );
                     })}
                     {datasets.length === 0 && (
-                      <p className="rounded-xl border border-dashed border-white/8 px-3 py-5 text-center text-[11px] text-mist-500">No registered datasets found in the integrated database.</p>
+                      <p className="rounded-xl border border-dashed border-fg/8 px-3 py-5 text-center text-[11px] text-mist-500">No registered datasets found in the integrated database.</p>
                     )}
                   </div>
 
@@ -397,7 +397,7 @@ export function TrainingStudio() {
                     }}
                     className={cn(
                       "mt-4 rounded-2xl border-2 border-dashed p-4 transition",
-                      selectedDatasetId === "custom" ? "border-pulse-400/40 bg-pulse-400/[0.045]" : dropActive ? "border-pulse-400/50 bg-pulse-400/[0.05]" : "border-white/10 bg-white/[0.015]",
+                      selectedDatasetId === "custom" ? "border-pulse-400/40 bg-pulse-400/[0.045]" : dropActive ? "border-pulse-400/50 bg-pulse-400/[0.05]" : "border-fg/10 bg-fg/[0.015]",
                     )}
                   >
                     <div className="flex items-center gap-2 text-xs font-semibold text-mist-100">
@@ -455,7 +455,7 @@ export function TrainingStudio() {
                           "rounded-lg border px-2.5 py-1.5 text-[10.5px] font-semibold transition",
                           traceMode === item.id
                             ? "border-mint-400/35 bg-mint-400/12 text-mint-100"
-                            : "border-white/6 bg-white/[0.02] text-mist-400 hover:text-mist-100",
+                            : "border-fg/6 bg-fg/[0.02] text-mist-400 hover:text-mist-100",
                         )}
                       >
                         {item.label}
@@ -624,7 +624,7 @@ export function TrainingStudio() {
                         ? item.id === "trace"
                           ? "border-mint-400/40 bg-mint-400/[0.09]"
                           : "border-violet-400/40 bg-violet-400/[0.09]"
-                        : "border-white/6 bg-white/[0.02] hover:border-white/14",
+                        : "border-fg/6 bg-fg/[0.02] hover:border-fg/14",
                     )}
                     aria-pressed={engine === item.id}
                   >
@@ -636,7 +636,7 @@ export function TrainingStudio() {
                   </button>
                 ))}
               </div>
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5 text-[11px] leading-relaxed text-mist-400">
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5 text-[11px] leading-relaxed text-mist-400">
                 <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" />
                 <span><span className="font-semibold text-mist-200">Expected schema for {engineLabelText}:</span> {selectedSchema}</span>
               </div>
@@ -672,7 +672,7 @@ export function TrainingStudio() {
                   grouping is available. Saved candidates are refit on all rows only after out-of-fold scoring.
                 </p>
               )}
-              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-fg/5 pt-4">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -745,7 +745,7 @@ export function TrainingStudio() {
           {result && activeJob?.status === "succeeded" && (
             <Reveal delay={0.08}>
               <Panel className="overflow-hidden">
-                <div className="relative border-b border-white/6 bg-[radial-gradient(ellipse_at_85%_0%,rgba(155,140,255,0.15),transparent_60%)] p-5">
+                <div className="relative border-b border-fg/6 bg-aurora-violet p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -784,7 +784,7 @@ export function TrainingStudio() {
 
                 {metrics && isTraceResult && (
                   <>
-                    <div className="grid grid-cols-2 gap-px border-b border-white/6 bg-white/[0.045] sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-px border-b border-fg/6 bg-fg/[0.045] sm:grid-cols-4">
                       {[
                         { label: "Accuracy", value: formatPercent(metrics.accuracy) },
                         { label: "Macro F1", value: formatPercent(metrics.macro_f1) },
@@ -797,7 +797,7 @@ export function TrainingStudio() {
                         </div>
                       ))}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 border-b border-white/6 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-fg/6 px-4 py-3">
                       <Pill tone="mint">family-only · no verdict, threat level or risk score</Pill>
                       <Pill tone="slate">{formatNumber(metrics.test_rows ?? 0)} out-of-fold test rows</Pill>
                       {typeof result.min_class_count === "number" && (
@@ -814,7 +814,7 @@ export function TrainingStudio() {
                 )}
 
                 {metrics && !isTraceResult && (
-                  <div className="grid grid-cols-2 gap-px border-b border-white/6 bg-white/[0.045] sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-px border-b border-fg/6 bg-fg/[0.045] sm:grid-cols-4">
                     {[
                       { label: "Accuracy", value: formatPercent(metrics.accuracy) },
                       { label: "Macro F1", value: formatPercent(metrics.macro_f1) },
@@ -830,9 +830,9 @@ export function TrainingStudio() {
                 )}
 
                 {isTraceResult && perFamilyEntries.length > 0 && (
-                  <div className="border-b border-white/6 p-4">
+                  <div className="border-b border-fg/6 p-4">
                     <div className="eyebrow mb-2">Out-of-fold per-family metrics</div>
-                    <div className="scroll-slim max-h-[320px] overflow-auto rounded-xl border border-white/6">
+                    <div className="scroll-slim max-h-[320px] overflow-auto rounded-xl border border-fg/6">
                       <table className="w-full border-collapse text-left font-mono text-[10.5px]">
                         <thead className="sticky top-0 bg-ink-900/95 text-[9px] uppercase tracking-wider text-mist-500">
                           <tr>
@@ -843,7 +843,7 @@ export function TrainingStudio() {
                             <th className="px-3 py-2 text-right font-semibold">Support</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/[0.045] text-mist-300">
+                        <tbody className="divide-y divide-fg/[0.045] text-mist-300">
                           {perFamilyEntries.map(([family, row]) => {
                             const f1 = typeof row.f1 === "number" ? row.f1 : null;
                             return (
@@ -882,7 +882,7 @@ export function TrainingStudio() {
                 )}
 
                 {isTraceResult && (
-                  <div className="border-b border-white/6 p-4">
+                  <div className="border-b border-fg/6 p-4">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="eyebrow">Top off-diagonal confusions</div>
                       <span className="font-mono text-[10px] text-mist-500">
@@ -890,7 +890,7 @@ export function TrainingStudio() {
                       </span>
                     </div>
                     {offDiagonal.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-white/8 px-3 py-3 text-[11px] text-mist-500">
+                      <div className="rounded-xl border border-dashed border-fg/8 px-3 py-3 text-[11px] text-mist-500">
                         No off-diagonal confusions were recorded in the out-of-fold predictions.
                       </div>
                     ) : (
@@ -898,7 +898,7 @@ export function TrainingStudio() {
                         {offDiagonal.slice(0, 12).map((item, index) => (
                           <div
                             key={`${item.actual}->${item.predicted}-${index}`}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px]"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-fg/6 bg-fg/[0.02] px-2.5 py-1.5 font-mono text-[10px]"
                           >
                             <span className="min-w-0 truncate text-mist-300" title={`${item.actual} → ${item.predicted}`}>
                               <span className="text-mist-100">{item.actual}</span>{" "}
@@ -919,24 +919,24 @@ export function TrainingStudio() {
                 )}
 
                 {!isTraceResult && metrics?.confusion_matrix && (
-                  <div className="border-b border-white/6 p-4">
+                  <div className="border-b border-fg/6 p-4">
                     <div className="eyebrow mb-2">Out-of-fold confusion matrix</div>
                     <div className="grid max-w-sm grid-cols-3 gap-1.5 font-mono text-[11px]">
                       <span />
                       <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred benign</span>
                       <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred malicious</span>
                       <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual benign</span>
-                      <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">{formatNumber(metrics.confusion_matrix.tn)} <span className="text-[9px] text-mist-500">TN</span></span>
-                      <span className="rounded-lg border border-white/6 bg-amber-400/[0.06] px-2 py-1.5 text-center text-amber-200">{formatNumber(metrics.confusion_matrix.fp)} <span className="text-[9px] text-mist-500">FP</span></span>
+                      <span className="rounded-lg border border-fg/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">{formatNumber(metrics.confusion_matrix.tn)} <span className="text-[9px] text-mist-500">TN</span></span>
+                      <span className="rounded-lg border border-fg/6 bg-amber-400/[0.06] px-2 py-1.5 text-center text-amber-200">{formatNumber(metrics.confusion_matrix.fp)} <span className="text-[9px] text-mist-500">FP</span></span>
                       <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual malicious</span>
-                      <span className="rounded-lg border border-white/6 bg-coral-500/[0.07] px-2 py-1.5 text-center text-coral-200">{formatNumber(metrics.confusion_matrix.fn)} <span className="text-[9px] text-mist-500">FN</span></span>
-                      <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">{formatNumber(metrics.confusion_matrix.tp)} <span className="text-[9px] text-mist-500">TP</span></span>
+                      <span className="rounded-lg border border-fg/6 bg-coral-500/[0.07] px-2 py-1.5 text-center text-coral-200">{formatNumber(metrics.confusion_matrix.fn)} <span className="text-[9px] text-mist-500">FN</span></span>
+                      <span className="rounded-lg border border-fg/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">{formatNumber(metrics.confusion_matrix.tp)} <span className="text-[9px] text-mist-500">TP</span></span>
                     </div>
                   </div>
                 )}
 
                 {result.warnings && result.warnings.length > 0 && (
-                  <div className="border-b border-white/6 p-4">
+                  <div className="border-b border-fg/6 p-4">
                     <div className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.055] p-3">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                       <div>
@@ -974,7 +974,7 @@ export function TrainingStudio() {
                   {typeof metrics?.pr_auc === "number" && <KeyValue label="PR AUC" mono>{formatPercent(metrics.pr_auc)}</KeyValue>}
                 </div>
 
-                <div className="border-t border-white/6 p-4">
+                <div className="border-t border-fg/6 p-4">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <SplitBadge role="candidate" />
                     <Pill tone="amber" icon={<Gauge className="h-3 w-3" />}>Active model registry unchanged</Pill>
@@ -1015,7 +1015,7 @@ export function TrainingStudio() {
                     </>
                   )}
                 </ul>
-                <div className="mt-3 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-500">
+                <div className="mt-3 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-500">
                   <FileJson className="mr-1.5 inline h-3 w-3 text-pulse-300" />
                   Dataset source: {datasetLabel}. Engine: {engineLabelText}.
                 </div>

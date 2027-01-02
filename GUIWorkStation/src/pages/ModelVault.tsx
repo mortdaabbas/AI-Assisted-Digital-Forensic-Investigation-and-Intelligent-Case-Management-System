@@ -293,7 +293,7 @@ export function ModelVault() {
       </div>
 
       {variantEngines.length > 0 && (
-        <p className="rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-2.5 text-[11px] leading-relaxed text-mist-400">
+        <p className="rounded-xl border border-fg/6 bg-fg/[0.018] px-3.5 py-2.5 text-[11px] leading-relaxed text-mist-400">
           Active slots include multiple schema variants for{" "}
           {variantEngines.map((item) => `${engineLabel(item.engine)} (${item.count} active slots)`).join(", ")}. Each active
           slot is listed, hash-checked and validated independently; the slot count is not a count of distinct engines.
@@ -325,7 +325,7 @@ export function ModelVault() {
                     "flex flex-col rounded-2xl border p-3.5",
                     isTraceCard
                       ? "border-mint-400/22 bg-mint-400/[0.045]"
-                      : "border-white/6 bg-white/[0.02]",
+                      : "border-fg/6 bg-fg/[0.02]",
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -392,7 +392,7 @@ export function ModelVault() {
         {/* Model list */}
         <Reveal delay={0.04}>
           <Panel className="flex max-h-[760px] flex-col overflow-hidden">
-            <div className="space-y-3 border-b border-white/6 p-4">
+            <div className="space-y-3 border-b border-fg/6 p-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist-500" />
                 <input
@@ -423,7 +423,7 @@ export function ModelVault() {
                       "rounded-lg border px-2.5 py-1 text-[10.5px] font-semibold transition",
                       filter === value
                         ? "border-pulse-400/30 bg-pulse-400/10 text-pulse-100"
-                        : "border-white/6 bg-white/[0.02] text-mist-400 hover:text-mist-100",
+                        : "border-fg/6 bg-fg/[0.02] text-mist-400 hover:text-mist-100",
                     )}
                   >
                     {value === "all" ? "All" : value === "active" ? "Active" : value === "retired" ? "Retired" : `Attention${stats.attention ? ` (${stats.attention})` : ""}`}
@@ -446,7 +446,7 @@ export function ModelVault() {
               </div>
             </div>
 
-            <div className="scroll-slim flex-1 divide-y divide-white/[0.045] overflow-y-auto">
+            <div className="scroll-slim flex-1 divide-y divide-fg/[0.045] overflow-y-auto">
               {filtered.map((model) => {
                 const status = hashStatus(model, models);
                 const active = isActiveModel(model);
@@ -458,7 +458,7 @@ export function ModelVault() {
                     onClick={() => selectModel(model.id)}
                     className={cn(
                       "block w-full px-4 py-3 text-left transition",
-                      isSelected ? "bg-pulse-400/[0.075]" : "hover:bg-white/[0.025]",
+                      isSelected ? "bg-pulse-400/[0.075]" : "hover:bg-fg/[0.025]",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -570,7 +570,7 @@ export function ModelVault() {
                     )}
                   </div>
                   {selected.provenance_note && (
-                    <p className="mt-3 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5 text-[11px] leading-relaxed text-mist-400">
+                    <p className="mt-3 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5 text-[11px] leading-relaxed text-mist-400">
                       {selected.provenance_note}
                     </p>
                   )}
@@ -637,7 +637,7 @@ export function ModelVault() {
             </Link>
           </div>
           {candidates.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-white/8 px-4 py-8 text-center text-xs text-mist-500">
+            <div className="mt-4 rounded-xl border border-dashed border-fg/8 px-4 py-8 text-center text-xs text-mist-500">
               No candidate models have been trained in this workspace.
             </div>
           ) : (
@@ -647,7 +647,7 @@ export function ModelVault() {
                   normalizeEngine(candidate.engine) === "trace" ||
                   Boolean(candidate.manifest?.family_only);
                 return (
-                  <div key={candidate.candidate_id} className="rounded-2xl border border-white/6 bg-white/[0.02] p-4">
+                  <div key={candidate.candidate_id} className="rounded-2xl border border-fg/6 bg-fg/[0.02] p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <EngineBadge engine={candidate.engine} />
                       <span className="break-all font-mono text-[10.5px] text-mist-200">{candidate.candidate_id}</span>
@@ -746,7 +746,7 @@ function RecordedMetrics({ model }: { model: Model }) {
               ["Weighted F1", metrics.weighted_f1],
               ["Top-3 accuracy", metrics.top3_accuracy],
             ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3">
+              <div key={String(label)} className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3.5 py-3">
                 <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
                 <div className="mt-1 font-mono text-lg font-semibold text-mist-50">{metricValue(value)}</div>
               </div>
@@ -767,7 +767,7 @@ function RecordedMetrics({ model }: { model: Model }) {
           {perFamilyEntries.length > 0 && (
             <div className="mt-4">
               <div className="eyebrow mb-2">Per-family metrics (as recorded)</div>
-              <div className="scroll-slim max-h-[340px] overflow-auto rounded-xl border border-white/6">
+              <div className="scroll-slim max-h-[340px] overflow-auto rounded-xl border border-fg/6">
                 <table className="w-full border-collapse text-left font-mono text-[10.5px]">
                   <thead className="sticky top-0 bg-ink-900/95 text-[9px] uppercase tracking-wider text-mist-500">
                     <tr>
@@ -778,7 +778,7 @@ function RecordedMetrics({ model }: { model: Model }) {
                       <th className="px-3 py-2 text-right font-semibold">Support</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.045] text-mist-300">
+                  <tbody className="divide-y divide-fg/[0.045] text-mist-300">
                     {perFamilyEntries.map(([family, row]) => {
                       const f1 = typeof row.f1 === "number" ? row.f1 : null;
                       return (
@@ -819,7 +819,7 @@ function RecordedMetrics({ model }: { model: Model }) {
               </span>
             </div>
             {offDiagonal.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/8 px-3 py-3 text-[11px] text-mist-500">
+              <div className="rounded-xl border border-dashed border-fg/8 px-3 py-3 text-[11px] text-mist-500">
                 No off-diagonal family confusions are recorded for this model.
               </div>
             ) : (
@@ -827,7 +827,7 @@ function RecordedMetrics({ model }: { model: Model }) {
                 {offDiagonal.slice(0, 12).map((item, index) => (
                   <div
                     key={`${item.actual}->${item.predicted}-${index}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-1.5 font-mono text-[10px]"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-fg/6 bg-fg/[0.02] px-2.5 py-1.5 font-mono text-[10px]"
                   >
                     <span className="min-w-0 truncate text-mist-300" title={`${item.actual} → ${item.predicted}`}>
                       <span className="text-mist-100">{item.actual}</span>{" "}
@@ -860,7 +860,7 @@ function RecordedMetrics({ model }: { model: Model }) {
               ["Weighted F1", metrics.weighted_f1],
               ["Benign F1", metrics.f1_benign],
             ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-xl border border-white/6 bg-white/[0.02] px-3.5 py-3">
+              <div key={String(label)} className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3.5 py-3">
                 <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
                 <div className="mt-1 font-mono text-lg font-semibold text-mist-50">{metricValue(value)}</div>
               </div>
@@ -874,17 +874,17 @@ function RecordedMetrics({ model }: { model: Model }) {
                 <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred benign</span>
                 <span className="px-2 py-1 text-center text-[9px] uppercase tracking-wider text-mist-500">pred malicious</span>
                 <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual benign</span>
-                <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
+                <span className="rounded-lg border border-fg/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
                   {formatNumber(metrics.confusion_matrix.tn ?? 0)} <span className="text-[9px] text-mist-500">TN</span>
                 </span>
-                <span className="rounded-lg border border-white/6 bg-amber-400/[0.06] px-2 py-1.5 text-center text-amber-200">
+                <span className="rounded-lg border border-fg/6 bg-amber-400/[0.06] px-2 py-1.5 text-center text-amber-200">
                   {formatNumber(metrics.confusion_matrix.fp ?? 0)} <span className="text-[9px] text-mist-500">FP</span>
                 </span>
                 <span className="px-2 py-1 text-right text-[9px] uppercase tracking-wider text-mist-500">actual malicious</span>
-                <span className="rounded-lg border border-white/6 bg-coral-500/[0.07] px-2 py-1.5 text-center text-coral-200">
+                <span className="rounded-lg border border-fg/6 bg-coral-500/[0.07] px-2 py-1.5 text-center text-coral-200">
                   {formatNumber(metrics.confusion_matrix.fn ?? 0)} <span className="text-[9px] text-mist-500">FN</span>
                 </span>
-                <span className="rounded-lg border border-white/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
+                <span className="rounded-lg border border-fg/6 bg-mint-400/[0.06] px-2 py-1.5 text-center text-mint-200">
                   {formatNumber(metrics.confusion_matrix.tp ?? 0)} <span className="text-[9px] text-mist-500">TP</span>
                 </span>
               </div>
@@ -918,7 +918,7 @@ function ModelHeader({
   const traceModel = normalizeEngine(model.engine) === "trace";
   return (
     <Panel className="relative overflow-hidden p-5 sm:p-6">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(207,165,94,0.12),rgba(78,210,228,0.05)_45%,transparent_60%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-aurora-bronze" />
       <div className="relative">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
@@ -939,7 +939,7 @@ function ModelHeader({
               <span>·</span>
               <span>{model.path || "no artifact path"}</span>
             </div>
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/6 bg-ink-950/45 px-3 py-2.5 text-[11px] leading-relaxed text-mist-300">
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-fg/6 bg-ink-950/45 px-3 py-2.5 text-[11px] leading-relaxed text-mist-300">
               {status.state === "verified" ? (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-400" />
               ) : status.tone === "coral" ? (
@@ -963,8 +963,8 @@ function ModelHeader({
           )}
         </div>
 
-        <div className="mt-4 grid gap-3 border-t border-white/6 pt-4 lg:grid-cols-2">
-          <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 p-3">
+        <div className="mt-4 grid gap-3 border-t border-fg/6 pt-4 lg:grid-cols-2">
+          <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
                 {historical ? "Registered SHA-256 (historical record)" : "Registered SHA-256"}
@@ -975,7 +975,7 @@ function ModelHeader({
             </div>
             <div className="mt-1 break-all font-mono text-[10.5px] leading-relaxed text-mist-200">{model.sha256 || "not recorded"}</div>
           </div>
-          <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 p-3">
+          <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">Computed SHA-256 on disk</span>
               <Pill tone={status.tone}>

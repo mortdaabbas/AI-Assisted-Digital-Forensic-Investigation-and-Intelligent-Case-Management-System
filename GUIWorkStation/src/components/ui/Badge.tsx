@@ -13,7 +13,7 @@ const TONES: Record<Tone, string> = {
   pulse: "border-pulse-400/25 bg-pulse-400/10 text-pulse-200",
   bronze: "border-bronze-300/25 bg-bronze-400/10 text-bronze-200",
   violet: "border-violet-400/25 bg-violet-400/10 text-violet-300",
-  slate: "border-white/10 bg-white/[0.04] text-mist-300",
+  slate: "border-fg/10 bg-fg/[0.04] text-mist-300",
 };
 
 const DOTS: Record<Tone, string> = {

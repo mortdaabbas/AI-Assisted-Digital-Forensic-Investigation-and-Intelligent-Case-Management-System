@@ -298,7 +298,7 @@ export function TestBench() {
                 <FlaskConical className="h-4 w-4 text-pulse-300" />
                 <h2 className="text-sm font-semibold text-mist-50">Test configuration</h2>
               </div>
-              <div className="inline-flex rounded-xl border border-white/7 bg-ink-950/50 p-1">
+              <div className="inline-flex rounded-xl border border-fg/7 bg-ink-950/50 p-1">
                 {(["single", "batch"] as const).map((value) => (
                   <button
                     key={value}
@@ -332,7 +332,7 @@ export function TestBench() {
                         "rounded-xl border px-3 py-2.5 text-left transition",
                         selected
                           ? "border-pulse-400/40 bg-pulse-400/[0.075]"
-                          : "border-white/6 bg-white/[0.02] hover:border-white/15",
+                          : "border-fg/6 bg-fg/[0.02] hover:border-fg/15",
                       )}
                     >
                       <span className="block text-[12px] font-semibold text-mist-100">{item.label}</span>
@@ -349,7 +349,7 @@ export function TestBench() {
             </div>
 
             {/* Active model card */}
-            <div className="mt-4 rounded-2xl border border-white/6 bg-white/[0.018] p-3.5">
+            <div className="mt-4 rounded-2xl border border-fg/6 bg-fg/[0.018] p-3.5">
               {activeModel ? (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
@@ -417,7 +417,7 @@ export function TestBench() {
                   ))}
                 </select>
                 {selectedCase ? (
-                  <div className="mt-3 rounded-xl border border-white/6 bg-ink-950/45 p-3">
+                  <div className="mt-3 rounded-xl border border-fg/6 bg-ink-950/45 p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[12px] font-semibold text-mist-100">{selectedCase.name}</span>
                       <VerdictBadge verdict={selectedCase.verdict} />
@@ -448,7 +448,7 @@ export function TestBench() {
                         "rounded-xl border px-3 py-2 text-left text-[11.5px] font-semibold transition",
                         batchSource === "cases"
                           ? "border-pulse-400/35 bg-pulse-400/[0.07] text-mist-50"
-                          : "border-white/6 bg-white/[0.02] text-mist-400 hover:border-white/14",
+                          : "border-fg/6 bg-fg/[0.02] text-mist-400 hover:border-fg/14",
                       )}
                       aria-pressed={batchSource === "cases"}
                     >
@@ -464,7 +464,7 @@ export function TestBench() {
                         "rounded-xl border px-3 py-2 text-left text-[11.5px] font-semibold transition",
                         batchSource === "dataset"
                           ? "border-pulse-400/35 bg-pulse-400/[0.07] text-mist-50"
-                          : "border-white/6 bg-white/[0.02] text-mist-400 hover:border-white/14",
+                          : "border-fg/6 bg-fg/[0.02] text-mist-400 hover:border-fg/14",
                       )}
                       aria-pressed={batchSource === "dataset"}
                     >
@@ -477,7 +477,7 @@ export function TestBench() {
                 </div>
 
                 {batchSource === "cases" ? (
-                  <div className="rounded-xl border border-white/6 bg-ink-950/45 p-3">
+                  <div className="rounded-xl border border-fg/6 bg-ink-950/45 p-3">
                     <div className="text-[11px] leading-relaxed text-mist-300">
                       Every registered capture carrying a {humanize(engine)} feature set will be scored. Captures with an
                       analyst ground-truth label contribute to accuracy; unlabelled captures are reported without a
@@ -485,12 +485,12 @@ export function TestBench() {
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {engineCases.slice(0, 8).map((item) => (
-                        <span key={item.id} className="chip border-white/6 font-mono text-[9.5px] text-mist-400">
+                        <span key={item.id} className="chip border-fg/6 font-mono text-[9.5px] text-mist-400">
                           #{item.id} {item.name.length > 26 ? `${item.name.slice(0, 26)}…` : item.name}
                         </span>
                       ))}
                       {engineCases.length > 8 && (
-                        <span className="chip border-white/6 font-mono text-[9.5px] text-mist-500">
+                        <span className="chip border-fg/6 font-mono text-[9.5px] text-mist-500">
                           +{engineCases.length - 8} more
                         </span>
                       )}
@@ -541,7 +541,7 @@ export function TestBench() {
               </div>
             )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-fg/5 pt-4">
               <button type="button" className="btn btn-primary" disabled={!canRun} onClick={() => void runTest()}>
                 {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                 {running ? "Scoring…" : mode === "single" ? "Run single-capture test" : "Run batch test"}
@@ -625,7 +625,7 @@ export function TestBench() {
         <div className="space-y-5">
           <Reveal delay={0.02}>
             <Panel className="relative overflow-hidden p-5 sm:p-6">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(78,210,228,0.14),transparent_55%)]" />
+              <div className="pointer-events-none absolute inset-0 bg-aurora-pulse-strong" />
               <div className="relative flex flex-wrap items-start justify-between gap-5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -690,7 +690,7 @@ export function TestBench() {
                           </span>
                         ))}
                         {captureSummary.unscoredNames.length > 8 && (
-                          <span className="chip border-white/6 text-[9.5px] text-mist-400">
+                          <span className="chip border-fg/6 text-[9.5px] text-mist-400">
                             +{captureSummary.unscoredNames.length - 8} more
                           </span>
                         )}
@@ -850,7 +850,7 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
             </div>
           )}
         </div>
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/7 bg-ink-950/45">
+        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-fg/7 bg-ink-950/45">
           <ScoreDial value={typeof capture.risk === "number" ? capture.risk : null} label="risk" size={82} />
         </div>
       </div>
@@ -904,7 +904,7 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
       )}
 
       {flags.length > 0 && (
-        <div className="border-t border-white/5 px-4 py-3 sm:px-5">
+        <div className="border-t border-fg/5 px-4 py-3 sm:px-5">
           <div className="eyebrow mb-2">Flags ({flags.length})</div>
           <div className="flex flex-wrap gap-1.5">
             {flags.map((flag, i) => {
@@ -934,7 +934,7 @@ function CaptureResultCard({ capture, index }: { capture: TestCaptureResult; ind
         </div>
       )}
 
-      <div className="border-t border-white/5 px-4 py-2.5 sm:px-5">
+      <div className="border-t border-fg/5 px-4 py-2.5 sm:px-5">
         <button
           type="button"
           className="text-[11px] font-semibold text-pulse-300 hover:text-pulse-200"

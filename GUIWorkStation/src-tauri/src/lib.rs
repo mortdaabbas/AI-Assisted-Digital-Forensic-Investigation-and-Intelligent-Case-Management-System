@@ -15,6 +15,7 @@ mod state;
 mod sync;
 mod sysmon;
 mod trace;
+mod tray;
 mod updater;
 mod util;
 mod workstation;
@@ -30,6 +31,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(tray::TrayState::new())
         .setup(|app| {
             let state = match AppState::from_app(app.handle()) {
                 Ok(state) => state,
@@ -46,8 +48,10 @@ pub fn run() {
             }
             app.manage(state);
             discord::init(app.handle());
+            tray::init(app.handle());
             Ok(())
         })
+        .on_window_event(|window, event| tray::on_window_event(window, event))
         .invoke_handler(tauri::generate_handler![
             runtime::get_runtime_status,
             runtime::restart_as_administrator,
@@ -55,6 +59,7 @@ pub fn run() {
             discord::get_discord_status,
             discord::set_discord_enabled,
             discord::set_discord_activity,
+            tray::set_close_to_tray,
             workstation::get_bootstrap,
             workstation::get_table_rows,
             jobs::start_job,

@@ -3,6 +3,9 @@ export type Verdict = "MALICIOUS" | "SUSPICIOUS" | "BENIGN" | string | null;
 /** Update channel preference: auto follows the installed build's prerelease state. */
 export type UpdateChannelPreference = "auto" | "stable" | "beta";
 
+/** Destinations reachable from the system tray menu. */
+export type TrayNavigationTarget = "settings";
+
 /** Allow-listed generic Discord activity tokens; Rust maps each token to fixed copy. */
 export type DiscordActivityToken =
   | "welcome"

@@ -30,7 +30,7 @@ function CopyHash({ hash, label = "SHA-256" }: { hash: string | null | undefined
   return (
     <button
       type="button"
-      className="group inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/6 bg-ink-950/50 px-2 py-1 font-mono text-[10px] text-mist-300 transition hover:border-pulse-400/25 hover:text-mist-100"
+      className="group inline-flex max-w-full items-center gap-1.5 rounded-lg border border-fg/6 bg-ink-950/50 px-2 py-1 font-mono text-[10px] text-mist-300 transition hover:border-pulse-400/25 hover:text-mist-100"
       title={`${label}: ${hash}`}
       onClick={async (event) => {
         event.stopPropagation();
@@ -141,7 +141,7 @@ export function EvidenceLocker() {
       <Reveal>
         <Panel className="p-4">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-            <div className="inline-flex rounded-xl border border-white/7 bg-ink-950/50 p-1">
+            <div className="inline-flex rounded-xl border border-fg/7 bg-ink-950/50 p-1">
               <button
                 type="button"
                 onClick={() => setTab("artifacts")}
@@ -190,7 +190,7 @@ export function EvidenceLocker() {
               </div>
             )}
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-mist-500">
+          <div className="mt-3 flex items-center justify-between border-t border-fg/5 pt-3 text-[11px] text-mist-500">
             <span>Showing {activeList.length} of {tab === "artifacts" ? artifacts.length : documents.length} entries</span>
             {tab === "artifacts" && <span className="font-mono">{formatBytes(filteredArtifacts.reduce((sum, item) => sum + (item.size_bytes || 0), 0))} in view</span>}
           </div>
@@ -209,7 +209,7 @@ export function EvidenceLocker() {
           <Panel className="overflow-hidden">
             <div className="scroll-slim overflow-x-auto">
               <table className="w-full min-w-[860px] text-left text-xs">
-                <thead className="border-b border-white/6 bg-white/[0.018] font-mono text-[10px] uppercase tracking-wider text-mist-500">
+                <thead className="border-b border-fg/6 bg-fg/[0.018] font-mono text-[10px] uppercase tracking-wider text-mist-500">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Artefact</th>
                     <th className="px-3 py-2.5 font-medium">Case</th>
@@ -224,7 +224,7 @@ export function EvidenceLocker() {
                     <tr
                       key={artifact.id}
                       onClick={() => setSelectedArtifactId(artifact.id)}
-                      className="cursor-pointer border-b border-white/[0.04] transition hover:bg-pulse-400/[0.04]"
+                      className="cursor-pointer border-b border-fg/[0.04] transition hover:bg-pulse-400/[0.04]"
                     >
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2">
@@ -276,7 +276,7 @@ export function EvidenceLocker() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/8 bg-ink-800/70 text-bronze-200">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fg/8 bg-ink-800/70 text-bronze-200">
                     {document.kind === "dataset" ? <HardDrive className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
                   </div>
                   <div className="min-w-0">
@@ -296,7 +296,7 @@ export function EvidenceLocker() {
                 <Pill tone="slate">{formatBytes(document.size_bytes)}</Pill>
                 <span className="font-mono text-[10px] text-mist-500">tail {document.path.split("/").pop()?.split(".").slice(-2).join(".") || "file"}</span>
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2.5">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-fg/5 pt-2.5">
                 <CopyHash hash={document.sha256} />
                 <span className="font-mono text-[9.5px] text-mist-500">synced {formatDateTime(document.imported_at)}</span>
               </div>
@@ -309,7 +309,7 @@ export function EvidenceLocker() {
       {(selectedArtifact || selectedDocument) && (
         <div className="fixed inset-0 z-[75] flex justify-end" role="dialog" aria-modal="true" aria-label="Evidence detail">
           <button type="button" aria-label="Close detail" className="absolute inset-0 bg-ink-950/72 backdrop-blur-sm" onClick={() => { setSelectedArtifactId(null); setSelectedDocumentId(null); }} />
-          <aside className="scroll-slim relative h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-ink-900 p-5 shadow-2xl sm:p-6">
+          <aside className="scroll-slim relative h-full w-full max-w-xl overflow-y-auto border-l border-fg/10 bg-ink-900 p-5 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <div className="eyebrow">Evidence detail</div>
@@ -334,11 +334,11 @@ export function EvidenceLocker() {
                 </div>
                 <div>
                   <div className="label">Path</div>
-                  <div className="break-all rounded-xl border border-white/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-mist-200">{selectedArtifact.path}</div>
+                  <div className="break-all rounded-xl border border-fg/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-mist-200">{selectedArtifact.path}</div>
                 </div>
                 <div>
                   <div className="label">SHA-256</div>
-                  <div className="break-all rounded-xl border border-white/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-pulse-200">{selectedArtifact.sha256 || "not recorded"}</div>
+                  <div className="break-all rounded-xl border border-fg/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-pulse-200">{selectedArtifact.sha256 || "not recorded"}</div>
                 </div>
                 <JsonViewer label="Artefact metadata" value={selectedArtifact.metadata || {}} maxHeight={280} />
               </div>
@@ -356,11 +356,11 @@ export function EvidenceLocker() {
                 </div>
                 <div>
                   <div className="label">Path</div>
-                  <div className="break-all rounded-xl border border-white/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-mist-200">{selectedDocument.path}</div>
+                  <div className="break-all rounded-xl border border-fg/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-mist-200">{selectedDocument.path}</div>
                 </div>
                 <div>
                   <div className="label">SHA-256</div>
-                  <div className="break-all rounded-xl border border-white/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-pulse-200">{selectedDocument.sha256 || "not recorded"}</div>
+                  <div className="break-all rounded-xl border border-fg/6 bg-ink-950/60 px-3 py-2.5 font-mono text-[11px] text-pulse-200">{selectedDocument.sha256 || "not recorded"}</div>
                 </div>
                 <JsonViewer label="Document metadata" value={selectedDocument.metadata || {}} maxHeight={220} />
                 <JsonViewer label="Document payload" value={selectedDocument.payload ?? null} maxHeight={320} />

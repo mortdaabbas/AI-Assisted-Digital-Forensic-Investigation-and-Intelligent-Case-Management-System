@@ -115,10 +115,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150",
                       active
                         ? "bg-gradient-to-r from-pulse-400/14 via-pulse-400/[0.06] to-transparent text-mist-50"
-                        : "text-mist-400 hover:bg-white/[0.04] hover:text-mist-100",
+                        : "text-mist-400 hover:bg-fg/[0.04] hover:text-mist-100",
                     )}
                   >
-                    {active && <span className="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-pulse-300 shadow-[0_0_12px_rgba(78,210,228,0.8)]" />}
+                    {active && <span className="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-pulse-300 glow-pulse" />}
                     <span className={cn("transition-colors", active ? "text-pulse-300" : "text-mist-500 group-hover:text-mist-300")}>{item.icon}</span>
                     <span className="flex-1">{item.label}</span>
                     {item.badge && (
@@ -136,7 +136,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <div className="m-3 rounded-xl border border-white/6 bg-ink-950/50 p-3">
+      <div className="m-3 rounded-xl border border-fg/6 bg-ink-950/50 p-3">
         <div className="flex items-start gap-2 text-[10.5px] font-semibold leading-snug text-mist-200">
           <BookOpenText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-300" />
           <span>AI-Assisted Digital Forensic Investigation and Intelligent Case Management System</span>
@@ -156,7 +156,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function Sidebar() {
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] border-r border-white/[0.06] bg-ink-900/80 backdrop-blur-xl lg:block">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] border-r border-fg/[0.06] bg-ink-900/80 backdrop-blur-xl lg:block">
       <SidebarContent />
     </aside>
   );
@@ -169,7 +169,7 @@ export function MobileSidebar() {
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
       <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <aside className="absolute inset-y-0 left-0 w-[280px] border-r border-white/10 bg-ink-900 shadow-2xl">
+      <aside className="absolute inset-y-0 left-0 w-[280px] border-r border-fg/10 bg-ink-900 shadow-2xl">
         <button type="button" className="icon-btn absolute right-3 top-4" onClick={() => setOpen(false)} aria-label="Close menu">
           <X className="h-4 w-4" />
         </button>

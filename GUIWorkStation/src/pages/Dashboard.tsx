@@ -133,7 +133,7 @@ export function Dashboard() {
       {/* Hero */}
       <Reveal>
         <Panel className="relative overflow-hidden p-5 sm:p-7">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,rgba(78,210,228,0.16),transparent_50%),radial-gradient(ellipse_at_10%_100%,rgba(207,165,94,0.12),transparent_45%)]" />
+          <div className="pointer-events-none absolute inset-0 bg-aurora-hero" />
           <div className="bg-grid-fine pointer-events-none absolute inset-0 opacity-40 [mask-image:linear-gradient(90deg,black,transparent_70%)]" />
           <div className="relative flex flex-wrap items-end justify-between gap-5">
             <div className="max-w-2xl">
@@ -168,7 +168,7 @@ export function Dashboard() {
                 </Link>
               </div>
             </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-white/7 bg-ink-950/45 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-fg/7 bg-ink-950/45 px-4 py-3">
               <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl border", health.audit_ok ? "border-mint-400/25 bg-mint-400/10 text-mint-300" : "border-amber-400/25 bg-amber-400/10 text-amber-300")}>
                 {health.audit_ok ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
               </div>
@@ -233,7 +233,7 @@ export function Dashboard() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.62fr)_minmax(320px,0.88fr)]">
         <Reveal delay={0.1} className="min-w-0">
           <Panel className="flex h-full min-h-[540px] flex-col overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/6 px-5 py-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-fg/6 px-5 py-4">
               <div>
                 <div className="eyebrow">Live knowledge graph</div>
                 <h2 className="display mt-1 text-lg font-semibold text-mist-50">3D Evidence Constellation</h2>
@@ -252,7 +252,7 @@ export function Dashboard() {
             </div>
 
             <div className="relative min-h-[420px] flex-1">
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(19,42,69,0.5),transparent_65%)]" />
+              <div className="absolute inset-0 bg-aurora-halo" />
               <Suspense
                 fallback={
                   <div className="flex h-full items-center justify-center gap-2 text-xs text-mist-400">
@@ -351,7 +351,7 @@ export function Dashboard() {
                             type="button"
                             onClick={() => setSelectedNodeId(otherId)}
                             title={description || undefined}
-                            className="block w-full rounded-lg border border-white/6 bg-white/[0.025] px-2.5 py-1.5 text-left transition hover:border-pulse-400/20 hover:bg-white/[0.045]"
+                            className="block w-full rounded-lg border border-fg/6 bg-fg/[0.025] px-2.5 py-1.5 text-left transition hover:border-pulse-400/20 hover:bg-fg/[0.045]"
                           >
                             <div className="font-mono text-[9.5px] text-pulse-200">{graphLinkLabel(link.kind)}</div>
                             <div className="truncate text-[10.5px] text-mist-300">{other?.label || otherId}</div>
@@ -372,7 +372,7 @@ export function Dashboard() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/6 px-5 py-2.5 font-mono text-[10px] text-mist-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-fg/6 px-5 py-2.5 font-mono text-[10px] text-mist-500">
               <span>{graph.nodes.length} nodes · {graph.links.length} links</span>
               <span>case → run → model → dataset · historical attribution &amp; retired models marked</span>
             </div>
@@ -392,7 +392,7 @@ export function Dashboard() {
                 </Link>
               </div>
               {alerts.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-white/8 px-3 py-6 text-center text-xs text-mist-500">
+                <p className="rounded-xl border border-dashed border-fg/8 px-3 py-6 text-center text-xs text-mist-500">
                   No alerts recorded yet.
                 </p>
               ) : (
@@ -401,7 +401,7 @@ export function Dashboard() {
                     <Link
                       key={alert.id}
                       to={alert.case_id ? `/cases/${alert.case_id}` : "/cases"}
-                      className="group flex items-start gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5 transition hover:border-pulse-400/20 hover:bg-white/[0.04]"
+                      className="group flex items-start gap-3 rounded-xl border border-fg/5 bg-fg/[0.02] px-3 py-2.5 transition hover:border-pulse-400/20 hover:bg-fg/[0.04]"
                     >
                       <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-coral-400/20 bg-coral-500/10 text-coral-300">
                         <Flame className="h-3 w-3" />
@@ -416,7 +416,7 @@ export function Dashboard() {
                           {typeof alert.risk === "number" && <span className="font-mono">· risk {alert.risk.toFixed(1)}</span>}
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-md border border-white/8 bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] uppercase text-mist-400">
+                      <span className="shrink-0 rounded-md border border-fg/8 bg-fg/[0.03] px-1.5 py-0.5 font-mono text-[9px] uppercase text-mist-400">
                         {alert.severity || "info"}
                       </span>
                     </Link>
@@ -442,7 +442,7 @@ export function Dashboard() {
                   <Link
                     key={model.id}
                     to={`/models?model=${model.id}`}
-                    className="block rounded-xl border border-white/5 bg-white/[0.02] p-3 transition hover:border-bronze-300/25 hover:bg-white/[0.035]"
+                    className="block rounded-xl border border-fg/5 bg-fg/[0.02] p-3 transition hover:border-bronze-300/25 hover:bg-fg/[0.035]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
@@ -465,7 +465,7 @@ export function Dashboard() {
                   </Link>
                 ))}
                 {activeModels.length === 0 && (
-                  <p className="rounded-xl border border-dashed border-white/8 px-3 py-6 text-center text-xs text-mist-500">
+                  <p className="rounded-xl border border-dashed border-fg/8 px-3 py-6 text-center text-xs text-mist-500">
                     No active models in the registry.
                   </p>
                 )}
@@ -493,9 +493,9 @@ export function Dashboard() {
                 <Link
                   key={item.id}
                   to={`/cases/${item.id}`}
-                  className="group flex flex-wrap items-center gap-3 rounded-xl border border-white/5 bg-white/[0.018] px-3.5 py-3 transition hover:border-pulse-400/25 hover:bg-white/[0.035]"
+                  className="group flex flex-wrap items-center gap-3 rounded-xl border border-fg/5 bg-fg/[0.018] px-3.5 py-3 transition hover:border-pulse-400/25 hover:bg-fg/[0.035]"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/8 bg-ink-800/70 text-mist-300">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fg/8 bg-ink-800/70 text-mist-300">
                     <Fingerprint className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -505,7 +505,7 @@ export function Dashboard() {
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       {item.runs.slice(0, 3).map((run) => (
-                        <span key={run.id} className="inline-flex items-center gap-1 rounded-md border border-white/6 bg-white/[0.025] px-1.5 py-0.5 font-mono text-[9.5px] text-mist-400">
+                        <span key={run.id} className="inline-flex items-center gap-1 rounded-md border border-fg/6 bg-fg/[0.025] px-1.5 py-0.5 font-mono text-[9.5px] text-mist-400">
                           <span className={cn("h-1.5 w-1.5 rounded-full", VERDICT_DOT[run.verdict || ""] || "bg-mist-500")} />
                           {run.engine} · {run.verdict || "unscored"}
                         </span>
@@ -519,7 +519,7 @@ export function Dashboard() {
                 </Link>
               ))}
               {recentCases.length === 0 && (
-                <p className="rounded-xl border border-dashed border-white/8 px-3 py-6 text-center text-xs text-mist-500">
+                <p className="rounded-xl border border-dashed border-fg/8 px-3 py-6 text-center text-xs text-mist-500">
                   No cases in the integrated database.
                 </p>
               )}
@@ -539,7 +539,7 @@ export function Dashboard() {
               }
             />
             <div className="relative mt-4 space-y-3 pl-4">
-              <span className="absolute bottom-2 left-[5px] top-2 w-px bg-gradient-to-b from-pulse-400/40 via-white/10 to-transparent" />
+              <span className="absolute bottom-2 left-[5px] top-2 w-px bg-gradient-to-b from-pulse-400/40 via-fg/10 to-transparent" />
               {recentTimeline.map((event) => (
                 <div key={event.id} className="relative">
                   <span
@@ -593,7 +593,7 @@ export function Dashboard() {
       </div>
 
       <Reveal delay={0.2}>
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/6 bg-ink-900/40 px-4 py-3 text-[11px] text-mist-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fg/6 bg-ink-900/40 px-4 py-3 text-[11px] text-mist-500">
           <span className="inline-flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-bronze-300" />
             Decision thresholds preserved: <span className="font-mono text-mist-300">80 MALICIOUS</span> ·{" "}

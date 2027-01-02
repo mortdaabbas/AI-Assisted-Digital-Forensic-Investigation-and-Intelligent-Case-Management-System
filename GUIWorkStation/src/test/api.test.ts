@@ -166,6 +166,35 @@ describe("api tauri error normalization", () => {
   });
 });
 
+describe("api system tray integration", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.__TAURI_INTERNALS__;
+  });
+
+  it("mirrors the close-to-tray preference into the Rust runtime", async () => {
+    const invoke = vi.fn(async (_command: string, _args?: unknown) => undefined);
+    window.__TAURI_INTERNALS__ = {
+      invoke,
+    } as unknown as typeof window.__TAURI_INTERNALS__;
+
+    await api.setCloseToTray(false);
+    expect(invoke.mock.calls[0]?.[0]).toBe("set_close_to_tray");
+    expect(invoke.mock.calls[0]?.[1]).toEqual({ enabled: false });
+
+    await api.setCloseToTray(true);
+    expect(invoke.mock.calls[1]?.[0]).toBe("set_close_to_tray");
+    expect(invoke.mock.calls[1]?.[1]).toEqual({ enabled: true });
+  });
+
+  it("does nothing in the browser preview", async () => {
+    await expect(api.setCloseToTray(false)).resolves.toBeUndefined();
+    const unlisten = await api.subscribeTrayEvents(() => undefined);
+    expect(typeof unlisten).toBe("function");
+    expect(() => unlisten()).not.toThrow();
+  });
+});
+
 describe("api trace analysis persistence", () => {
   afterEach(() => {
     vi.restoreAllMocks();

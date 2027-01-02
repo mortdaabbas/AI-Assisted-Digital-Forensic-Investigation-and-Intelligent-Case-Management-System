@@ -128,7 +128,7 @@ export function Timeline() {
         />
       ) : (
         <div className="relative space-y-3 pl-5 sm:pl-7">
-          <span className="absolute bottom-4 left-[7px] top-2 w-px bg-gradient-to-b from-pulse-400/45 via-white/10 to-transparent sm:left-[11px]" />
+          <span className="absolute bottom-4 left-[7px] top-2 w-px bg-gradient-to-b from-pulse-400/45 via-fg/10 to-transparent sm:left-[11px]" />
           {filtered.map((event, index) => {
             const isRun = event.kind === "run";
             const dot = event.verdict === "MALICIOUS" ? "bg-coral-400" : event.verdict === "SUSPICIOUS" ? "bg-amber-400" : event.verdict === "BENIGN" ? "bg-mint-400" : "bg-mist-500";

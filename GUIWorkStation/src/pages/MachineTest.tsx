@@ -380,7 +380,7 @@ export function MachineTest() {
                   { label: "PowerShell / CIM", ok: Boolean(caps?.powershell_available), hint: "Optional command-line scan" },
                   { label: "Volatility (vol)", ok: Boolean(caps?.volatility_available), hint: caps?.volatility_version || "Memory image scoring" },
                 ].map((item) => (
-                  <div key={item.label} className="flex items-center gap-3 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                  <div key={item.label} className="flex items-center gap-3 rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                     {item.ok ? (
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-mint-400" />
                     ) : (
@@ -400,7 +400,7 @@ export function MachineTest() {
                   ))}
                 </ul>
               )}
-              <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+              <div className="mt-4 rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[11.5px] font-semibold text-mist-100">Volatility 3 executable</div>
@@ -463,7 +463,7 @@ export function MachineTest() {
                 )}
               </div>
               {memoryPluginSummary && (
-                <div className="mt-3 rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                <div className="mt-3 rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-[11.5px] font-semibold text-mist-100">Curated Volatility plugin catalog</div>
@@ -487,7 +487,7 @@ export function MachineTest() {
                   {memoryPluginSummary.catalog_parsed && (
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">
                       {memoryProfiles.map((profile) => (
-                        <div key={profile.id} className="rounded-lg border border-white/6 bg-white/[0.02] px-3 py-2">
+                        <div key={profile.id} className="rounded-lg border border-fg/6 bg-fg/[0.02] px-3 py-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-[11px] font-semibold text-mist-100">{profile.label}</span>
                             <Pill tone={profile.available ? "mint" : "amber"}>
@@ -553,7 +553,7 @@ export function MachineTest() {
               </div>
               <div>
                 <div className="label">Optional sources</div>
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                   <input type="checkbox" checked={scanCmdline} onChange={(event) => setScanCmdline(event.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-pulse-400" />
                   <span>
                     <span className="block text-[11.5px] font-semibold text-mist-100">Command-line scan</span>
@@ -582,7 +582,7 @@ export function MachineTest() {
                       "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-[11.5px] transition",
                       channels.includes(item.id)
                         ? "border-pulse-400/20 bg-pulse-400/[0.055] text-mist-100"
-                        : "border-white/6 bg-white/[0.018] text-mist-400 hover:border-white/12",
+                        : "border-fg/6 bg-fg/[0.018] text-mist-400 hover:border-fg/12",
                     )}
                   >
                     <input type="checkbox" checked={channels.includes(item.id)} onChange={() => toggleChannel(item.id)} className="h-3.5 w-3.5 accent-pulse-400" />
@@ -694,10 +694,10 @@ export function MachineTest() {
                           className={cn(
                             "flex items-start gap-2.5 rounded-lg border px-2.5 py-2 text-[10.5px] transition",
                             disabled
-                              ? "cursor-not-allowed border-white/5 bg-white/[0.01] text-mist-500 opacity-75"
+                              ? "cursor-not-allowed border-fg/5 bg-fg/[0.01] text-mist-500 opacity-75"
                               : checked
                                 ? "cursor-pointer border-violet-400/25 bg-violet-400/[0.06] text-mist-100"
-                                : "cursor-pointer border-white/6 bg-white/[0.018] text-mist-300 hover:border-white/12",
+                                : "cursor-pointer border-fg/6 bg-fg/[0.018] text-mist-300 hover:border-fg/12",
                           )}
                         >
                           <input
@@ -726,7 +726,7 @@ export function MachineTest() {
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-fg/5 pt-4">
               <button type="button" className="btn btn-primary" onClick={() => void startScan()} disabled={running || preview || !engineReady || memoryProfileBlocksScan || (channels.length === 0 && !scanCmdline && !memoryDumpPath.trim())}>
                 {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}
                 {running ? "Scan in progress…" : "Run Machine Test"}
@@ -758,7 +758,7 @@ export function MachineTest() {
                 const Icon = item.icon;
                 return (
                   <li key={item.title} className="flex items-start gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/7 bg-white/[0.03] text-pulse-300">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-fg/7 bg-fg/[0.03] text-pulse-300">
                       <Icon className="h-3.5 w-3.5" />
                     </span>
                     <div>
@@ -801,7 +801,7 @@ export function MachineTest() {
         <div className="space-y-5">
           <Reveal>
             <Panel className="relative overflow-hidden p-5 sm:p-6">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_90%_0%,rgba(78,210,228,0.13),transparent_55%)]" />
+              <div className="pointer-events-none absolute inset-0 bg-aurora-pulse" />
               <div className="relative flex flex-wrap items-start justify-between gap-5">
                 <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -951,7 +951,7 @@ export function MachineTest() {
                           <ValidationWarningsNotice warnings={engineWarnings} title="Warnings" compact />
                         )}
                         {cmdline && cmdline.scanned > 0 && (
-                          <div className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                          <div className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                             <div className="font-mono text-[10.5px] text-mist-300">
                               {formatNumber(cmdline.scanned)} scanned · {formatNumber(cmdline.scored)} scored ·{" "}
                               {formatNumber(cmdline.notScored)} not scored
@@ -976,7 +976,7 @@ export function MachineTest() {
                             </summary>
                             <div className="mt-2 space-y-2">
                               {flaggedRows.map((process, i) => (
-                                <div key={`${process.processId}-${i}`} className="rounded-lg border border-white/6 bg-ink-950/45 p-2">
+                                <div key={`${process.processId}-${i}`} className="rounded-lg border border-fg/6 bg-ink-950/45 p-2">
                                   <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
                                     <span className="font-semibold text-mist-100">{process.name}</span>
                                     <span className="text-mist-500">PID {process.processId}</span>
@@ -1026,7 +1026,7 @@ export function MachineTest() {
                 <div className="eyebrow mb-3">Evidence written by this scan ({artifacts.length})</div>
                 <div className="grid gap-2 md:grid-cols-2">
                   {artifacts.map((artifact, index) => (
-                    <div key={index} className="rounded-xl border border-white/6 bg-white/[0.02] px-3 py-2.5">
+                    <div key={index} className="rounded-xl border border-fg/6 bg-fg/[0.02] px-3 py-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate font-mono text-[11px] text-mist-100">{String(artifact.name || artifact.path || "artifact")}</span>
                         <Pill tone="slate">{String(artifact.kind || "file")}</Pill>

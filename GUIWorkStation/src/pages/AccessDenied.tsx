@@ -46,7 +46,7 @@ export function AccessDenied({ statusError, checking = false, onRecheck }: Acces
       className="relative flex min-h-screen flex-col overflow-hidden bg-ink-950 text-mist-100"
     >
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,rgba(255,107,107,0.14),transparent_55%),radial-gradient(ellipse_at_85%_80%,rgba(207,165,94,0.09),transparent_50%)]" />
+        <div className="absolute inset-0 bg-aurora-danger" />
         <div className="bg-grid-fine absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_15%,transparent_80%)]" />
         <div className="bg-noise absolute inset-0 opacity-[0.03] mix-blend-overlay" />
       </div>
@@ -82,7 +82,7 @@ export function AccessDenied({ statusError, checking = false, onRecheck }: Acces
             </div>
           </div>
 
-          <div className="mt-5 rounded-xl border border-white/6 bg-white/[0.02] px-4 py-3 text-[11px] leading-relaxed text-mist-400">
+          <div className="mt-5 rounded-xl border border-fg/6 bg-fg/[0.02] px-4 py-3 text-[11px] leading-relaxed text-mist-400">
             <span className="font-semibold text-mist-200">Why is this required?</span> The workstation must run at
             the Administrator integrity level to read protected Windows evidence sources (for example the Security
             event log) and to execute the bundled engine inside the required privilege boundary. No evidence was
@@ -138,7 +138,7 @@ export function AccessDenied({ statusError, checking = false, onRecheck }: Acces
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-white/6 px-6 py-4 text-[10.5px] text-mist-500 sm:px-10">
+      <footer className="relative z-10 border-t border-fg/6 px-6 py-4 text-[10.5px] text-mist-500 sm:px-10">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2">
           <span>
             Created by Abdullah Fadil Korjy (lllFreemanlll) &amp; Mortada Abbas Fadil (mortdaabbas)

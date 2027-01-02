@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { DEFAULT_THEME, normalizeThemeSettings, type ThemeSettings } from "@/lib/theme";
 import type { UpdateChannelPreference } from "@/types";
 
 export interface AppSettings {
@@ -8,11 +9,14 @@ export interface AppSettings {
   denseTables: boolean;
   consoleFollow: boolean;
   discordPresence: boolean;
+  /** Hide to the system tray when the window is closed instead of exiting. */
+  closeToTray: boolean;
   volatilityPath: string;
   updateChannel: UpdateChannelPreference;
+  theme: ThemeSettings;
 }
 
-export type BooleanSettingKey = Exclude<keyof AppSettings, "volatilityPath" | "updateChannel">;
+export type BooleanSettingKey = Exclude<keyof AppSettings, "volatilityPath" | "updateChannel" | "theme">;
 
 const VALID_CHANNELS: readonly string[] = ["auto", "stable", "beta"];
 
@@ -23,8 +27,10 @@ const DEFAULTS: AppSettings = {
   denseTables: false,
   consoleFollow: true,
   discordPresence: true,
+  closeToTray: true,
   volatilityPath: "",
   updateChannel: "auto",
+  theme: DEFAULT_THEME,
 };
 
 const STORAGE_KEY = "forensic-workstation-settings";
@@ -32,13 +38,15 @@ const STORAGE_KEY = "forensic-workstation-settings";
 function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULTS;
+    if (!raw) return { ...DEFAULTS, theme: normalizeThemeSettings(DEFAULTS.theme) };
     const stored = JSON.parse(raw) as Partial<AppSettings>;
     const merged: AppSettings = { ...DEFAULTS, ...stored };
     if (!VALID_CHANNELS.includes(merged.updateChannel)) merged.updateChannel = "auto";
+    merged.theme = normalizeThemeSettings(stored.theme);
+    if (typeof stored.closeToTray !== "boolean") merged.closeToTray = DEFAULTS.closeToTray;
     return merged;
   } catch {
-    return DEFAULTS;
+    return { ...DEFAULTS, theme: normalizeThemeSettings(DEFAULTS.theme) };
   }
 }
 

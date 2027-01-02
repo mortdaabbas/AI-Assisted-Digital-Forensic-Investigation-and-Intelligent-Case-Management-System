@@ -19,6 +19,7 @@ import {
   Layers3,
   Loader2,
   Lock,
+  Minimize2,
   MonitorCog,
   RefreshCw,
   RotateCcw,
@@ -34,10 +35,13 @@ import { useBootstrap, useCheckUpdates, useSyncNow } from "@/lib/queries";
 import { useAppStore, type BooleanSettingKey } from "@/store/app";
 import { Panel, Reveal, SectionHeader } from "@/components/ui/Card";
 import { Pill, StatusDot } from "@/components/ui/Badge";
+import { Toggle } from "@/components/ui/Toggle";
 import { RequirementsPanel } from "@/components/RequirementsPanel";
+import { ThemeStudio } from "@/components/ThemeStudio";
 import { UpdateInstallDialog } from "@/components/UpdateInstallDialog";
 import { useRequirementCheck } from "@/lib/requirements";
 import { formatDateTime, formatNumber, relativeTime, truncateMiddle } from "@/lib/format";
+import { DEFAULT_THEME, normalizeThemeSettings } from "@/lib/theme";
 import { cn } from "@/lib/cn";
 import type { DataPackCheck, SyncStatus, UpdateChannelPreference } from "@/types";
 
@@ -92,6 +96,13 @@ const SETTING_META: Array<{
     group: "workspace",
   },
   {
+    key: "closeToTray",
+    label: "Close to tray",
+    hint: "Closing the window hides the workstation to the system tray instead of quitting. Left-click the tray icon to restore it; right-click for Open, Settings and Exit.",
+    icon: Minimize2,
+    group: "workspace",
+  },
+  {
     key: "discordPresence",
     label: "Discord Rich Presence",
     hint: "Show generic workstation activity in Discord when the desktop app is running. Never includes case names, paths, hashes, usernames or scan results.",
@@ -99,41 +110,6 @@ const SETTING_META: Array<{
     group: "workspace",
   },
 ];
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition",
-        checked ? "border-pulse-400/40 bg-pulse-400/25" : "border-white/10 bg-white/[0.045]",
-        disabled && "cursor-not-allowed opacity-45",
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-4 w-4 rounded-full bg-mist-100 shadow transition-transform",
-          checked ? "translate-x-[22px] bg-pulse-200" : "translate-x-[3px] bg-mist-400",
-        )}
-      />
-    </button>
-  );
-}
 
 export function Settings() {
   const queryClient = useQueryClient();
@@ -161,7 +137,11 @@ export function Settings() {
   const [packMessage, setPackMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
   const [updatesHighlighted, setUpdatesHighlighted] = useState(false);
+  const [appearanceHighlighted, setAppearanceHighlighted] = useState(false);
   const updatesSectionRef = useRef<HTMLDivElement>(null);
+  const appearanceSectionRef = useRef<HTMLDivElement>(null);
+  const appearanceTimers = useRef<number[]>([]);
+  const appearanceNavHandled = useRef<string | null>(null);
   const updateCheckButtonRef = useRef<HTMLButtonElement>(null);
   const updateFocusHandled = useRef(false);
 
@@ -296,6 +276,33 @@ export function Settings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The tray menu asks for the Appearance panel, including when Settings is
+  // already open (the route stays the same but the location key changes).
+  useEffect(() => {
+    const state = location.state as { focusAppearance?: boolean } | null;
+    if (!state?.focusAppearance) return;
+    if (appearanceNavHandled.current === location.key) return;
+    appearanceNavHandled.current = location.key;
+    appearanceTimers.current.forEach((timer) => window.clearTimeout(timer));
+    setAppearanceHighlighted(true);
+    const scrollToAppearance = () => {
+      appearanceSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    // Wait past the shell's route change so the panel has its final position.
+    const scrollTimers = [90, 450, 900].map((delay) => window.setTimeout(scrollToAppearance, delay));
+    const highlightTimer = window.setTimeout(() => setAppearanceHighlighted(false), 4500);
+    const clearStateTimer = window.setTimeout(() => {
+      navigate(location.pathname, { replace: true, state: null });
+    }, 120);
+    appearanceTimers.current = [...scrollTimers, highlightTimer, clearStateTimer];
+  }, [location.state, location.key, location.pathname, navigate]);
+
+  useEffect(() => {
+    return () => {
+      appearanceTimers.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
   const installUpdate = () => {
     if (preview || !updateInfo?.update_available) return;
     setInstallMessage(null);
@@ -399,11 +406,13 @@ export function Settings() {
         ["ambientMotion", true],
         ["denseTables", false],
         ["consoleFollow", true],
+        ["closeToTray", true],
         ["discordPresence", true],
       ] as Array<[BooleanSettingKey, boolean]>
     ).forEach(([key, value]) => setSetting(key, value));
     setSetting("volatilityPath", "");
     setSetting("updateChannel", "auto");
+    setSetting("theme", normalizeThemeSettings(DEFAULT_THEME));
   };
 
   return (
@@ -435,6 +444,13 @@ export function Settings() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         <div className="space-y-5">
+          {/* Appearance */}
+          <Reveal>
+            <div id="appearance" ref={appearanceSectionRef} className="scroll-mt-24">
+              <ThemeStudio highlighted={appearanceHighlighted} />
+            </div>
+          </Reveal>
+
           {/* Workspace */}
           <Reveal>
             <Panel className="p-5">
@@ -451,22 +467,22 @@ export function Settings() {
               </p>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-3 sm:col-span-2">
+                <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3.5 py-3 sm:col-span-2">
                   <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Active workspace path</div>
                   <div className="mt-1 break-all font-mono text-[11px] leading-relaxed text-mist-100">{data?.workspace.path || "not set"}</div>
                 </div>
-                <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-3">
+                <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3.5 py-3">
                   <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Integrated database</div>
                   <div className="mt-1 break-all font-mono text-[10.5px] leading-relaxed text-mist-300">{data?.workspace.db_path || "—"}</div>
                 </div>
-                <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3.5 py-3">
+                <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3.5 py-3">
                   <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Workspace name</div>
                   <div className="mt-1 break-all font-mono text-[11px] text-mist-300">{data?.workspace.name || "—"}</div>
                 </div>
               </div>
 
               {!preview && (
-                <div className="mt-4 rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                <div className="mt-4 rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className="btn !py-1.5 !text-[11px]" onClick={() => void pickWorkspace()} disabled={workspaceBusy}>
                       <FolderOpen className="h-3.5 w-3.5" /> Choose project folder…
@@ -535,11 +551,11 @@ export function Settings() {
                     <div
                       key={item.key}
                       className={cn(
-                        "flex items-start gap-3 rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-3",
+                        "flex items-start gap-3 rounded-xl border border-fg/6 bg-fg/[0.018] px-3.5 py-3",
                         item.key === "ambientMotion" && item.group === "appearance" && settings.reducedMotion ? "opacity-70" : "",
                       )}
                     >
-                      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/7 bg-white/[0.03]", checked && !lockedByReducedMotion ? "text-pulse-300" : "text-mist-500")}>
+                      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-fg/7 bg-fg/[0.03]", checked && !lockedByReducedMotion ? "text-pulse-300" : "text-mist-500")}>
                         <Icon className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -588,7 +604,7 @@ export function Settings() {
                 </span>
               </div>
 
-              <div className="mt-4 rounded-xl border border-white/6 bg-ink-950/45 p-3.5">
+              <div className="mt-4 rounded-xl border border-fg/6 bg-ink-950/45 p-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-[12px] font-semibold text-mist-100">Integrated data sync</div>
@@ -623,7 +639,7 @@ export function Settings() {
                 className={cn(
                   "mt-3 scroll-mt-24 rounded-xl border p-3.5 transition-all duration-500",
                   updatesHighlighted
-                    ? "border-bronze-300/70 bg-bronze-400/[0.09] shadow-[0_0_0_3px_rgba(214,178,110,0.22),0_0_38px_rgba(214,178,110,0.12)]"
+                    ? "border-bronze-300/70 bg-bronze-400/[0.09] glow-bronze-ring"
                     : "border-bronze-300/15 bg-bronze-400/[0.035]",
                 )}
               >
@@ -636,7 +652,7 @@ export function Settings() {
                       Checks the selected GitHub Releases channel. Installation requires explicit confirmation and
                       signature verification.
                     </div>
-                    <div className="mt-3 rounded-lg border border-white/6 bg-ink-950/35 p-2.5">
+                    <div className="mt-3 rounded-lg border border-fg/6 bg-ink-950/35 p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">Release channel</div>
@@ -648,7 +664,7 @@ export function Settings() {
                                 : "Stable follows only non-prerelease signed releases."}
                           </div>
                         </div>
-                        <div role="group" aria-label="Update channel" className="inline-flex shrink-0 overflow-hidden rounded-lg border border-white/8 bg-white/[0.02] p-0.5">
+                        <div role="group" aria-label="Update channel" className="inline-flex shrink-0 overflow-hidden rounded-lg border border-fg/8 bg-fg/[0.02] p-0.5">
                           {(["auto", "stable", "beta"] as const).map((channel) => (
                             <button
                               key={channel}
@@ -723,7 +739,7 @@ export function Settings() {
               </div>
 
               <div className="mt-3 grid gap-2.5">
-                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11.5px] font-semibold text-mist-100">
                       <Download className="h-3.5 w-3.5 shrink-0 text-bronze-300" /> Update channel
@@ -736,7 +752,7 @@ export function Settings() {
                     Signed releases on the stable or beta channel. Publisher signature verified before installation.
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+                <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11.5px] font-semibold text-mist-100">
                       <Database className="h-3.5 w-3.5 shrink-0 text-pulse-300" /> Sync Data Pack
@@ -757,7 +773,7 @@ export function Settings() {
                     are never executed as code.
                   </p>
                   {packPath && (
-                    <div className="mt-2.5 rounded-lg border border-white/6 bg-ink-950/35 px-2.5 py-2">
+                    <div className="mt-2.5 rounded-lg border border-fg/6 bg-ink-950/35 px-2.5 py-2">
                       <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Selected data pack</div>
                       <div className="mt-1 break-all font-mono text-[10px] leading-relaxed text-mist-300">{packPath}</div>
                     </div>
@@ -768,17 +784,17 @@ export function Settings() {
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Signature & hashes verified offline
                       </div>
                       <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
-                        <div className="min-w-0 rounded-md border border-white/6 bg-ink-950/30 px-2.5 py-1.5">
+                        <div className="min-w-0 rounded-md border border-fg/6 bg-ink-950/30 px-2.5 py-1.5">
                           <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">Pack version</div>
                           <div className="mt-0.5 break-all font-mono text-[10px] text-mist-200">{packCheck.pack_version}</div>
                         </div>
-                        <div className="min-w-0 rounded-md border border-white/6 bg-ink-950/30 px-2.5 py-1.5">
+                        <div className="min-w-0 rounded-md border border-fg/6 bg-ink-950/30 px-2.5 py-1.5">
                           <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">Contents</div>
                           <div className="mt-0.5 font-mono text-[10px] text-mist-200">
                             {formatNumber(packCheck.file_count)} files · {formatNumber(packCheck.total_bytes)} bytes
                           </div>
                         </div>
-                        <div className="min-w-0 rounded-md border border-white/6 bg-ink-950/30 px-2.5 py-1.5">
+                        <div className="min-w-0 rounded-md border border-fg/6 bg-ink-950/30 px-2.5 py-1.5">
                           <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-mist-500">Manifest SHA-256</div>
                           <div className="mt-0.5 font-mono text-[10px] text-mist-200" title={packCheck.manifest_sha256}>
                             {truncateMiddle(packCheck.manifest_sha256, 16, 8)}
@@ -835,7 +851,7 @@ export function Settings() {
                   ["Database health", data?.health.integrity === "ok" && data?.health.audit_ok ? "Integrity OK · audit OK" : "See Audit & Health"],
                   ["Seed fingerprint", data?.health.seed_sha256 ? truncateMiddle(data.health.seed_sha256, 14, 8) : "not recorded"],
                 ].map(([label, value]) => (
-                  <div key={label} className="min-w-0 rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                  <div key={label} className="min-w-0 rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5">
                     <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">{label}</div>
                     <div className="mt-1 break-words font-mono text-[10.5px] leading-relaxed text-mist-300">{value}</div>
                   </div>
@@ -863,7 +879,7 @@ export function Settings() {
           {/* About */}
           <Reveal delay={0.1}>
             <Panel className="relative overflow-hidden p-5">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_100%_0%,rgba(207,165,94,0.1),transparent_55%)]" />
+              <div className="pointer-events-none absolute inset-0 bg-aurora-gold" />
               <div className="relative">
                 <div className="flex items-start gap-3">
                   <img src="/logo.svg" alt="" className="mt-0.5 h-11 w-11 shrink-0" />
@@ -878,7 +894,7 @@ export function Settings() {
                   and candidate-only machine learning.
                 </p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                  <div className="rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5">
                     <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Created by</div>
                     <div className="mt-1 text-[11.5px] font-semibold text-mist-100">
                       <a
@@ -913,11 +929,11 @@ export function Settings() {
                       <span className="ml-1.5 font-mono text-[9.5px] font-normal text-mist-500">@mortdaabbas · contributor</span>
                     </div>
                   </div>
-                  <div className="rounded-xl border border-white/6 bg-white/[0.018] px-3 py-2.5">
+                  <div className="rounded-xl border border-fg/6 bg-fg/[0.018] px-3 py-2.5">
                     <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Runtime stack</div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {["React 19", "Tauri v2", "Rust", "Three.js", "Python", "XGBoost", "SQLite"].map((tech) => (
-                        <span key={tech} className="chip border-white/8 font-mono text-[9.5px] text-mist-300">{tech}</span>
+                        <span key={tech} className="chip border-fg/8 font-mono text-[9.5px] text-mist-300">{tech}</span>
                       ))}
                     </div>
                   </div>

@@ -60,7 +60,7 @@ function DynamicEmblem() {
         animate={{ rotate: 360 }}
         transition={{ duration: 70, repeat: Infinity, ease: "linear" }}
       >
-        <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bronze-300 shadow-[0_0_10px_rgba(226,194,131,0.9)]" />
+        <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bronze-300 glow-bronze-dot" />
         <span className="absolute bottom-3 left-3 h-1 w-1 rounded-full bg-pulse-400" />
       </motion.div>
       <motion.div
@@ -116,7 +116,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-ink-950 text-mist-100">
       {/* Atmosphere */}
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_-10%,rgba(78,210,228,0.17),transparent_55%),radial-gradient(ellipse_at_85%_80%,rgba(207,165,94,0.12),transparent_50%),radial-gradient(ellipse_at_10%_75%,rgba(118,101,230,0.12),transparent_45%)]" />
+        <div className="absolute inset-0 bg-aurora-welcome" />
         <div className="bg-grid-fine absolute inset-0 opacity-70 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_78%)]" />
         <div className="bg-noise absolute inset-0 opacity-[0.035] mix-blend-overlay" />
         {/* Ziggurat silhouette */}
@@ -128,14 +128,14 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
         >
           <defs>
             <linearGradient id="zig-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0d2138" stopOpacity="0.15" />
-              <stop offset="100%" stopColor="#050910" stopOpacity="0.95" />
+              <stop offset="0%" style={{ stopColor: "var(--fw-ink-800)" }} stopOpacity="0.15" />
+              <stop offset="100%" style={{ stopColor: "var(--fw-ink-950)" }} stopOpacity="0.95" />
             </linearGradient>
             <linearGradient id="zig-line" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#cfa55e" stopOpacity="0" />
-              <stop offset="35%" stopColor="#e2c283" stopOpacity="0.7" />
-              <stop offset="65%" stopColor="#4ed2e4" stopOpacity="0.55" />
-              <stop offset="100%" stopColor="#cfa55e" stopOpacity="0" />
+              <stop offset="0%" style={{ stopColor: "var(--fw-bronze-400)" }} stopOpacity="0" />
+              <stop offset="35%" style={{ stopColor: "var(--fw-bronze-300)" }} stopOpacity="0.7" />
+              <stop offset="65%" style={{ stopColor: "var(--fw-pulse-400)" }} stopOpacity="0.55" />
+              <stop offset="100%" style={{ stopColor: "var(--fw-bronze-400)" }} stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d="M0 520V400h310l70-52h160l60-46h100l42-30h86v-44h84v44h86l42 30h100l60 46h160l70 52h310v120z" fill="url(#zig-fill)" />
@@ -144,7 +144,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
             <path d="M310 400l70 52M1130 400l-70 52M540 348l60 46M900 348l-60 46M700 302l42 30M740 302l-42 30M720 258v-44" opacity="0.55" />
             <path d="M140 520h1160M240 460h960M370 414h700M500 368h440M610 326h220" opacity="0.35" />
           </g>
-          <g fill="#e2c283" opacity="0.65">
+          <g style={{ fill: "var(--fw-bronze-300)" }} opacity="0.65">
             <circle cx="720" cy="204" r="3" />
             <circle cx="660" cy="288" r="2" />
             <circle cx="780" cy="288" r="2" />
@@ -203,7 +203,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
                   if (canEnter) onEnter();
                 }}
                 disabled={!canEnter}
-                className="btn btn-primary !px-5 !py-3 !text-sm shadow-[0_18px_48px_-16px_rgba(78,210,228,0.8)] disabled:cursor-not-allowed disabled:opacity-55"
+                className="btn btn-primary !px-5 !py-3 !text-sm glow-pulse-lg disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {waiting ? (
                   <>
@@ -284,7 +284,7 @@ export function Welcome({ onEnter }: { onEnter: () => void }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5, duration: 0.6 }}
-          className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/6 pt-5 text-[11px] text-mist-500"
+          className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-fg/6 pt-5 text-[11px] text-mist-500"
         >
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <span className="inline-flex items-center gap-1.5">

@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
-import { Canvas } from "@react-three/fiber";
-import { Html, Line, OrbitControls, Stars } from "@react-three/drei";
+import { useEffect, useMemo, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Html, Line, OrbitControls } from "@react-three/drei";
+import * as THREE from "three";
 import type { GraphLink, GraphNode } from "@/types";
 import { engineLabel, humanize } from "@/lib/format";
+import { mixHex, type ThemePalette } from "@/lib/theme";
+import { useResolvedTheme } from "@/lib/useTheme";
 import { useAppStore } from "@/store/app";
 import { cn } from "@/lib/cn";
 
@@ -15,29 +18,70 @@ interface ConstellationProps {
   onSelect: (id: string | null) => void;
 }
 
-const VERDICT_COLORS: Record<string, string> = {
-  MALICIOUS: "#ff6b6b",
-  SUSPICIOUS: "#f5b955",
-  BENIGN: "#5fe3b0",
-};
-const ENGINE_COLORS: Record<string, string> = {
-  eventlog: "#4ed2e4",
-  memory: "#9b8cff",
-  cmdline: "#cfa55e",
-};
+/** Concrete hex colours for the 3D/SVG scene, resolved from the active theme. */
+interface GraphPalette {
+  danger: string;
+  warning: string;
+  success: string;
+  accent: string;
+  violet: string;
+  secondary: string;
+  bronzeLight: string;
+  retired: string;
+  muted: string;
+  text: string;
+  fog: string;
+  halo: string;
+  glow: string;
+  warmLight: string;
+  star: string;
+  /** Additive (glowing) stars on dark themes, normal-blended specks on light themes. */
+  starAdditive: boolean;
+  selection: string;
+}
 
-function nodeColor(node: GraphNode): string {
+function graphPalette(palette: ThemePalette): GraphPalette {
+  const v = palette.vars;
+  const dark = palette.mode === "dark";
+  return {
+    danger: v["--fw-coral-400"],
+    warning: v["--fw-amber-400"],
+    success: v["--fw-mint-400"],
+    accent: v["--fw-pulse-400"],
+    violet: v["--fw-violet-400"],
+    secondary: v["--fw-bronze-400"],
+    bronzeLight: v["--fw-bronze-300"],
+    retired: mixHex(v["--fw-bronze-500"], v["--fw-mist-500"], 0.45),
+    muted: v["--fw-mist-400"],
+    text: v["--fw-mist-300"],
+    fog: v["--fw-ink-950"],
+    halo: v["--fw-ink-700"],
+    glow: dark ? v["--fw-pulse-300"] : "#ffffff",
+    warmLight: dark ? v["--fw-bronze-400"] : "#ffedd5",
+    star: dark ? "#ffffff" : v["--fw-mist-400"],
+    starAdditive: dark,
+    selection: v["--fw-mist-50"],
+  };
+}
+
+function nodeColor(node: GraphNode, colors: GraphPalette): string {
   switch (node.kind) {
     case "case":
-      return VERDICT_COLORS[node.verdict || ""] || "#7489a5";
+      if (node.verdict === "MALICIOUS") return colors.danger;
+      if (node.verdict === "SUSPICIOUS") return colors.warning;
+      if (node.verdict === "BENIGN") return colors.success;
+      return colors.muted;
     case "run":
-      return ENGINE_COLORS[node.engine || ""] || "#7489a5";
+      if (node.engine === "eventlog") return colors.accent;
+      if (node.engine === "memory") return colors.violet;
+      if (node.engine === "cmdline") return colors.secondary;
+      return colors.muted;
     case "model":
-      return node.retired ? "#8f8068" : "#e2c283";
+      return node.retired ? colors.retired : colors.bronzeLight;
     case "dataset":
-      return "#5fe3b0";
+      return colors.success;
     default:
-      return "#9fb2cb";
+      return colors.text;
   }
 }
 
@@ -48,12 +92,12 @@ function nodeSize(node: GraphNode): number {
   return 0.17;
 }
 
-function linkColor(kind: string): string {
-  if (kind === "scored_by") return "#cfa55e";
-  if (kind === "recorded_model_link") return "#f5b955";
-  if (kind === "trained_on") return "#5fe3b0";
-  if (kind === "uses_dataset") return "#4ed2e4";
-  return "#4ed2e4";
+function linkColor(kind: string, colors: GraphPalette): string {
+  if (kind === "scored_by") return colors.secondary;
+  if (kind === "recorded_model_link") return colors.warning;
+  if (kind === "trained_on") return colors.success;
+  if (kind === "uses_dataset") return colors.accent;
+  return colors.accent;
 }
 
 function linkOpacity(kind: string): number {
@@ -133,6 +177,7 @@ function NodeMesh({
   position,
   selected,
   hovered,
+  colors,
   onSelect,
   onHover,
 }: {
@@ -140,10 +185,11 @@ function NodeMesh({
   position: Vec3;
   selected: boolean;
   hovered: boolean;
+  colors: GraphPalette;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }) {
-  const color = nodeColor(node);
+  const color = nodeColor(node, colors);
   const size = nodeSize(node);
   const active = selected || hovered;
   return (
@@ -190,7 +236,7 @@ function NodeMesh({
       )}
       {selected && (
         <Html position={[0, size * 2.7 + 0.2, 0]} center distanceFactor={11} zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-          <div className="whitespace-nowrap rounded-lg border border-white/12 bg-ink-950/92 px-2.5 py-1 text-[10px] font-semibold text-mist-100 shadow-xl backdrop-blur">
+          <div className="whitespace-nowrap rounded-lg border border-fg/12 bg-ink-950/92 px-2.5 py-1 text-[10px] font-semibold text-mist-100 shadow-xl backdrop-blur">
             {node.label}
             {node.verdict ? <span className="ml-1.5 text-mist-400">· {humanize(node.verdict)}</span> : null}
           </div>
@@ -200,16 +246,120 @@ function NodeMesh({
   );
 }
 
+const STAR_VERTEX_SHADER = /* glsl */ `
+uniform float time;
+attribute float size;
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 0.5);
+  gl_PointSize = size * (30.0 / -mvPosition.z) * (3.0 + sin(time + 100.0));
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+const STAR_FRAGMENT_SHADER = /* glsl */ `
+uniform vec3 uColor;
+uniform float uOpacity;
+uniform float fade;
+void main() {
+  float alpha = uOpacity;
+  if (fade > 0.5) {
+    float d = distance(gl_PointCoord, vec2(0.5, 0.5));
+    alpha *= 1.0 / (1.0 + exp(16.0 * (d - 0.25)));
+  }
+  gl_FragColor = vec4(uColor, alpha);
+  #include <colorspace_fragment>
+}
+`;
+
+/** Theme-aware starfield with the same twinkle as drei's Stars, tinted and blended per palette. */
+function ThemedStars({
+  color,
+  speed,
+  additive,
+  count = 1100,
+  radius = 55,
+  depth = 42,
+  factor = 2.4,
+}: {
+  color: string;
+  speed: number;
+  additive: boolean;
+  count?: number;
+  radius?: number;
+  depth?: number;
+  factor?: number;
+}) {
+  const geometry = useMemo(() => {
+    const positions = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    let r = radius + depth;
+    const increment = depth / count;
+    const vector = new THREE.Vector3();
+    const spherical = new THREE.Spherical();
+    for (let index = 0; index < count; index += 1) {
+      r -= increment * Math.random();
+      spherical.set(r, Math.acos(1 - Math.random() * 2), Math.random() * 2 * Math.PI);
+      vector.setFromSpherical(spherical);
+      positions[index * 3] = vector.x;
+      positions[index * 3 + 1] = vector.y;
+      positions[index * 3 + 2] = vector.z;
+      sizes[index] = (0.5 + 0.5 * Math.random()) * factor;
+    }
+    const buffer = new THREE.BufferGeometry();
+    buffer.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    buffer.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+    return buffer;
+  }, [count, radius, depth, factor]);
+
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          time: { value: 0 },
+          uColor: { value: new THREE.Color(color) },
+          uOpacity: { value: additive ? 1 : 0.55 },
+          fade: { value: 1 },
+        },
+        vertexShader: STAR_VERTEX_SHADER,
+        fragmentShader: STAR_FRAGMENT_SHADER,
+        transparent: true,
+        depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      }),
+    // Colour/opacity are applied in the effect below; the material itself is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  useEffect(() => {
+    material.uniforms.uColor.value.set(color);
+    material.uniforms.uOpacity.value = additive ? 1 : 0.55;
+    material.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    material.needsUpdate = true;
+  }, [material, color, additive]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
+
+  useFrame((state) => {
+    material.uniforms.time.value = state.clock.elapsedTime * speed;
+  });
+
+  return <points geometry={geometry} material={material} frustumCulled={false} />;
+}
+
 function Scene({
   nodes,
   links,
   positions,
+  colors,
   selectedId,
   onSelect,
 }: {
   nodes: GraphNode[];
   links: GraphLink[];
   positions: Record<string, Vec3>;
+  colors: GraphPalette;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
@@ -227,17 +377,17 @@ function Scene({
 
   return (
     <>
-      <fog attach="fog" args={["#050910", 19, 40]} />
+      <fog attach="fog" args={[colors.fog, 19, 40]} />
       <ambientLight intensity={0.55} />
-      <pointLight position={[6, 10, 8]} intensity={140} color="#7ee4f1" distance={40} />
-      <pointLight position={[-9, -6, -7]} intensity={90} color="#cfa55e" distance={40} />
-      <Stars radius={55} depth={42} count={1100} factor={2.4} saturation={0} fade speed={ambientMotion && !reducedMotion ? 0.5 : 0} />
+      <pointLight position={[6, 10, 8]} intensity={140} color={colors.glow} distance={40} />
+      <pointLight position={[-9, -6, -7]} intensity={90} color={colors.warmLight} distance={40} />
+      <ThemedStars color={colors.star} additive={colors.starAdditive} speed={ambientMotion && !reducedMotion ? 0.5 : 0} />
 
       {renderedLinks.map(({ link, index }) => (
         <Line
           key={`${link.source}-${link.target}-${index}`}
           points={[positions[link.source], positions[link.target]]}
-          color={linkColor(link.kind)}
+          color={linkColor(link.kind, colors)}
           lineWidth={0.7}
           transparent
           opacity={linkOpacity(link.kind)}
@@ -250,6 +400,7 @@ function Scene({
           node={node}
           position={positions[node.id]}
           selected={selectedId === node.id}
+          colors={colors}
           hovered={hovered === node.id}
           onSelect={(id) => onSelect(selectedId === id ? null : id)}
           onHover={setHovered}
@@ -276,12 +427,14 @@ function Constellation2D({
   nodes,
   links,
   positions,
+  colors,
   selectedId,
   onSelect,
 }: {
   nodes: GraphNode[];
   links: GraphLink[];
   positions: Record<string, Vec3>;
+  colors: GraphPalette;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
@@ -292,8 +445,8 @@ function Constellation2D({
       <svg viewBox="0 0 900 560" className="h-full w-full" role="img" aria-label="Evidence constellation (2D fallback)">
         <defs>
           <radialGradient id="constellation-2d-bg" cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stopColor="#13253b" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#050910" stopOpacity="0" />
+            <stop offset="0%" style={{ stopColor: colors.halo }} stopOpacity="0.7" />
+            <stop offset="100%" style={{ stopColor: colors.fog }} stopOpacity="0" />
           </radialGradient>
         </defs>
         <rect width="900" height="560" fill="url(#constellation-2d-bg)" />
@@ -310,7 +463,7 @@ function Constellation2D({
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke={linkColor(link.kind)}
+              stroke={linkColor(link.kind, colors)}
               strokeOpacity={linkOpacity(link.kind)}
               strokeWidth={0.8}
               strokeDasharray={link.kind === "recorded_model_link" ? "5 4" : undefined}
@@ -332,9 +485,9 @@ function Constellation2D({
                 cx={cx}
                 cy={cy}
                 r={radius}
-                fill={nodeColor(node)}
+                fill={nodeColor(node, colors)}
                 fillOpacity={selected ? 1 : 0.78}
-                stroke={selected ? "#ffffff" : "none"}
+                stroke={selected ? colors.selection : "none"}
                 strokeWidth={selected ? 1.5 : 0}
               />
               {selected && (
@@ -346,7 +499,7 @@ function Constellation2D({
           );
         })}
       </svg>
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-white/8 bg-ink-950/80 px-2.5 py-1 text-[10px] text-mist-400">
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-fg/8 bg-ink-950/80 px-2.5 py-1 text-[10px] text-mist-400">
         2D fallback {selectedNode ? `· ${selectedNode.label}` : "· click a node"}
       </div>
     </div>
@@ -366,6 +519,8 @@ export default function Constellation({ nodes, links, selectedId, onSelect }: Co
   const disable3d = useAppStore((state) => state.settings.disable3d);
   const webgl = useMemo(() => supportsWebGL(), []);
   const positions = useMemo(() => buildPositions(nodes, links), [nodes, links]);
+  const resolvedTheme = useResolvedTheme();
+  const colors = useMemo(() => graphPalette(resolvedTheme), [resolvedTheme]);
 
   if (disable3d || !webgl) {
     return (
@@ -373,6 +528,7 @@ export default function Constellation({ nodes, links, selectedId, onSelect }: Co
         nodes={nodes}
         links={links}
         positions={positions}
+        colors={colors}
         selectedId={selectedId}
         onSelect={onSelect}
       />
@@ -391,6 +547,7 @@ export default function Constellation({ nodes, links, selectedId, onSelect }: Co
           nodes={nodes}
           links={links}
           positions={positions}
+          colors={colors}
           selectedId={selectedId}
           onSelect={onSelect}
         />

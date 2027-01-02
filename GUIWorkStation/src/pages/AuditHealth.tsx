@@ -295,7 +295,7 @@ export function AuditHealth() {
                 ].map((check) => {
                   const Icon = check.icon;
                   return (
-                    <div key={check.label} className="flex items-start gap-3 rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-3">
+                    <div key={check.label} className="flex items-start gap-3 rounded-xl border border-fg/6 bg-fg/[0.018] px-3.5 py-3">
                       <span className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border", check.ok ? "border-mint-400/20 bg-mint-400/[0.07] text-mint-300" : "border-coral-400/20 bg-coral-500/[0.07] text-coral-300")}>
                         <Icon className="h-3.5 w-3.5" />
                       </span>
@@ -332,10 +332,10 @@ export function AuditHealth() {
                 </div>
               )}
 
-              <div className="mt-4 border-t border-white/6 pt-4">
+              <div className="mt-4 border-t border-fg/6 pt-4">
                 <div className="eyebrow mb-2.5">Seed & data lineage</div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3 py-2.5">
+                  <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Seed DB SHA-256</span>
                       <button type="button" className="inline-flex items-center gap-1 text-[9.5px] text-mist-400 hover:text-pulse-200" onClick={() => void copyText("seed", health.seed_sha256)}>
@@ -345,7 +345,7 @@ export function AuditHealth() {
                     </div>
                     <div className="mt-1 break-all font-mono text-[10px] leading-relaxed text-mist-300">{health.seed_sha256 || "not recorded"}</div>
                   </div>
-                  <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3 py-2.5">
+                  <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3 py-2.5">
                     <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Source commit</div>
                     <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-mist-300">
                       <GitCommitHorizontal className="h-3.5 w-3.5 text-mist-500" />
@@ -414,7 +414,7 @@ export function AuditHealth() {
               </div>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {statChecks.map((check) => (
-                  <div key={check.key} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.018] px-2.5 py-1.5 text-[10.5px]">
+                  <div key={check.key} className="flex items-center gap-2 rounded-lg border border-fg/5 bg-fg/[0.018] px-2.5 py-1.5 text-[10.5px]">
                     {!check.available ? (
                       <CircleSlash className="h-3 w-3 shrink-0 text-mist-600" />
                     ) : check.ok ? (
@@ -437,7 +437,7 @@ export function AuditHealth() {
         <div className="min-w-0 space-y-5">
           <Reveal delay={0.05}>
             <Panel className="flex flex-col overflow-hidden">
-              <div className="border-b border-white/6 p-4">
+              <div className="border-b border-fg/6 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <History className="h-4 w-4 text-pulse-300" />
@@ -481,7 +481,7 @@ export function AuditHealth() {
 
               {filteredLog.length === 0 ? (
                 <EmptyState
-                  className="m-4 border-white/8"
+                  className="m-4 border-fg/8"
                   icon={<History className="h-6 w-6" />}
                   title={auditLog.length === 0 ? "No audit entries recorded yet" : "No entries match these filters"}
                   description={
@@ -494,7 +494,7 @@ export function AuditHealth() {
                 />
               ) : (
                 <div className="grid min-h-[360px] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-                  <div className="scroll-slim max-h-[520px] divide-y divide-white/[0.045] overflow-y-auto border-b border-white/6 lg:border-b-0 lg:border-r">
+                  <div className="scroll-slim max-h-[520px] divide-y divide-fg/[0.045] overflow-y-auto border-b border-fg/6 lg:border-b-0 lg:border-r">
                     {filteredLog.map((entry) => {
                       const active = selectedEntry?.id === entry.id;
                       return (
@@ -502,7 +502,7 @@ export function AuditHealth() {
                           key={entry.id}
                           type="button"
                           onClick={() => setSelectedEntryId(entry.id)}
-                          className={cn("block w-full px-4 py-3 text-left transition", active ? "bg-pulse-400/[0.075]" : "hover:bg-white/[0.025]")}
+                          className={cn("block w-full px-4 py-3 text-left transition", active ? "bg-pulse-400/[0.075]" : "hover:bg-fg/[0.025]")}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="flex min-w-0 items-center gap-2">
@@ -527,11 +527,11 @@ export function AuditHealth() {
                         </div>
                         <div className="mt-2 break-all font-mono text-[10.5px] text-mist-300">{selectedEntry.subject || "No subject recorded"}</div>
                         <div className="mt-4 grid gap-2.5">
-                          <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3 py-2.5">
+                          <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3 py-2.5">
                             <div className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Previous entry hash</div>
                             <div className="mt-1 break-all font-mono text-[10px] text-mist-300">{selectedEntry.prev_hash || "genesis (none)"}</div>
                           </div>
-                          <div className="min-w-0 rounded-xl border border-white/6 bg-ink-950/45 px-3 py-2.5">
+                          <div className="min-w-0 rounded-xl border border-fg/6 bg-ink-950/45 px-3 py-2.5">
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-mist-500">Entry hash</span>
                               <button type="button" className="inline-flex items-center gap-1 text-[9.5px] text-mist-400 hover:text-pulse-200" onClick={() => void copyText("entry", selectedEntry.entry_hash)}>
@@ -571,7 +571,7 @@ export function AuditHealth() {
                   ["Training", "Candidate jobs, dataset hashes, metrics and output paths"],
                   ["Settings & updates", "Preference changes and explicit update confirmations"],
                 ].map(([title, body]) => (
-                  <div key={title} className="rounded-xl border border-white/6 bg-white/[0.018] px-3.5 py-2.5">
+                  <div key={title} className="rounded-xl border border-fg/6 bg-fg/[0.018] px-3.5 py-2.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-mist-100">
                       <Sparkles className="h-3 w-3 text-bronze-300" /> {title}
                     </div>
@@ -579,7 +579,7 @@ export function AuditHealth() {
                   </div>
                 ))}
               </div>
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/6 bg-white/[0.015] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-500">
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-fg/6 bg-fg/[0.015] px-3 py-2.5 text-[10.5px] leading-relaxed text-mist-500">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />
                 Audit entries are append-only. Verification never rewrites a broken chain; any failure is surfaced for
                 investigation.

@@ -349,7 +349,7 @@ export function UpdateInstallDialog({
                 ? "border-coral-400/20 bg-coral-500/8 text-coral-200"
                 : state.stage === "completed"
                   ? "border-mint-400/20 bg-mint-400/[0.05] text-mint-200"
-                  : "border-white/8 bg-white/[0.025] text-mist-200",
+                  : "border-fg/8 bg-fg/[0.025] text-mist-200",
             )}
             role={state.stage === "failed" ? "alert" : "status"}
           >
@@ -365,7 +365,7 @@ export function UpdateInstallDialog({
             </span>
           </div>
 
-          <div className="rounded-xl border border-white/8 bg-ink-950/45 p-3.5">
+          <div className="rounded-xl border border-fg/8 bg-ink-950/45 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[11px] font-semibold text-mist-100">{progressLabel}</div>
               <div className="font-mono text-[11px] text-mist-200" data-testid="update-progress-percent">
@@ -373,7 +373,7 @@ export function UpdateInstallDialog({
               </div>
             </div>
             <div
-              className="mt-2 h-2 overflow-hidden rounded-full bg-white/8"
+              className="mt-2 h-2 overflow-hidden rounded-full bg-fg/8"
               role="progressbar"
               aria-label="Update progress"
               aria-valuemin={0}
@@ -402,13 +402,13 @@ export function UpdateInstallDialog({
               )}
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-2">
+              <div className="rounded-lg border border-fg/6 bg-fg/[0.02] px-2.5 py-2">
                 <div className="text-[9.5px] uppercase tracking-wide text-mist-500">Downloaded</div>
                 <div className="mt-0.5 font-mono text-[10.5px] text-mist-100" data-testid="update-bytes">
                   {bytesText}
                 </div>
               </div>
-              <div className="rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-2">
+              <div className="rounded-lg border border-fg/6 bg-fg/[0.02] px-2.5 py-2">
                 <div className="text-[9.5px] uppercase tracking-wide text-mist-500">Speed</div>
                 <div className="mt-0.5 font-mono text-[10.5px] text-mist-100" data-testid="update-speed">
                   {state.stage === "downloading" || state.stage === "verifying" || state.stage === "installing" || state.stage === "completed"
@@ -416,13 +416,13 @@ export function UpdateInstallDialog({
                     : "—"}
                 </div>
               </div>
-              <div className="rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-2">
+              <div className="rounded-lg border border-fg/6 bg-fg/[0.02] px-2.5 py-2">
                 <div className="text-[9.5px] uppercase tracking-wide text-mist-500">ETA</div>
                 <div className="mt-0.5 font-mono text-[10.5px] text-mist-100" data-testid="update-eta">
                   {state.stage === "downloading" ? formatEta(state.etaSeconds) : "—"}
                 </div>
               </div>
-              <div className="rounded-lg border border-white/6 bg-white/[0.02] px-2.5 py-2">
+              <div className="rounded-lg border border-fg/6 bg-fg/[0.02] px-2.5 py-2">
                 <div className="text-[9.5px] uppercase tracking-wide text-mist-500">Elapsed</div>
                 <div className="mt-0.5 font-mono text-[10.5px] text-mist-100" data-testid="update-elapsed">
                   {formatElapsed(state.elapsedSeconds)}
@@ -447,7 +447,7 @@ export function UpdateInstallDialog({
                         ? "border-mint-400/20 bg-mint-400/[0.045]"
                         : status === "failed"
                           ? "border-coral-400/30 bg-coral-500/[0.08]"
-                          : "border-white/6 bg-white/[0.015] opacity-65",
+                          : "border-fg/6 bg-fg/[0.015] opacity-65",
                   )}
                 >
                   <div className="flex items-center gap-1.5">
@@ -458,7 +458,7 @@ export function UpdateInstallDialog({
                     ) : status === "active" ? (
                       <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-pulse-300" />
                     ) : (
-                      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-white/20 font-mono text-[8px] text-mist-500">
+                      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-fg/20 font-mono text-[8px] text-mist-500">
                         {index + 1}
                       </span>
                     )}
@@ -478,7 +478,7 @@ export function UpdateInstallDialog({
           </ol>
 
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+            <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">Release</div>
               <dl className="mt-2 space-y-1.5 text-[10.5px]">
                 <div className="flex gap-2">
@@ -511,7 +511,7 @@ export function UpdateInstallDialog({
               </dl>
             </div>
 
-            <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+            <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
               <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
                 Fetch / download / install details
               </div>
@@ -553,7 +553,7 @@ export function UpdateInstallDialog({
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5">
+          <div className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5">
             <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
               Version notes & changelog
             </div>
@@ -575,7 +575,7 @@ export function UpdateInstallDialog({
             )}
           </div>
 
-          <details className="rounded-xl border border-white/6 bg-white/[0.018] p-3.5" open>
+          <details className="rounded-xl border border-fg/6 bg-fg/[0.018] p-3.5" open>
             <summary className="cursor-pointer text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
               Process log ({history.length})
             </summary>
@@ -607,7 +607,7 @@ export function UpdateInstallDialog({
           </p>
         </div>
 
-        <div className="mt-5 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-4">
+        <div className="mt-5 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-fg/5 pt-4">
           <div className="text-[10px] text-mist-500">
             {running ? "Keep this window open. The installer will restart the workstation." : state.stage === "failed" ? "Nothing was installed. Review the error above before retrying." : "Update handed off to the signed installer."}
           </div>

@@ -103,7 +103,7 @@ export function StatCard({
           <div className="mt-2 font-mono text-2xl font-semibold tracking-tight text-mist-50 sm:text-[1.7rem]">{value}</div>
           {hint && <div className="mt-1.5 text-xs leading-relaxed text-mist-400">{hint}</div>}
         </div>
-        {icon && <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/8 bg-white/[0.035]", glow[tone])}>{icon}</div>}
+        {icon && <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fg/8 bg-fg/[0.035]", glow[tone])}>{icon}</div>}
       </div>
     </Wrapper>
   );
@@ -123,8 +123,8 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.018] px-6 py-12 text-center", className)}>
-      {icon && <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/8 bg-ink-800/80 text-mist-300">{icon}</div>}
+    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-fg/10 bg-fg/[0.018] px-6 py-12 text-center", className)}>
+      {icon && <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-fg/8 bg-ink-800/80 text-mist-300">{icon}</div>}
       <div className="text-sm font-semibold text-mist-100">{title}</div>
       {description && <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-mist-400">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
